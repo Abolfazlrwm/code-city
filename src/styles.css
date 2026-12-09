@@ -1222,7 +1222,6 @@ a.button {
   outline: 2px solid var(--accent);
 }
 
-.boot,
 .unsupported {
   margin: 0;
   padding: 1.2rem;
@@ -2976,6 +2975,7 @@ a.button {
   outline: 2px solid var(--mint) !important;
   outline-offset: 3px;
   box-shadow: 0 0 0 7px rgb(129 220 198 / 16%);
+}
 
 /* Wide but short screens (laptops, landscape tablets): keep the hero above the shelf. */
 @media (min-width: 900px) and (max-height: 820px) {
@@ -3002,5 +3002,4 @@ a.button {
   .landing-note {
     display: none;
   }
-}
 }

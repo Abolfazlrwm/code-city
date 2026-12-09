@@ -3,19 +3,128 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Code City · شهر کد</title>
     <meta
       name="description"
-      content="Code City renders any public GitHub repository as an interactive 3D city."
+      content="Code City turns any public GitHub repository into an interactive 3D city: folders become districts, files become towers, imports become roads and CI sets the weather."
     />
-    <meta name="theme-color" content="#0b1020" />
+    <meta name="author" content="Abolfazl Ranjbaran" />
+    <meta name="theme-color" content="#0a141b" />
+    <meta name="color-scheme" content="dark" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <title>Code City · شهر کد</title>
+    <link rel="canonical" href="https://abolfazlrwm.github.io/code-city/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Code City" />
+    <meta property="og:title" content="Code City · Every repository is a living city" />
+    <meta
+      property="og:description"
+      content="Explore any public GitHub repository as an interactive 3D city, with insights, a guided tour and shareable city passports."
+    />
+    <meta property="og:url" content="https://abolfazlrwm.github.io/code-city/" />
+    <meta
+      property="og:image"
+      content="https://abolfazlrwm.github.io/code-city/social-preview.png"
+    />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="A repository rendered as a 3D city at sunset, with the Code City wordmark."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Code City · Every repository is a living city" />
+    <meta
+      name="twitter:description"
+      content="Explore any public GitHub repository as an interactive 3D city."
+    />
+    <meta
+      name="twitter:image"
+      content="https://abolfazlrwm.github.io/code-city/social-preview.png"
+    />
+    <style>
+      /* Shown before the app's stylesheet and script arrive. */
+      html,
+      body {
+        margin: 0;
+        background: #0a141b;
+      }
+      .boot {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 14px;
+        margin: 0;
+        color: #8fa3ad;
+        font:
+          500 14px/1.5 system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          Tahoma,
+          sans-serif;
+      }
+      .boot-mark {
+        width: 44px;
+        height: 44px;
+      }
+      .boot-name {
+        color: #e8f1f2;
+        font-size: 18px;
+        font-weight: 650;
+        letter-spacing: -0.01em;
+      }
+      .boot-bar {
+        position: relative;
+        overflow: hidden;
+        width: 160px;
+        height: 2px;
+        border-radius: 2px;
+        background: rgb(129 220 198 / 15%);
+      }
+      .boot-bar::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        width: 40%;
+        background: #81dcc6;
+        animation: boot-sweep 1.2s ease-in-out infinite;
+      }
+      @keyframes boot-sweep {
+        from {
+          transform: translateX(-100%);
+        }
+        to {
+          transform: translateX(250%);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .boot-bar::after {
+          animation: none;
+          width: 100%;
+          opacity: 0.5;
+        }
+      }
+    </style>
   </head>
   <body>
     <div id="app">
-      <p class="boot" role="status">
-        Loading Code City… <span lang="fa" dir="rtl">در حال بارگذاری شهر کد…</span>
-      </p>
+      <div class="boot" role="status">
+        <svg class="boot-mark" viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M3 18V9l6-3v12m0-5 6-3v8m0-13 6-3v16M2 21h20"
+            fill="none"
+            stroke="#81dcc6"
+            stroke-width="1.6"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+        <span class="boot-name">Code City · <bdi lang="fa" dir="rtl">شهر کد</bdi></span>
+        <span class="boot-bar" aria-hidden="true"></span>
+        <span>Loading… <bdi lang="fa" dir="rtl">در حال بارگذاری…</bdi></span>
+      </div>
     </div>
     <noscript>
       <style>
