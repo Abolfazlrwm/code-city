@@ -14,3 +14,4 @@ Short architecture decision records (ADRs) for the choices that shape Code City.
 | [0008](adr/0008-insights-health-and-tours.md)       | Insights, health signals and tours from evidence    |
 | [0009](adr/0009-sharing-and-discover.md)            | Passports, badges and Discover without a server     |
 | [0010](adr/0010-architecture-analysis.md)           | Architecture analysis with a provider seam for AI   |
+| [0011](adr/0011-shared-sessions.md)                 | Shared sessions: local by default, optional relay   |
