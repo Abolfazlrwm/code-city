@@ -130,6 +130,8 @@ const ICONS = {
   moon: 'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z',
   pulse: 'M2 12h4l3-7 4 14 3-7h6',
   commit: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2 12h7m6 0h7',
+  people:
+    'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM2.5 20c.4-3.4 3.1-5.8 6.5-5.8s6.1 2.4 6.5 5.8M16 4.3a3.5 3.5 0 0 1 0 6.4m2.2 4c2 .8 3.1 2.7 3.3 5.3',
 } as const;
 
 export type IconName = keyof typeof ICONS;
