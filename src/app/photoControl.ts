@@ -79,7 +79,7 @@ export class PhotoControl {
 
   private load(): Promise<PhotoBar> {
     if (this.bar) return Promise.resolve(this.bar);
-    this.loading ??= import('../photo/photoBar.ts').then(({ PhotoBar: Bar, captionPhoto }) => {
+    this.loading ??= import('../photo/photoBar.ts').then(({ PhotoBar: Bar }) => {
       const bar = new Bar({
         camera: (preset) => {
           void this.camera(preset);
@@ -92,7 +92,7 @@ export class PhotoControl {
           });
         },
         capture: async (size) => {
-          await this.capture(size, captionPhoto);
+          await this.capture(size);
         },
         copyView: () => this.copyView(),
         exit: () => {
@@ -126,15 +126,15 @@ export class PhotoControl {
     this.options.scene.rig.goTo(new Vector3(...view.position), new Vector3(...view.target));
   }
 
-  private async capture(
-    size: PhotoSize,
-    caption: (canvas: HTMLCanvasElement, repo: string, date: number) => void,
-  ): Promise<void> {
+  private async capture(size: PhotoSize): Promise<void> {
     const target = this.options.target();
     if (!target) return;
     const canvas = this.options.scene.stage.captureFrameAt(size.width, size.height);
-    caption(canvas, target.repo, target.date);
-    const { canvasToPng } = await import('../export/cityCard.ts');
+    const [{ drawCaption }, { canvasToPng }] = await Promise.all([
+      import('../export/caption.ts'),
+      import('../export/cityCard.ts'),
+    ]);
+    drawCaption(canvas, target.repo, target.date);
     const blob = await canvasToPng(canvas);
     const name = `${target.repo.replace('/', '-')}-code-city-${String(canvas.width)}x${String(canvas.height)}.png`;
     this.options.showImage(blob, name, target.repo);
