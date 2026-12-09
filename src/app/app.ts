@@ -27,6 +27,7 @@ import { StatusCard } from '../ui/statusCard.ts';
 import { SummaryCard } from '../ui/summaryCard.ts';
 import { TimeBar } from '../ui/timeBar.ts';
 import { TokenDialog } from '../ui/tokenDialog.ts';
+import type { CityInstance } from './cityInstance.ts';
 import { CityScene } from './cityScene.ts';
 import { loadActivity, planActivityBudget } from './loadActivity.ts';
 import { loadCiStatus } from './loadCi.ts';
@@ -71,6 +72,8 @@ interface LoadedCity {
   analysis: AnalysisResult | null;
   history: HistoryResult | null;
   ci: CiStatus | null;
+  /** The city on the stage (set once shown). */
+  instance: CityInstance | null;
   readonly age: AgeInfo;
   readonly baseNotes: string[];
 }
@@ -206,7 +209,7 @@ export class App {
     );
 
     this.scene = new CityScene(viewport);
-    this.scene.onSelect = (building) => {
+    this.scene.onSelect = (_instance, building) => {
       this.showSelection(building);
     };
     this.scene.setRoadsVisible(this.preferences.roads);
@@ -222,7 +225,7 @@ export class App {
     });
     window.addEventListener('keydown', (event) => {
       if (event.key === 'Escape' && !this.tokenDialog.element.open) {
-        this.scene.select(null);
+        this.scene.select(null, null);
       }
     });
     void this.refreshQuota();
@@ -316,6 +319,7 @@ export class App {
         analysis: null,
         history: null,
         ci: null,
+        instance: null,
         age: compareWithProbe(data.tree.files, data.probe),
         baseNotes: [],
       };
@@ -356,13 +360,14 @@ export class App {
           return;
         }
         city.activity = activity.data;
-        this.scene.setActivity(activity.data);
+        city.instance?.setActivity(activity.data);
+        this.scene.refresh();
         // A building selected while activity was loading gets its "last change" now.
-        this.showSelection(this.scene.selectedBuilding);
+        this.showSelection(city.instance?.selectedBuilding ?? null);
         activityNote = t(activity.truncated ? 'load.activityPartial' : 'load.activityDone', {
           count: activity.data.sampledCommits,
         });
-        lifeNote = t('age.summary', this.scene.lifeStats);
+        lifeNote = city.instance ? t('age.summary', city.instance.lifeStats) : '';
         refreshNotes();
       });
 
@@ -403,7 +408,7 @@ export class App {
         }
         city.analysis = analysis;
         analysisNote = this.applyAnalysis(city);
-        this.showSelection(this.scene.selectedBuilding);
+        this.showSelection(city.instance?.selectedBuilding ?? null);
         refreshNotes();
       });
 
@@ -437,12 +442,13 @@ export class App {
         footprint: (index) => model.buildings[index]?.footprint ?? 1,
       }),
     );
-    measure('codecity:scene', () =>
+    const instance = measure('codecity:scene', () =>
       this.scene.showCity(model, layout, this.preferences.heightScale),
     );
-    this.scene.setAge(city.age);
+    city.instance = instance;
+    instance.setAge(city.age);
     if (city.activity) {
-      this.scene.setActivity(city.activity);
+      instance.setActivity(city.activity);
     }
     if (city.analysis) {
       this.applyAnalysis(city);
@@ -507,8 +513,9 @@ export class App {
       jsPackages: analysis.jsPackages,
     });
     const graph = buildDependencyGraph(model, analysis.analyses, resolver);
-    this.scene.refreshHeights();
-    this.scene.setDependencies(graph);
+    city.instance?.refreshHeights();
+    city.instance?.setDependencies(graph);
+    this.scene.refresh();
     return graph.edges.length === 0
       ? t('roads.none')
       : t('roads.summary', { edges: graph.edges.length, files: analysis.analyses.size });
@@ -561,8 +568,8 @@ export class App {
       });
       this.selection.hide();
       this.presentCity(city);
-      const view = this.scene.currentView;
-      if (!view) {
+      const instance = city.instance;
+      if (!instance) {
         return;
       }
       const sizes = new Map(city.data.tree.files.map((file) => [file.path, file.size]));
@@ -574,9 +581,8 @@ export class App {
         }
       }
       const timeline = buildTimeline(city.model, history.snapshots, ratios);
-      this.scene.setRoadsVisible(false);
-      this.scene.setTimeTravelActive(true);
-      this.timeTravel = new TimeTravel(this.scene.stage, view, timeline, this.timeBar);
+      instance.setTimeTravelActive(true);
+      this.timeTravel = new TimeTravel(this.scene.stage, instance.view, timeline, this.timeBar);
       this.timeBar.show();
       this.timeTravel.play();
       const first = history.snapshots[0];
@@ -606,10 +612,10 @@ export class App {
     this.timeTravel.dispose();
     this.timeTravel = null;
     this.timeBar.hide();
-    this.scene.currentView?.clearTimeState();
-    this.scene.setTimeTravelActive(false);
-    this.scene.setRoadsVisible(this.preferences.roads);
-    this.scene.stage.requestRender();
+    const instance = this.city?.instance;
+    instance?.view.clearTimeState();
+    instance?.setTimeTravelActive(false);
+    this.scene.refresh();
   }
 
   private showSelection(building: Building | null): void {
@@ -623,7 +629,14 @@ export class App {
       {
         title: building.fileCount > 1 ? tn('summary.files', building.fileCount) : building.name,
         subtitle: building.fileCount > 1 ? `${building.dir}/` : building.path,
-        rows: buildingRows(building, this.scene.describe(building)),
+        rows: buildingRows(
+          building,
+          city.instance?.describe(building) ?? {
+            activity: undefined,
+            windowStart: null,
+            now: Date.now(),
+          },
+        ),
         url:
           building.fileCount > 1
             ? `https://github.com/${owner}/${name}/tree/${city.data.head.sha}/${building.dir}`
@@ -632,7 +645,7 @@ export class App {
               : historyUrl(owner, name, city.data.head.sha, building.path),
       },
       () => {
-        this.scene.select(null);
+        this.scene.select(null, null);
       },
     );
   }

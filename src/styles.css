@@ -582,6 +582,30 @@ a:focus-visible {
   font-size: 1.05rem;
 }
 
+/* ---------- Compare labels ---------- */
+
+.city-labels {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.city-label {
+  position: absolute;
+  inset-block-start: 0;
+  left: 0;
+  padding: 4px 12px;
+  border: 1px solid var(--panel-border);
+  border-radius: 999px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  font-size: 0.85rem;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: opacity 0.2s;
+}
+
 /* ---------- Tooltip ---------- */
 
 .tooltip {

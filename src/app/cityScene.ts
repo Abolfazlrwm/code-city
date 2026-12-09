@@ -1,33 +1,36 @@
-import { Raycaster, Vector2, Vector3 } from 'three';
+import { Mesh, MeshStandardMaterial, PlaneGeometry, Raycaster, Vector2, Vector3 } from 'three';
 import type { InstancedMesh } from 'three';
-import type { DependencyGraph } from '../analysis/dependencyGraph.ts';
-import { EMPTY_GRAPH } from '../analysis/dependencyGraph.ts';
 import type { CityLayout } from '../layout/cityLayout.ts';
-import type { ActivityData } from '../model/activity.ts';
-import { NO_ACTIVITY } from '../model/activity.ts';
-import type { Building, CityModel } from '../model/cityModel.ts';
-import { fireLevel, glowLevel } from '../model/glow.ts';
-import type { HeightScale } from '../model/metrics.ts';
-import type { AgeInfo } from '../model/age.ts';
-import { NO_AGE } from '../model/age.ts';
 import type { Weather } from '../model/ci.ts';
+import type { Building, CityModel } from '../model/cityModel.ts';
+import type { HeightScale } from '../model/metrics.ts';
 import { t } from '../i18n/i18n.ts';
 import { CameraRig } from '../render/cameraRig.ts';
 import type { PickTarget } from '../render/cityView.ts';
-import { CityView } from '../render/cityView.ts';
 import { createPlaceholderSkyline } from '../render/placeholder.ts';
-import type { FireSite } from '../render/fire.ts';
-import { FireLayer } from '../render/fire.ts';
-import { RoadsView } from '../render/roadsView.ts';
-import { WeatherSystem } from '../render/weather.ts';
 import { Stage } from '../render/stage.ts';
-import type { ActivityContext, InfoRow } from '../ui/buildingInfo.ts';
+import { WeatherSystem } from '../render/weather.ts';
+import type { InfoRow } from '../ui/buildingInfo.ts';
 import { buildingRows, districtRows } from '../ui/buildingInfo.ts';
 import { h } from '../ui/dom.ts';
 import { Tooltip } from '../ui/tooltip.ts';
+import { CityInstance } from './cityInstance.ts';
 
 const CLICK_SLOP_PX = 6;
 const CLICK_MAX_MS = 500;
+
+export interface CityPlacement {
+  readonly model: CityModel;
+  readonly layout: CityLayout;
+  /** Shown above the city in compare mode. */
+  readonly label?: string;
+}
+
+interface Hit {
+  readonly instance: CityInstance;
+  readonly target: PickTarget;
+  readonly distance: number;
+}
 
 function rowsTable(rows: readonly InfoRow[]): HTMLElement {
   return h(
@@ -38,58 +41,47 @@ function rowsTable(rows: readonly InfoRow[]): HTMLElement {
 }
 
 /**
- * Owns the 3D stage and the city currently shown in it, and turns pointer
- * input into hover tooltips and click-to-focus.
+ * Owns the 3D stage, the shared sky and camera, and the cities standing on
+ * it (one normally, two side by side in compare mode). Turns pointer input
+ * into hover tooltips and click-to-focus across all cities.
  */
 export class CityScene {
   readonly stage: Stage;
   readonly rig: CameraRig;
-  /** Called when the selection changes (null = nothing selected). */
-  onSelect: ((building: Building | null) => void) | null = null;
+  /** Called when the selection changes (building null = nothing selected). */
+  onSelect: ((instance: CityInstance | null, building: Building | null) => void) | null = null;
 
   private readonly tooltip = new Tooltip();
   private readonly raycaster = new Raycaster();
   private readonly ndc = new Vector2();
-  private view: CityView | null = null;
-  private roads: RoadsView | null = null;
-  private graph: DependencyGraph = EMPTY_GRAPH;
-  private roadsVisible = true;
-  private stopRoadResize: (() => void) | null = null;
-  private selectedId: number | null = null;
-  private placeholder: InstancedMesh | null;
-  private activity: ActivityData = NO_ACTIVITY;
-  private age: AgeInfo = NO_AGE;
   private readonly weather: WeatherSystem;
-  private fire: FireLayer | null = null;
-  private lifeEffects = true;
-  private timeTravelActive = false;
-  private clock = 0;
-  private reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  private readonly labelLayer: HTMLElement;
+  private cities: CityInstance[] = [];
+  private labels: { element: HTMLElement; anchor: Vector3 }[] = [];
+  private river: Mesh<PlaneGeometry, MeshStandardMaterial> | null = null;
+  private placeholder: InstancedMesh | null;
   private pointer: { x: number; y: number } | null = null;
   private pointerDirty = false;
   private press: { x: number; y: number; time: number } | null = null;
+  private roadsVisible = true;
+  private lifeEffects = true;
+  private clock = 0;
+  private reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   constructor(container: HTMLElement) {
     this.stage = new Stage(container);
     this.rig = new CameraRig(this.stage);
     this.weather = new WeatherSystem(this.stage);
     this.weather.onWindowIntensity = (intensity) => {
-      this.view?.setWindowIntensity(intensity);
+      for (const city of this.cities) {
+        city.view.setWindowIntensity(intensity);
+      }
     };
+    this.labelLayer = h('div', { class: 'city-labels', attrs: { 'aria-hidden': 'true' } });
+    container.appendChild(this.labelLayer);
     document.body.appendChild(this.tooltip.element);
     window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', (event) => {
       this.reducedMotion = event.matches;
-    });
-    // Flames flicker while something burns (frozen for reduced motion).
-    this.stage.onFrame((delta) => {
-      const burning = this.fire?.burning === true && this.lifeEffects && !this.timeTravelActive;
-      if (!burning || this.reducedMotion) {
-        return false;
-      }
-      this.clock += delta;
-      this.view?.setTime(this.clock);
-      this.fire?.update(this.clock, this.stage.height);
-      return true;
     });
 
     this.placeholder = createPlaceholderSkyline();
@@ -120,85 +112,124 @@ export class CityScene {
         this.click(event.clientX, event.clientY);
       }
     });
-    // The building under a resting pointer changes while the camera moves.
+    // The building under a resting pointer (and the labels) move with the camera.
     this.stage.controls.addEventListener('change', () => {
       this.pointerDirty = true;
     });
-    this.stage.onFrame(() => {
+    this.stage.onResize((width, height) => {
+      for (const city of this.cities) {
+        city.setRoadResolution(width, height);
+      }
+      this.pointerDirty = true;
+    });
+    this.stage.onFrame((delta) => {
       if (this.pointerDirty) {
         this.pointerDirty = false;
         this.updateHover();
+        this.updateLabels();
       }
-      return false;
+      // Flames flicker while something burns (frozen for reduced motion).
+      const burning = this.cities.some((city) => city.burning);
+      if (!burning || this.reducedMotion) {
+        return false;
+      }
+      this.clock += delta;
+      for (const city of this.cities) {
+        city.animate(this.clock, this.stage.height);
+      }
+      return true;
     });
   }
 
-  get currentView(): CityView | null {
-    return this.view;
+  /** Cities currently on the stage (one, or two in compare mode). */
+  get instances(): readonly CityInstance[] {
+    return this.cities;
   }
 
-  showCity(model: CityModel, layout: CityLayout, heightScale: HeightScale): CityView {
-    this.clearCity();
-    if (this.placeholder) {
-      this.placeholder.removeFromParent();
-      this.placeholder.geometry.dispose();
-      this.placeholder.dispose();
-      this.placeholder = null;
+  /** The first (or only) city. */
+  get primary(): CityInstance | null {
+    return this.cities[0] ?? null;
+  }
+
+  /** Show one city, replacing whatever stood here before. */
+  showCity(model: CityModel, layout: CityLayout, heightScale: HeightScale): CityInstance {
+    const [city] = this.showCities([{ model, layout }], heightScale);
+    if (!city) {
+      throw new Error('showCities returned no city');
     }
+    return city;
+  }
+
+  /** Show cities side by side (left to right), sharing one height scale. */
+  showCities(placements: readonly CityPlacement[], heightScale: HeightScale): CityInstance[] {
+    this.clearCity();
+    this.removePlaceholder();
     this.stage.controls.autoRotate = false;
     this.stage.stopInertia();
-    const view = new CityView(model, layout, heightScale);
-    this.stage.scene.add(view.group);
-    this.view = view;
-    this.activity = NO_ACTIVITY;
-    this.age = NO_AGE;
-    this.graph = EMPTY_GRAPH;
-    this.fire = new FireLayer();
-    this.fire.update(this.clock, this.stage.height);
-    this.stage.scene.add(this.fire.points);
-    this.weather.setCitySize(view.radius, view.radius * 0.5);
-    view.setWindowIntensity(this.weather.windowIntensity);
-    const roads = new RoadsView();
-    roads.setVisible(this.roadsVisible);
-    this.roads = roads;
-    this.stopRoadResize = this.stage.onResize((width, height) => {
-      roads.setResolution(width, height);
+
+    const sizes = placements.map((placement) => placement.layout.size);
+    const widest = Math.max(...sizes, 1);
+    const gap = placements.length > 1 ? widest * 0.18 + 24 : 0;
+    const total = sizes.reduce((sum, size) => sum + size, 0) + gap * (sizes.length - 1);
+    let cursor = -total / 2;
+    this.cities = placements.map((placement, index) => {
+      const size = sizes[index] ?? 0;
+      const city = new CityInstance(
+        placement.model,
+        placement.layout,
+        heightScale,
+        cursor + size / 2,
+      );
+      cursor += size + gap;
+      city.setRoadsVisible(this.roadsVisible);
+      city.setLifeEffects(this.lifeEffects);
+      city.setRoadResolution(this.stage.width, this.stage.height);
+      city.view.setWindowIntensity(this.weather.windowIntensity);
+      this.stage.scene.add(city.group);
+      return city;
     });
-    this.stage.scene.add(roads.group);
-    this.rig.frame(new Vector3(0, 0, 0), view.radius);
+
+    if (placements.length > 1) {
+      this.addRiver(total, widest, gap);
+    }
+    this.labels = this.cities.map((city, index) => {
+      const element = h('div', { class: 'city-label', text: placements[index]?.label ?? '' });
+      element.hidden = placements.length < 2;
+      this.labelLayer.appendChild(element);
+      return { element, anchor: new Vector3(city.offsetX, 0, -city.layout.size / 2) };
+    });
+
+    const radius = this.radius();
+    this.weather.setCitySize(
+      radius,
+      Math.max(...this.cities.map((city) => city.view.radius)) * 0.5,
+    );
+    this.rig.frame(new Vector3(0, 0, 0), radius);
+    this.pointerDirty = true;
     this.stage.requestRender();
-    return view;
+    return this.cities;
   }
 
   clearCity(): void {
-    this.view?.dispose();
-    this.view = null;
-    this.roads?.dispose();
-    this.roads = null;
-    this.fire?.dispose();
-    this.fire = null;
-    this.stopRoadResize?.();
-    this.stopRoadResize = null;
-    this.selectedId = null;
+    for (const city of this.cities) {
+      city.dispose();
+    }
+    this.cities = [];
+    for (const label of this.labels) {
+      label.element.remove();
+    }
+    this.labels = [];
+    if (this.river) {
+      this.river.geometry.dispose();
+      this.river.material.dispose();
+      this.river.removeFromParent();
+      this.river = null;
+    }
     this.tooltip.hide();
-    this.onSelect?.(null);
+    this.onSelect?.(null, null);
     this.stage.requestRender();
   }
 
-  setActivity(activity: ActivityData): void {
-    this.activity = activity;
-    this.pointerDirty = true;
-    this.applyLife();
-  }
-
-  /** Abandoned buildings and ruins from the year-old probe. */
-  setAge(age: AgeInfo): void {
-    this.age = age;
-    this.pointerDirty = true;
-    this.applyLife();
-  }
-
-  /** Weather over the city (from CI). */
   setWeather(weather: Weather): void {
     this.weather.setWeather(weather);
   }
@@ -207,194 +238,115 @@ export class CityScene {
   setLifeEffects(enabled: boolean): void {
     this.lifeEffects = enabled;
     this.weather.setEffectsEnabled(enabled);
-    this.fire?.setVisible(enabled && !this.timeTravelActive);
+    for (const city of this.cities) {
+      city.setLifeEffects(enabled);
+    }
     this.stage.requestRender();
-  }
-
-  /** Fires and roads describe today; hide them while history plays. */
-  setTimeTravelActive(active: boolean): void {
-    this.timeTravelActive = active;
-    this.applyLife();
-  }
-
-  /** Context for describing a building (tooltip and selection card share it). */
-  describe(building: Building): ActivityContext {
-    const view = this.view;
-    const ruin = view?.isRuin(building.id) === true;
-    const removed = this.activity.removed.find((entry) => entry.path === building.path);
-    return {
-      activity: this.activity.byPath.get(building.path),
-      windowStart: this.activity.windowStart,
-      now: Date.now(),
-      unchangedSince: this.age.abandoned.has(building.path) ? this.age.probeDate : null,
-      ruin: ruin
-        ? {
-            deletedAt: removed?.exact === true ? removed.date : null,
-            // A lower bound: the later of "not seen deleted before the window" and the probe.
-            deletedAfter:
-              removed && !removed.exact
-                ? removed.date
-                : this.age.deleted.has(building.path)
-                  ? this.age.probeDate
-                  : null,
-          }
-        : null,
-    };
-  }
-
-  /** Numbers for the summary: abandoned buildings, ruins and fires today. */
-  get lifeStats(): { abandoned: number; ruins: number; fires: number } {
-    const view = this.view;
-    if (!view) {
-      return { abandoned: 0, ruins: 0, fires: 0 };
-    }
-    let ruins = 0;
-    let fires = 0;
-    for (const building of view.model.buildings) {
-      if (!building.atHead) {
-        ruins++;
-      }
-      if (fireLevel(this.activity.byPath.get(building.path)?.fixes ?? 0) > 0) {
-        fires++;
-      }
-    }
-    return { abandoned: this.age.abandoned.size, ruins, fires };
-  }
-
-  /** Re-derive glow, decay and fire for every building from activity and age. */
-  private applyLife(): void {
-    const view = this.view;
-    if (!view) {
-      return;
-    }
-    const now = Date.now();
-    const glow = new Map<number, number>();
-    const fire = new Map<number, number>();
-    for (const [path, fileActivity] of this.activity.byPath) {
-      const building = view.model.buildingForFile.get(path);
-      if (!building) {
-        continue;
-      }
-      // A block glows (and burns) like its most active member file.
-      glow.set(building.id, Math.max(glow.get(building.id) ?? 0, glowLevel(fileActivity, now)));
-      const flames = fireLevel(fileActivity.fixes);
-      if (flames > 0) {
-        fire.set(building.id, Math.max(fire.get(building.id) ?? 0, flames));
-      }
-    }
-    const abandoned = (building: Building) =>
-      building.fileCount === 1 && this.age.abandoned.has(building.path);
-    view.setGlow((building) =>
-      abandoned(building) ? 0 : (glow.get(building.id) ?? glowLevel(undefined, now)),
-    );
-    view.setDecay((building) => (abandoned(building) ? 1 : 0));
-    view.setFire((building) => (this.timeTravelActive ? 0 : (fire.get(building.id) ?? 0)));
-
-    const sites: FireSite[] = [];
-    if (!this.timeTravelActive) {
-      for (const [id, intensity] of fire) {
-        const box = view.buildingBox(id);
-        if (box && box.maxY > box.minY) {
-          sites.push({
-            x: (box.minX + box.maxX) / 2,
-            z: (box.minZ + box.maxZ) / 2,
-            y: box.maxY,
-            w: box.maxX - box.minX,
-            d: box.maxZ - box.minZ,
-            intensity,
-            seed: id + 1,
-          });
-        }
-      }
-    }
-    this.fire?.setSites(sites);
-    this.fire?.setVisible(this.lifeEffects && !this.timeTravelActive);
-    this.stage.requestRender();
-  }
-
-  /** Show dependency roads for this graph. */
-  setDependencies(graph: DependencyGraph): void {
-    this.graph = graph;
-    this.rebuildRoads();
-  }
-
-  get dependencies(): DependencyGraph {
-    return this.graph;
-  }
-
-  /** The selected building, if any. */
-  get selectedBuilding(): Building | null {
-    const id = this.selectedId;
-    return id === null ? null : (this.view?.model.buildings[id] ?? null);
   }
 
   setRoadsVisible(visible: boolean): void {
     this.roadsVisible = visible;
-    this.roads?.setVisible(visible);
+    for (const city of this.cities) {
+      city.setRoadsVisible(visible);
+    }
     this.stage.requestRender();
   }
 
   setHeightScale(scale: HeightScale): void {
-    this.view?.setHeightScale(scale);
-    this.rebuildRoads();
-    this.applyLife(); // flames sit on roofs
-  }
-
-  /** Re-read line counts (after exact counts arrived) and redraw. */
-  refreshHeights(): void {
-    this.view?.refreshHeights();
-    this.rebuildRoads();
-    this.applyLife();
-  }
-
-  /** Select a building programmatically and fly to it. */
-  select(building: Building | null): void {
-    const view = this.view;
-    if (!view) {
-      return;
+    for (const city of this.cities) {
+      city.setHeightScale(scale);
     }
-    view.setSelected(building ? building.id : null);
-    this.selectedId = building ? building.id : null;
-    this.roads?.setFocus(this.selectedId, view.layout, (id) => view.heightOf(id));
-    if (building) {
-      const box = view.buildingBox(building.id);
+    this.stage.requestRender();
+  }
+
+  /** Something about a city changed (activity, analysis…): redraw and re-pick. */
+  refresh(): void {
+    this.pointerDirty = true;
+    this.stage.requestRender();
+  }
+
+  /** Select a building (or nothing) and fly to it. */
+  select(instance: CityInstance | null, building: Building | null): void {
+    for (const city of this.cities) {
+      city.setSelected(city === instance && building ? building.id : null);
+    }
+    if (instance && building) {
+      const box = instance.view.buildingBox(building.id);
       if (box) {
-        this.rig.focus(box);
+        const lift = Math.max(0, 6 - (box.maxY - box.minY));
+        this.rig.focus({
+          ...box,
+          minX: box.minX + instance.offsetX,
+          maxX: box.maxX + instance.offsetX,
+          maxY: box.maxY + lift,
+        });
       }
     }
-    this.onSelect?.(building);
+    this.onSelect?.(building ? instance : null, building);
     this.stage.requestRender();
   }
 
-  /** Fly back to the overview of the whole city. */
+  /** Fly back to the overview of all cities. */
   resetCamera(): void {
-    if (this.view) {
-      this.rig.frame(new Vector3(0, 0, 0), this.view.radius);
+    if (this.cities.length > 0) {
+      this.rig.frame(new Vector3(0, 0, 0), this.radius());
     }
   }
 
-  private rebuildRoads(): void {
-    const view = this.view;
-    const roads = this.roads;
-    if (view && roads) {
-      const heightOf = (id: number) => view.heightOf(id);
-      roads.build(view.layout, heightOf, this.graph);
-      roads.setFocus(this.selectedId, view.layout, heightOf);
+  private radius(): number {
+    let radius = 0;
+    for (const city of this.cities) {
+      radius = Math.max(radius, Math.abs(city.offsetX) + city.view.radius);
     }
-    this.stage.requestRender();
+    return Math.max(radius, 10);
   }
 
-  activityFor(path: string) {
-    return this.activity.byPath.get(path);
+  private removePlaceholder(): void {
+    if (this.placeholder) {
+      this.placeholder.removeFromParent();
+      this.placeholder.geometry.dispose();
+      this.placeholder.dispose();
+      this.placeholder = null;
+    }
   }
 
-  get activityData(): ActivityData {
-    return this.activity;
+  private addRiver(total: number, depth: number, gap: number): void {
+    const first = this.cities[0];
+    if (!first) {
+      return;
+    }
+    const x = first.offsetX + first.layout.size / 2 + gap / 2;
+    this.river = new Mesh(
+      new PlaneGeometry(gap * 0.55, Math.max(depth, total * 0.3) * 1.3),
+      new MeshStandardMaterial({
+        color: 0x1d4f7a,
+        emissive: 0x0b2a44,
+        roughness: 0.25,
+        metalness: 0.2,
+      }),
+    );
+    this.river.rotation.x = -Math.PI / 2;
+    this.river.position.set(x, 0.02, 0);
+    this.stage.scene.add(this.river);
   }
 
-  private pickAt(clientX: number, clientY: number): PickTarget | null {
-    const view = this.view;
-    if (!view) {
+  private updateLabels(): void {
+    if (this.labels.length < 2) {
+      return;
+    }
+    const projected = new Vector3();
+    for (const label of this.labels) {
+      projected.copy(label.anchor).project(this.stage.camera);
+      const visible = projected.z < 1;
+      label.element.style.transform = `translate(-50%, -100%) translate(${
+        ((projected.x + 1) / 2) * this.stage.width
+      }px, ${((1 - projected.y) / 2) * this.stage.height}px)`;
+      label.element.style.opacity = visible ? '1' : '0';
+    }
+  }
+
+  private pickAt(clientX: number, clientY: number): Hit | null {
+    if (this.cities.length === 0) {
       return null;
     }
     const rect = this.stage.renderer.domElement.getBoundingClientRect();
@@ -403,18 +355,40 @@ export class CityScene {
       -((clientY - rect.top) / rect.height) * 2 + 1,
     );
     this.raycaster.setFromCamera(this.ndc, this.stage.camera);
-    return view.pick(this.raycaster.ray);
+    let best: Hit | null = null;
+    for (const city of this.cities) {
+      // Each city picks in its own frame: shift the ray instead of every box.
+      const ray = this.raycaster.ray.clone();
+      ray.origin.x -= city.offsetX;
+      const target = city.view.pick(ray);
+      if (target) {
+        const distance = ray.origin.distanceTo(target.point);
+        if (!best || distance < best.distance) {
+          best = { instance: city, target, distance };
+        }
+      }
+    }
+    return best;
   }
 
   private updateHover(): void {
     const pointer = this.pointer;
-    const target = pointer ? this.pickAt(pointer.x, pointer.y) : null;
-    this.view?.setHovered(target?.kind === 'building' ? target.building.id : null);
+    const hit = pointer ? this.pickAt(pointer.x, pointer.y) : null;
+    for (const city of this.cities) {
+      city.view.setHovered(
+        hit?.instance === city && hit.target.kind === 'building' ? hit.target.building.id : null,
+      );
+    }
     this.stage.requestRender();
-    if (!pointer || !target) {
+    if (!pointer || !hit) {
       this.tooltip.hide();
       return;
     }
+    const { instance, target } = hit;
+    const prefix =
+      this.cities.length > 1
+        ? `${this.labels[this.cities.indexOf(instance)]?.element.textContent ?? ''} · `
+        : '';
     if (target.kind === 'building') {
       const building = target.building;
       this.tooltip.show(
@@ -422,13 +396,13 @@ export class CityScene {
         pointer.y,
         h('div', {
           class: 'tooltip-title',
-          text: building.fileCount > 1 ? building.dir : building.path,
+          text: prefix + (building.fileCount > 1 ? building.dir : building.path),
         }),
-        rowsTable(buildingRows(building, this.describe(building))),
+        rowsTable(buildingRows(building, instance.describe(building))),
       );
       return;
     }
-    const district = this.view?.layout.districts[target.index];
+    const district = instance.layout.districts[target.index];
     if (!district) {
       this.tooltip.hide();
       return;
@@ -438,31 +412,32 @@ export class CityScene {
       pointer.y,
       h('div', {
         class: 'tooltip-title',
-        text: district.path === '' ? t('info.root') : `${district.path}/`,
+        text: prefix + (district.path === '' ? t('info.root') : `${district.path}/`),
       }),
       rowsTable(districtRows(district)),
     );
   }
 
   private click(clientX: number, clientY: number): void {
-    const target = this.pickAt(clientX, clientY);
-    if (target?.kind === 'building') {
-      this.select(target.building);
+    const hit = this.pickAt(clientX, clientY);
+    if (hit?.target.kind === 'building') {
+      this.select(hit.instance, hit.target.building);
       return;
     }
-    if (target?.kind === 'district' && this.view) {
-      const district = this.view.layout.districts[target.index];
+    if (hit?.target.kind === 'district') {
+      const district = hit.instance.layout.districts[hit.target.index];
       if (district && district.depth > 0) {
+        const x = hit.instance.offsetX;
         this.rig.focus({
-          minX: district.x,
+          minX: district.x + x,
           minY: district.baseY,
           minZ: district.z,
-          maxX: district.x + district.w,
+          maxX: district.x + district.w + x,
           maxY: district.topY + Math.min(district.w, district.d) * 0.3,
           maxZ: district.z + district.d,
         });
       }
     }
-    this.select(null);
+    this.select(null, null);
   }
 }
