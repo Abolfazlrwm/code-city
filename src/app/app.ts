@@ -3,21 +3,27 @@ import { ImportResolver } from '../analysis/resolve.ts';
 import { browserStorage, TieredCache } from '../github/cache.ts';
 import { GitHubClient } from '../github/client.ts';
 import type { RepoRef } from '../github/repoRef.ts';
-import { formatRepo, parseRepoInput, sameRepo } from '../github/repoRef.ts';
+import { formatRepo, parseRepoInput, repoKey } from '../github/repoRef.ts';
 import type { StringKey } from '../i18n/en.ts';
 import { formatDate, formatRelativeTime, t, tn } from '../i18n/i18n.ts';
 import { DEFAULT_LAYOUT, layoutCity } from '../layout/cityLayout.ts';
+import type { CityLayout } from '../layout/cityLayout.ts';
 import type { ActivityData } from '../model/activity.ts';
+import { NO_ACTIVITY } from '../model/activity.ts';
 import type { AgeInfo } from '../model/age.ts';
 import { compareWithProbe } from '../model/age.ts';
-import type { CiStatus } from '../model/ci.ts';
+import type { CityStats } from '../model/awards.ts';
+import { computeCityStats } from '../model/awards.ts';
+import type { CiState, CiStatus } from '../model/ci.ts';
 import { weatherFor } from '../model/ci.ts';
-import { NO_ACTIVITY } from '../model/activity.ts';
 import type { Building, CityModel } from '../model/cityModel.ts';
 import { buildCityModel, DEFAULT_MAX_BUILDINGS } from '../model/cityModel.ts';
 import type { HeightScale } from '../model/metrics.ts';
 import { buildTimeline, unionFiles } from '../model/timeline.ts';
 import { buildingRows, fileUrl, historyUrl } from '../ui/buildingInfo.ts';
+import { CompareCard } from '../ui/compareCard.ts';
+import type { CompareSide } from '../ui/compareCard.ts';
+import { CompareDialog } from '../ui/compareDialog.ts';
 import { h } from '../ui/dom.ts';
 import type { ErrorContext } from '../ui/errorMessages.ts';
 import { describeError, InvalidInputError } from '../ui/errorMessages.ts';
@@ -30,14 +36,15 @@ import { TokenDialog } from '../ui/tokenDialog.ts';
 import type { CityInstance } from './cityInstance.ts';
 import { CityScene } from './cityScene.ts';
 import { loadActivity, planActivityBudget } from './loadActivity.ts';
-import { loadCiStatus } from './loadCi.ts';
 import type { AnalysisResult } from './loadAnalysis.ts';
 import { loadAnalysis } from './loadAnalysis.ts';
+import { loadCiStatus } from './loadCi.ts';
 import type { HistoryResult } from './loadHistory.ts';
 import { historyCost, loadHistory, planHistorySamples } from './loadHistory.ts';
 import type { LoadStep, RepoData } from './loadRepository.ts';
 import { loadRepository } from './loadRepository.ts';
 import { loadPreferences, savePreferences } from './preferences.ts';
+import type { Route } from './router.ts';
 import { formatRoute, parseRoute } from './router.ts';
 import { TimeTravel } from './timeTravel.ts';
 
@@ -47,6 +54,9 @@ const STEP_MESSAGES: Record<LoadStep, StringKey> = {
   tree: 'load.tree',
   languages: 'load.languages',
 };
+
+/** Worst first: a failing build anywhere makes the shared sky stormy. */
+const CI_SEVERITY: readonly CiState[] = ['failing', 'running', 'passing', 'none'];
 
 /** Coarse pointers usually mean phones/tablets: keep the building count lower there. */
 function maxBuildingsForDevice(): number {
@@ -63,10 +73,21 @@ function measure<T>(name: string, work: () => T): T {
   }
 }
 
-/** Everything known about the city currently on screen. */
+function routeKey(route: Route): string {
+  switch (route.kind) {
+    case 'home':
+      return 'home';
+    case 'repo':
+      return `repo:${repoKey(route.repo)}`;
+    case 'compare':
+      return `compare:${repoKey(route.left)}|${repoKey(route.right)}`;
+  }
+}
+
+/** Everything known about a city on screen. */
 interface LoadedCity {
   readonly data: RepoData;
-  /** Today's files, or every file that ever existed once time travel has run. */
+  /** Today's files (plus ghosts of deleted ones), or every file ever once time travel ran. */
   model: CityModel;
   activity: ActivityData | null;
   analysis: AnalysisResult | null;
@@ -75,7 +96,13 @@ interface LoadedCity {
   /** The city on the stage (set once shown). */
   instance: CityInstance | null;
   readonly age: AgeInfo;
-  readonly baseNotes: string[];
+  readonly notes: {
+    base: string[];
+    activity: string;
+    analysis: string;
+    life: string;
+    requests: string;
+  };
 }
 
 /** Top-level controller: owns the GitHub client, the 3D scene and the UI chrome. */
@@ -86,16 +113,18 @@ export class App {
   readonly scene: CityScene;
   private readonly status = new StatusCard();
   private readonly summary = new SummaryCard();
+  private readonly compareCard = new CompareCard();
   private readonly selection = new SelectionCard();
   private readonly rate = new RateIndicator();
   private readonly tokenDialog: TokenDialog;
+  private readonly compareDialog = new CompareDialog();
   private readonly input: HTMLInputElement;
   private readonly preferences = loadPreferences();
   private readonly timeBar: TimeBar;
   private timeTravel: TimeTravel | null = null;
   private currentLoad: AbortController | null = null;
-  private currentRepo: RepoRef | null = null;
-  private city: LoadedCity | null = null;
+  private currentRoute: string | null = null;
+  private cities: LoadedCity[] = [];
 
   constructor(root: HTMLElement) {
     this.client = new GitHubClient({ cache: this.cache });
@@ -202,15 +231,17 @@ export class App {
         { class: 'side-panel' },
         this.status.element,
         this.summary.element,
+        this.compareCard.element,
         this.selection.element,
       ),
       this.timeBar.element,
       this.tokenDialog.element,
+      this.compareDialog.element,
     );
 
     this.scene = new CityScene(viewport);
-    this.scene.onSelect = (_instance, building) => {
-      this.showSelection(building);
+    this.scene.onSelect = (instance, building) => {
+      this.showSelection(this.cityOf(instance), building);
     };
     this.scene.setRoadsVisible(this.preferences.roads);
     this.scene.setLifeEffects(this.preferences.life);
@@ -248,14 +279,24 @@ export class App {
     };
   }
 
+  private cityOf(instance: CityInstance | null): LoadedCity | null {
+    return this.cities.find((city) => city.instance === instance) ?? null;
+  }
+
   private applyRoute(): void {
     const route = parseRoute(window.location.hash);
-    if (route.kind !== 'repo') {
+    if (route.kind === 'home') {
       return;
     }
-    this.input.value = formatRepo(route.repo);
-    if (!this.currentRepo || !sameRepo(route.repo, this.currentRepo)) {
-      void this.load(route.repo);
+    const key = routeKey(route);
+    if (route.kind === 'repo') {
+      this.input.value = formatRepo(route.repo);
+    } else {
+      this.input.value = formatRepo(route.left);
+    }
+    if (key !== this.currentRoute) {
+      this.currentRoute = key;
+      void this.loadCities(route.kind === 'repo' ? [route.repo] : [route.left, route.right]);
     }
   }
 
@@ -270,7 +311,8 @@ export class App {
     }
     const hash = formatRoute({ kind: 'repo', repo: ref });
     if (window.location.hash === hash) {
-      void this.load(ref);
+      this.currentRoute = null;
+      this.applyRoute();
     } else {
       window.location.hash = hash;
     }
@@ -282,7 +324,8 @@ export class App {
     this.scene.setHeightScale(scale);
   }
 
-  private async load(ref: RepoRef): Promise<void> {
+  /** Load one city, or two side by side, and enrich them in the background. */
+  private async loadCities(refs: readonly RepoRef[]): Promise<void> {
     this.currentLoad?.abort();
     this.exitTimeTravel();
     const controller = new AbortController();
@@ -290,162 +333,120 @@ export class App {
     // A function call is not narrowed by TypeScript, so checks after each await stay honest.
     const cancelled = (): boolean => signal.aborted;
     this.currentLoad = controller;
-    this.currentRepo = ref;
     this.selection.hide();
+    const compare = refs.length > 1;
+    const requestsBefore = this.client.networkRequests;
     try {
-      const data = await loadRepository(this.client, ref, {
-        signal,
-        onStep: (step) => {
-          this.status.showProgress(t(STEP_MESSAGES[step]));
-        },
-      });
-      if (cancelled()) {
-        return;
-      }
-      // Files that existed a year ago but not any more get lots too: they become ruins.
-      const headPaths = new Set(data.tree.files.map((file) => file.path));
-      const ghosts = (data.probe?.files ?? [])
-        .filter((file) => !headPaths.has(file.path))
-        .map((file) => ({ ...file, sha: '' }));
-      const model = measure('codecity:model', () =>
-        buildCityModel(data.ref, [...data.tree.files, ...ghosts], {
-          maxBuildings: maxBuildingsForDevice(),
-        }),
-      );
-      const city: LoadedCity = {
-        data,
-        model,
-        activity: null,
-        analysis: null,
-        history: null,
-        ci: null,
-        instance: null,
-        age: compareWithProbe(data.tree.files, data.probe),
-        baseNotes: [],
-      };
-      this.city = city;
-      this.presentCity(city);
-      this.status.hide();
-      document.title = `${data.info.fullName} · ${t('app.name')}`;
-
-      if (data.tree.truncated) {
-        city.baseNotes.push(t('load.truncated'));
-      }
-      if (model.aggregatedFiles > 0) {
-        city.baseNotes.push(t('city.blocks', { count: model.aggregatedFiles }));
-      }
-      // Commit activity (API) and source analysis (raw downloads) run side by side.
-      let activityNote = t('load.activity');
-      let analysisNote = t('load.analysis', { done: 0, total: '…' });
-      let requestsNote = '';
-      let lifeNote = '';
-      const refreshNotes = () => {
-        this.summary.setNotes(
-          [...city.baseNotes, activityNote, analysisNote, lifeNote, requestsNote].filter(
-            (note) => note !== '',
-          ),
-        );
-      };
-      const requestsBefore = this.client.networkRequests - data.apiRequests;
-      refreshNotes();
-
-      const activityTask = loadActivity(
-        this.client,
-        data.ref,
-        data.recentCommits,
-        planActivityBudget(this.client.rateLimit, this.client.hasToken),
-        signal,
-      ).then((activity) => {
-        if (cancelled()) {
-          return;
-        }
-        city.activity = activity.data;
-        city.instance?.setActivity(activity.data);
-        this.scene.refresh();
-        // A building selected while activity was loading gets its "last change" now.
-        this.showSelection(city.instance?.selectedBuilding ?? null);
-        activityNote = t(activity.truncated ? 'load.activityPartial' : 'load.activityDone', {
-          count: activity.data.sampledCommits,
+      const loaded: RepoData[] = [];
+      for (const [index, ref] of refs.entries()) {
+        const data = await loadRepository(this.client, ref, {
+          signal,
+          onStep: (step) => {
+            const message = t(STEP_MESSAGES[step]);
+            this.status.showProgress(
+              compare
+                ? t('compare.loading', {
+                    repo: formatRepo(ref),
+                    current: index + 1,
+                    total: refs.length,
+                    step: message,
+                  })
+                : message,
+            );
+          },
         });
-        lifeNote = city.instance ? t('age.summary', city.instance.lifeStats) : '';
-        refreshNotes();
-      });
-
-      this.summary.setCi(null);
-      const ciTask = loadCiStatus(
-        this.client,
-        data.ref,
-        data.head.sha,
-        data.info.defaultBranch,
-        signal,
-      ).then((status) => {
         if (cancelled()) {
           return;
         }
-        city.ci = status;
-        this.summary.setCi(status);
-        this.scene.setWeather(weatherFor(status.state));
-      });
+        loaded.push(data);
+      }
 
-      const analysisTask = loadAnalysis({
-        client: this.client,
-        cache: this.cache,
-        repo: data.ref,
-        commitSha: data.head.sha,
-        files: data.tree.files,
-        model,
-        activity: NO_ACTIVITY,
-        signal,
-        onProgress: (done, total) => {
-          if (!cancelled()) {
-            analysisNote = t('load.analysis', { done, total });
-            refreshNotes();
-          }
-        },
-      }).then((analysis) => {
-        if (cancelled()) {
-          return;
-        }
-        city.analysis = analysis;
-        analysisNote = this.applyAnalysis(city);
-        this.showSelection(city.instance?.selectedBuilding ?? null);
-        refreshNotes();
-      });
+      this.cities = loaded.map((data) => this.prepareCity(data));
+      if (compare) {
+        this.presentCompare();
+      } else if (this.cities[0]) {
+        this.presentCity(this.cities[0]);
+      }
+      this.status.hide();
+      document.title = `${loaded.map((data) => data.info.fullName).join(' ⚖️ ')} · ${t('app.name')}`;
 
-      await Promise.all([activityTask, analysisTask, ciTask]);
+      await Promise.all(this.cities.map((city) => this.enrichCity(city, signal, compare)));
       if (!cancelled()) {
         const requests = this.client.networkRequests - requestsBefore;
-        requestsNote = requests === 0 ? t('load.cached') : tn('summary.requests', requests);
-        refreshNotes();
+        const note = requests === 0 ? t('load.cached') : tn('summary.requests', requests);
+        for (const city of this.cities) {
+          city.notes.requests = note;
+        }
+        this.cityUpdated();
       }
     } catch (error) {
       if (cancelled()) {
         return;
       }
-      if (!this.city || !sameRepo(this.city.data.ref, ref)) {
-        this.currentRepo = null;
+      this.currentRoute = null;
+      if (this.cities.length === 0) {
         this.summary.hide();
+        this.compareCard.hide();
       }
       this.status.showError(describeError(error, this.errorContext()), () => {
-        this.currentRepo = null;
-        void this.load(ref);
+        void this.loadCities(refs);
       });
     }
   }
 
-  /** Lay out the city's current model, show it and re-apply what is known about it. */
-  private presentCity(city: LoadedCity): void {
-    const { data, model } = city;
-    const layout = measure('codecity:layout', () =>
+  /** Build the model (today's files plus ghosts of files deleted this year) and age data. */
+  private prepareCity(data: RepoData): LoadedCity {
+    // Files that existed a year ago but not any more get lots too: they become ruins.
+    const headPaths = new Set(data.tree.files.map((file) => file.path));
+    const ghosts = (data.probe?.files ?? [])
+      .filter((file) => !headPaths.has(file.path))
+      .map((file) => ({ ...file, sha: '' }));
+    const model = measure('codecity:model', () =>
+      buildCityModel(data.ref, [...data.tree.files, ...ghosts], {
+        maxBuildings: maxBuildingsForDevice(),
+      }),
+    );
+    const base: string[] = [];
+    if (data.tree.truncated) {
+      base.push(t('load.truncated'));
+    }
+    if (model.aggregatedFiles > 0) {
+      base.push(t('city.blocks', { count: model.aggregatedFiles }));
+    }
+    return {
+      data,
+      model,
+      activity: null,
+      analysis: null,
+      history: null,
+      ci: null,
+      instance: null,
+      age: compareWithProbe(data.tree.files, data.probe),
+      notes: {
+        base,
+        activity: t('load.activity'),
+        analysis: t('load.analysis', { done: 0, total: '…' }),
+        life: '',
+        requests: '',
+      },
+    };
+  }
+
+  private layoutOf(model: CityModel): CityLayout {
+    return measure('codecity:layout', () =>
       layoutCity(model.tree, model.buildings.length, {
         ...DEFAULT_LAYOUT,
         footprint: (index) => model.buildings[index]?.footprint ?? 1,
       }),
     );
-    const instance = measure('codecity:scene', () =>
-      this.scene.showCity(model, layout, this.preferences.heightScale),
-    );
-    city.instance = instance;
+  }
+
+  /** Re-apply everything already known about a city to its (new) instance. */
+  private applyKnown(city: LoadedCity): void {
+    const instance = city.instance;
+    if (!instance) {
+      return;
+    }
     instance.setAge(city.age);
     if (city.activity) {
       instance.setActivity(city.activity);
@@ -453,12 +454,20 @@ export class App {
     if (city.analysis) {
       this.applyAnalysis(city);
     }
-    if (city.ci) {
-      this.scene.setWeather(weatherFor(city.ci.state));
-    }
+  }
+
+  /** Single-city mode: one city with the full summary card. */
+  private presentCity(city: LoadedCity): void {
+    this.compareCard.hide();
+    const layout = this.layoutOf(city.model);
+    city.instance = measure('codecity:scene', () =>
+      this.scene.showCity(city.model, layout, this.preferences.heightScale),
+    );
+    this.applyKnown(city);
+    this.updateWeather();
     this.summary.show({
-      data,
-      model,
+      data: city.data,
+      model: city.model,
       heightScale: this.preferences.heightScale,
       onHeightScale: (scale) => {
         this.setHeightScale(scale);
@@ -467,7 +476,7 @@ export class App {
       onRoadsVisible: (visible) => {
         this.preferences.roads = visible;
         savePreferences(this.preferences);
-        this.scene.setRoadsVisible(visible && !this.timeTravel);
+        this.scene.setRoadsVisible(visible);
       },
       lifeEffects: this.preferences.life,
       onLifeEffects: (enabled) => {
@@ -486,9 +495,183 @@ export class App {
             void this.startTimeTravel();
           },
         },
+        {
+          id: 'compare',
+          label: t('compare.button'),
+          title: t('compare.title'),
+          onClick: () => {
+            this.compareDialog.open((other) => {
+              window.location.hash = formatRoute({
+                kind: 'compare',
+                left: city.data.ref,
+                right: other,
+              });
+            });
+          },
+        },
       ],
     });
     this.summary.setCi(city.ci);
+    this.refreshNotes(city);
+  }
+
+  /** Compare mode: two cities side by side on one stage, with a comparison table. */
+  private presentCompare(): void {
+    this.summary.hide();
+    const placements = this.cities.map((city) => ({
+      model: city.model,
+      layout: this.layoutOf(city.model),
+      label: city.data.info.fullName,
+    }));
+    const instances = this.scene.showCities(placements, this.preferences.heightScale);
+    this.cities.forEach((city, index) => {
+      city.instance = instances[index] ?? null;
+      this.applyKnown(city);
+    });
+    this.updateWeather();
+    this.refreshCompareCard();
+  }
+
+  /** Activity, source analysis and CI, each applied as soon as it arrives. */
+  private async enrichCity(city: LoadedCity, signal: AbortSignal, compare: boolean): Promise<void> {
+    const cancelled = (): boolean => signal.aborted || !this.cities.includes(city);
+    const { data } = city;
+    const budget = planActivityBudget(this.client.rateLimit, this.client.hasToken);
+    // Two cities share the quota: each samples half as many commits.
+    const share = compare
+      ? { ...budget, detailed: Math.ceil(budget.detailed / 2), fixes: Math.ceil(budget.fixes / 2) }
+      : budget;
+
+    const activityTask = loadActivity(
+      this.client,
+      data.ref,
+      data.recentCommits,
+      share,
+      signal,
+    ).then((activity) => {
+      if (cancelled()) {
+        return;
+      }
+      city.activity = activity.data;
+      city.instance?.setActivity(activity.data);
+      city.notes.activity = t(activity.truncated ? 'load.activityPartial' : 'load.activityDone', {
+        count: activity.data.sampledCommits,
+      });
+      city.notes.life = city.instance ? t('age.summary', city.instance.lifeStats) : '';
+      this.cityUpdated();
+    });
+
+    const analysisTask = loadAnalysis({
+      client: this.client,
+      cache: this.cache,
+      repo: data.ref,
+      commitSha: data.head.sha,
+      files: data.tree.files,
+      model: city.model,
+      activity: NO_ACTIVITY,
+      signal,
+      onProgress: (done, total) => {
+        if (!cancelled()) {
+          city.notes.analysis = t('load.analysis', { done, total });
+          this.refreshNotes(city);
+        }
+      },
+    }).then((analysis) => {
+      if (cancelled()) {
+        return;
+      }
+      city.analysis = analysis;
+      city.notes.analysis = this.applyAnalysis(city);
+      this.cityUpdated();
+    });
+
+    if (!compare) {
+      this.summary.setCi(null);
+    }
+    const ciTask = loadCiStatus(
+      this.client,
+      data.ref,
+      data.head.sha,
+      data.info.defaultBranch,
+      signal,
+    ).then((status) => {
+      if (cancelled()) {
+        return;
+      }
+      city.ci = status;
+      this.updateWeather();
+      this.cityUpdated();
+    });
+
+    await Promise.all([activityTask, analysisTask, ciTask]);
+  }
+
+  /** Something arrived for a city: refresh whichever panels show it. */
+  private cityUpdated(): void {
+    this.scene.refresh();
+    if (this.cities.length > 1) {
+      this.refreshCompareCard();
+      return;
+    }
+    const city = this.cities[0];
+    if (city) {
+      this.summary.setCi(city.ci);
+      this.refreshNotes(city);
+      // A building selected while data was loading gets the new details.
+      this.showSelection(city, city.instance?.selectedBuilding ?? null);
+    }
+  }
+
+  private refreshNotes(city: LoadedCity): void {
+    if (this.cities.length !== 1) {
+      return;
+    }
+    const { base, activity, analysis, life, requests } = city.notes;
+    this.summary.setNotes([...base, activity, analysis, life, requests].filter((n) => n !== ''));
+  }
+
+  private statsOf(city: LoadedCity): CityStats {
+    const instance = city.instance;
+    return computeCityStats({
+      model: city.model,
+      activity: city.activity ?? NO_ACTIVITY,
+      age: city.age,
+      languages: city.data.languages,
+      graph: instance?.dependencies ?? {
+        edges: [],
+        outgoing: new Map(),
+        incoming: new Map(),
+        internalImports: 0,
+        externalImports: 0,
+      },
+    });
+  }
+
+  private refreshCompareCard(): void {
+    const [left, right] = this.cities;
+    if (!left || !right) {
+      return;
+    }
+    const side = (city: LoadedCity): CompareSide => ({
+      title: city.data.info.fullName,
+      url: city.data.info.htmlUrl,
+      stars: city.data.info.stars,
+      stats: this.statsOf(city),
+      ci: city.ci,
+    });
+    this.compareCard.show(side(left), side(right), [
+      ...new Set(this.cities.flatMap((city) => city.notes.base)),
+      ...(this.cities.every((city) => city.notes.requests !== '')
+        ? [left.notes.requests]
+        : [t('load.activity')]),
+    ]);
+  }
+
+  /** The sky shows the worst CI state among the cities on stage. */
+  private updateWeather(): void {
+    const states = this.cities.map((city) => city.ci?.state ?? 'none');
+    const worst = CI_SEVERITY.find((state) => states.includes(state)) ?? 'none';
+    this.scene.setWeather(weatherFor(worst));
   }
 
   /** Use exact line counts and build the dependency roads; returns a summary note. */
@@ -523,7 +706,7 @@ export class App {
 
   /** Load sampled history, rebuild the city over every file that ever existed and play it. */
   private async startTimeTravel(): Promise<void> {
-    const city = this.city;
+    const city = this.cities.length === 1 ? this.cities[0] : undefined;
     if (!city || this.timeTravel) {
       return;
     }
@@ -552,13 +735,14 @@ export class App {
             this.status.showProgress(t('time.loading', { done, total }));
           },
         }));
-      if (signal?.aborted === true || this.city !== city) {
+      if (signal?.aborted === true || !this.cities.includes(city)) {
         return;
       }
       city.history = history;
       this.status.hide();
       if (history.snapshots.length < 2) {
-        this.summary.setNotes([...city.baseNotes, t('time.tooShort')]);
+        city.notes.base.push(t('time.tooShort'));
+        this.refreshNotes(city);
         return;
       }
 
@@ -588,7 +772,7 @@ export class App {
       const first = history.snapshots[0];
       const last = history.snapshots[history.snapshots.length - 1];
       this.summary.setNotes([
-        ...city.baseNotes,
+        ...city.notes.base,
         t('time.ready', {
           count: history.snapshots.length,
           from: formatDate(first?.date ?? 0),
@@ -612,37 +796,33 @@ export class App {
     this.timeTravel.dispose();
     this.timeTravel = null;
     this.timeBar.hide();
-    const instance = this.city?.instance;
+    const instance = this.cities[0]?.instance;
     instance?.view.clearTimeState();
     instance?.setTimeTravelActive(false);
     this.scene.refresh();
   }
 
-  private showSelection(building: Building | null): void {
-    const city = this.city;
-    if (!building || !city) {
+  private showSelection(city: LoadedCity | null, building: Building | null): void {
+    const instance = city?.instance;
+    if (!building || !city || !instance) {
       this.selection.hide();
       return;
     }
     const { owner, name } = city.data.ref;
+    const head = city.data.head.sha;
     this.selection.show(
       {
         title: building.fileCount > 1 ? tn('summary.files', building.fileCount) : building.name,
-        subtitle: building.fileCount > 1 ? `${building.dir}/` : building.path,
-        rows: buildingRows(
-          building,
-          city.instance?.describe(building) ?? {
-            activity: undefined,
-            windowStart: null,
-            now: Date.now(),
-          },
-        ),
+        subtitle: `${this.cities.length > 1 ? `${city.data.info.fullName} · ` : ''}${
+          building.fileCount > 1 ? `${building.dir}/` : building.path
+        }`,
+        rows: buildingRows(building, instance.describe(building)),
         url:
           building.fileCount > 1
-            ? `https://github.com/${owner}/${name}/tree/${city.data.head.sha}/${building.dir}`
+            ? `https://github.com/${owner}/${name}/tree/${head}/${building.dir}`
             : building.atHead
-              ? fileUrl(owner, name, city.data.head.sha, building.path)
-              : historyUrl(owner, name, city.data.head.sha, building.path),
+              ? fileUrl(owner, name, head, building.path)
+              : historyUrl(owner, name, head, building.path),
       },
       () => {
         this.scene.select(null, null);
