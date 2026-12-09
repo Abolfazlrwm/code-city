@@ -1,0 +1,286 @@
+import {
+  BoxGeometry,
+  Color,
+  DynamicDrawUsage,
+  EdgesGeometry,
+  Group,
+  InstancedMesh,
+  LineBasicMaterial,
+  LineSegments,
+  Matrix4,
+  MeshStandardMaterial,
+  Vector3,
+} from 'three';
+import type { Ray } from 'three';
+import type { CityLayout } from '../layout/cityLayout.ts';
+import type { Building, CityModel } from '../model/cityModel.ts';
+import type { HeightScale } from '../model/metrics.ts';
+import { buildingHeight } from '../model/metrics.ts';
+import { buildingColor, districtColor } from './colors.ts';
+import { BoxPicker } from './picking.ts';
+
+export type PickTarget =
+  | { readonly kind: 'building'; readonly building: Building; readonly point: Vector3 }
+  | { readonly kind: 'district'; readonly index: number; readonly point: Vector3 };
+
+export interface Box3Like {
+  minX: number;
+  minY: number;
+  minZ: number;
+  maxX: number;
+  maxY: number;
+  maxZ: number;
+}
+
+const matrix = new Matrix4();
+const color = new Color();
+const HIGHLIGHT = new Color(0xffffff);
+
+/**
+ * The 3D city for one repository: every building in a single InstancedMesh,
+ * every district platform in another, so the draw-call count stays constant
+ * no matter how many files the repository has.
+ */
+export class CityView {
+  readonly group = new Group();
+  readonly model: CityModel;
+  readonly layout: CityLayout;
+
+  private readonly buildingMesh: InstancedMesh<BoxGeometry, MeshStandardMaterial>;
+  private readonly districtMesh: InstancedMesh<BoxGeometry, MeshStandardMaterial>;
+  private readonly picker: BoxPicker;
+  private readonly baseColors: Float32Array;
+  private readonly heights: Float32Array;
+  private readonly hoverOutline: LineSegments<EdgesGeometry, LineBasicMaterial>;
+  private readonly selectOutline: LineSegments<EdgesGeometry, LineBasicMaterial>;
+  private heightScale: HeightScale;
+  private hovered = -1;
+  private selected = -1;
+
+  constructor(model: CityModel, layout: CityLayout, heightScale: HeightScale) {
+    this.model = model;
+    this.layout = layout;
+    this.heightScale = heightScale;
+    const buildings = model.buildings;
+    const districts = layout.districts;
+
+    const unitBox = new BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+    this.buildingMesh = new InstancedMesh(
+      unitBox,
+      new MeshStandardMaterial({ roughness: 0.72, metalness: 0.08 }),
+      Math.max(1, buildings.length),
+    );
+    this.buildingMesh.count = buildings.length;
+    this.buildingMesh.instanceMatrix.setUsage(DynamicDrawUsage);
+    this.buildingMesh.name = 'buildings';
+
+    this.districtMesh = new InstancedMesh(
+      unitBox.clone(),
+      new MeshStandardMaterial({ roughness: 0.95, metalness: 0 }),
+      Math.max(1, districts.length),
+    );
+    this.districtMesh.count = districts.length;
+    this.districtMesh.name = 'districts';
+
+    // Pick boxes: buildings first, then districts.
+    const boxes = new Float32Array((buildings.length + districts.length) * 6);
+    this.baseColors = new Float32Array(buildings.length * 3);
+    this.heights = new Float32Array(buildings.length);
+
+    buildings.forEach((building) => {
+      buildingColor(building.language.color, building.path, color);
+      color.toArray(this.baseColors, building.id * 3);
+      this.buildingMesh.setColorAt(building.id, color);
+    });
+
+    districts.forEach((district, index) => {
+      matrix.makeScale(district.w, district.topY - district.baseY, district.d);
+      matrix.setPosition(district.x + district.w / 2, district.baseY, district.z + district.d / 2);
+      this.districtMesh.setMatrixAt(index, matrix);
+      this.districtMesh.setColorAt(index, districtColor(district.depth, color));
+      boxes.set(
+        [
+          district.x,
+          district.baseY,
+          district.z,
+          district.x + district.w,
+          district.topY,
+          district.z + district.d,
+        ],
+        (buildings.length + index) * 6,
+      );
+    });
+
+    const outlineGeometry = new EdgesGeometry(new BoxGeometry(1, 1, 1).translate(0, 0.5, 0));
+    this.hoverOutline = new LineSegments(
+      outlineGeometry,
+      new LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7 }),
+    );
+    this.selectOutline = new LineSegments(
+      outlineGeometry.clone(),
+      new LineBasicMaterial({ color: 0xffd27a }),
+    );
+    this.hoverOutline.visible = false;
+    this.selectOutline.visible = false;
+
+    this.picker = new BoxPicker(this.writeBuildingBoxes(boxes));
+    this.applyHeights();
+    this.districtMesh.computeBoundingSphere();
+
+    this.group.add(this.districtMesh, this.buildingMesh, this.hoverOutline, this.selectOutline);
+  }
+
+  /** Radius of a sphere containing the whole city (for camera framing). */
+  get radius(): number {
+    let tallest = 0;
+    for (const height of this.heights) {
+      tallest = Math.max(tallest, height);
+    }
+    return Math.hypot(this.layout.size / 2, this.layout.size / 2, tallest);
+  }
+
+  get currentHeightScale(): HeightScale {
+    return this.heightScale;
+  }
+
+  setHeightScale(scale: HeightScale): void {
+    this.heightScale = scale;
+    this.applyHeights();
+  }
+
+  /** Recompute heights after line counts changed (e.g. exact counts arrived). */
+  refreshHeights(): void {
+    this.applyHeights();
+  }
+
+  buildingBox(id: number): Box3Like | null {
+    const lot = this.layout.lots[this.layout.lotByFile[id] ?? -1];
+    if (!lot) {
+      return null;
+    }
+    return {
+      minX: lot.cx - lot.w / 2,
+      minY: lot.baseY,
+      minZ: lot.cz - lot.d / 2,
+      maxX: lot.cx + lot.w / 2,
+      maxY: lot.baseY + (this.heights[id] ?? 0),
+      maxZ: lot.cz + lot.d / 2,
+    };
+  }
+
+  pick(ray: Ray): PickTarget | null {
+    const hit = this.picker.raycast(ray.origin, ray.direction);
+    if (!hit) {
+      return null;
+    }
+    const point = ray.at(hit.distance, new Vector3());
+    const buildingCount = this.model.buildings.length;
+    if (hit.index < buildingCount) {
+      const building = this.model.buildings[hit.index];
+      return building ? { kind: 'building', building, point } : null;
+    }
+    return { kind: 'district', index: hit.index - buildingCount, point };
+  }
+
+  setHovered(id: number | null): void {
+    const next = id ?? -1;
+    if (next === this.hovered) {
+      return;
+    }
+    const previous = this.hovered;
+    this.hovered = next;
+    this.paint(previous);
+    this.paint(next);
+    this.placeOutline(this.hoverOutline, next, 0.15);
+  }
+
+  setSelected(id: number | null): void {
+    this.selected = id ?? -1;
+    this.placeOutline(this.selectOutline, this.selected, 0.3);
+  }
+
+  dispose(): void {
+    this.buildingMesh.geometry.dispose();
+    this.buildingMesh.material.dispose();
+    this.buildingMesh.dispose();
+    this.districtMesh.geometry.dispose();
+    this.districtMesh.material.dispose();
+    this.districtMesh.dispose();
+    for (const outline of [this.hoverOutline, this.selectOutline]) {
+      outline.geometry.dispose();
+      outline.material.dispose();
+    }
+    this.group.removeFromParent();
+  }
+
+  private writeBuildingBoxes(boxes: Float32Array): Float32Array {
+    for (const building of this.model.buildings) {
+      const lot = this.layout.lots[this.layout.lotByFile[building.id] ?? -1];
+      if (!lot) {
+        continue;
+      }
+      boxes.set(
+        [
+          lot.cx - lot.w / 2,
+          lot.baseY,
+          lot.cz - lot.d / 2,
+          lot.cx + lot.w / 2,
+          lot.baseY,
+          lot.cz + lot.d / 2,
+        ],
+        building.id * 6,
+      );
+    }
+    return boxes;
+  }
+
+  private applyHeights(): void {
+    for (const building of this.model.buildings) {
+      const lot = this.layout.lots[this.layout.lotByFile[building.id] ?? -1];
+      if (!lot) {
+        continue;
+      }
+      const height = buildingHeight(building.lines, this.heightScale, building.language.category);
+      this.heights[building.id] = height;
+      matrix.makeScale(lot.w, height, lot.d);
+      matrix.setPosition(lot.cx, lot.baseY, lot.cz);
+      this.buildingMesh.setMatrixAt(building.id, matrix);
+      this.picker.setHeight(building.id, lot.baseY, lot.baseY + height);
+    }
+    this.buildingMesh.instanceMatrix.needsUpdate = true;
+    this.buildingMesh.computeBoundingSphere();
+    this.placeOutline(this.hoverOutline, this.hovered, 0.15);
+    this.placeOutline(this.selectOutline, this.selected, 0.3);
+  }
+
+  private paint(id: number): void {
+    if (id < 0 || id >= this.model.buildings.length) {
+      return;
+    }
+    color.fromArray(this.baseColors, id * 3);
+    if (id === this.hovered) {
+      color.lerp(HIGHLIGHT, 0.35);
+    }
+    this.buildingMesh.setColorAt(id, color);
+    const attribute = this.buildingMesh.instanceColor;
+    if (attribute) {
+      attribute.addUpdateRange(id * 3, 3);
+      attribute.needsUpdate = true;
+    }
+  }
+
+  private placeOutline(outline: LineSegments, id: number, grow: number): void {
+    const box = id >= 0 ? this.buildingBox(id) : null;
+    if (!box) {
+      outline.visible = false;
+      return;
+    }
+    outline.visible = true;
+    outline.position.set((box.minX + box.maxX) / 2, box.minY - grow / 2, (box.minZ + box.maxZ) / 2);
+    outline.scale.set(
+      box.maxX - box.minX + grow,
+      box.maxY - box.minY + grow,
+      box.maxZ - box.minZ + grow,
+    );
+  }
+}
