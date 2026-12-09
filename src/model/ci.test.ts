@@ -42,6 +42,26 @@ describe('stateFromCheckRuns', () => {
     ).toBe('running');
   });
 
+  it('counts only the newest run of each check (scheduled jobs repeat daily)', () => {
+    const status = stateFromCheckRuns(
+      [
+        run('lock', 'completed', 'failure', 'https://ci/lock/3'),
+        run('lock', 'completed', 'failure', 'https://ci/lock/2'),
+        run('nightly', 'completed', 'success'),
+        run('nightly', 'completed', 'failure'),
+      ],
+      'check-runs',
+    );
+    expect(status).toMatchObject({ state: 'failing', checks: 2, failing: ['lock'] });
+    expect(status.url).toBe('https://ci/lock/3');
+    expect(
+      stateFromCheckRuns(
+        [run('test', 'completed', 'success'), run('test', 'completed', 'failure')],
+        'check-runs',
+      ).state,
+    ).toBe('passing');
+  });
+
   it('ignores cancelled and skipped runs', () => {
     expect(
       stateFromCheckRuns(

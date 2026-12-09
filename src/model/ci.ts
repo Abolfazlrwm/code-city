@@ -25,11 +25,23 @@ export interface CheckRunLike {
 /** Conclusions that mean "the build is broken" (cancelled/skipped/neutral do not). */
 const FAILURE = new Set(['failure', 'timed_out', 'startup_failure']);
 
-/** Derive a CI state from check runs (GitHub Actions and other check-run apps). */
+/**
+ * Derive a CI state from check runs (GitHub Actions and other check-run
+ * apps). GitHub lists the newest runs first, and a scheduled job on a quiet
+ * branch adds a run of the same check every day: only the newest run of each
+ * check counts.
+ */
 export function stateFromCheckRuns(
-  runs: readonly CheckRunLike[],
+  allRuns: readonly CheckRunLike[],
   source: CiStatus['source'],
 ): CiStatus {
+  const newest = new Map<string, CheckRunLike>();
+  for (const run of allRuns) {
+    if (!newest.has(run.name)) {
+      newest.set(run.name, run);
+    }
+  }
+  const runs = [...newest.values()];
   if (runs.length === 0) {
     return NO_CI;
   }
