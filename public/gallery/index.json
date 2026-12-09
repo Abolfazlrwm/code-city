@@ -148,7 +148,11 @@
       ],
       "headDate": "2026-12-07T21:52:44Z",
       "snapshotDate": "2026-12-09T11:16:22.217Z",
-      "bytes": 1037447
+      "bytes": 1037447,
+      "plate": {
+        "tile": 0,
+        "head": "ec57b8ff4b6e9ae7f2de1f71968648c99b252130"
+      }
     },
     {
       "slug": "gin-gonic__gin",
@@ -279,7 +283,11 @@
       ],
       "headDate": "2026-11-28T07:49:36Z",
       "snapshotDate": "2026-12-09T11:11:32.136Z",
-      "bytes": 25993
+      "bytes": 25993,
+      "plate": {
+        "tile": 1,
+        "head": "eb4d4b52e5a0cf794e915ac2a62f0b0e3c631fa8"
+      }
     },
     {
       "slug": "vitejs__vite",
@@ -428,7 +436,11 @@
       ],
       "headDate": "2026-12-09T05:16:27Z",
       "snapshotDate": "2026-12-09T11:14:31.864Z",
-      "bytes": 303525
+      "bytes": 303525,
+      "plate": {
+        "tile": 2,
+        "head": "f6409546af8c321e4c70bd8dbe2fa5391a529981"
+      }
     },
     {
       "slug": "redis__redis",
@@ -577,7 +589,11 @@
       ],
       "headDate": "2026-12-09T08:18:40Z",
       "snapshotDate": "2026-12-09T11:12:38.580Z",
-      "bytes": 175122
+      "bytes": 175122,
+      "plate": {
+        "tile": 3,
+        "head": "b5e642e03d7bc1206ebecdf1d911e8108cf58e3a"
+      }
     },
     {
       "slug": "pallets__flask",
@@ -718,7 +734,11 @@
       ],
       "headDate": "2026-10-30T15:05:20Z",
       "snapshotDate": "2026-12-09T11:11:02.777Z",
-      "bytes": 45563
+      "bytes": 45563,
+      "plate": {
+        "tile": 4,
+        "head": "49943b5a94413a530761350f04e896f76e8d620e"
+      }
     },
     {
       "slug": "expressjs__express",
@@ -848,7 +868,11 @@
       ],
       "headDate": "2026-11-02T20:15:26Z",
       "snapshotDate": "2026-12-09T11:10:33.138Z",
-      "bytes": 39502
+      "bytes": 39502,
+      "plate": {
+        "tile": 5,
+        "head": "43fca52d28a422c8be48fd489cbd4f2d6152bab6"
+      }
     }
   ]
 }
