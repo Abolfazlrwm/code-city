@@ -27,7 +27,7 @@ const SHORTCUTS: readonly (readonly [keys: readonly string[], action: StringKey]
 export class ShortcutsDialog {
   readonly element: HTMLDialogElement;
 
-  constructor() {
+  constructor(onReplay?: () => void) {
     this.element = h(
       'dialog',
       { class: 'dialog shortcuts-dialog', attrs: { 'aria-labelledby': 'shortcuts-title' } },
@@ -58,6 +58,14 @@ export class ShortcutsDialog {
         h(
           'div',
           { class: 'dialog-actions' },
+          onReplay
+            ? h('button', {
+                class: 'button ghost',
+                i18n: 'shortcuts.replay',
+                attrs: { type: 'button' },
+                on: { click: onReplay },
+              })
+            : null,
           h('button', {
             class: 'button primary',
             i18n: 'info.close',

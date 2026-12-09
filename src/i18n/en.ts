@@ -609,6 +609,27 @@ export const en = {
   'webgl.lost.title': 'Graphics paused',
   'webgl.lost.body':
     'The browser reclaimed the 3D graphics context, which happens on phones when memory runs low. The city comes back on its own when the context is restored; reloading also works.',
+  'coach.step': 'Introduction · {current} of {total}',
+  'coach.next': 'Next',
+  'coach.back': 'Back',
+  'coach.skip': 'Skip',
+  'coach.done': 'Start exploring',
+  'coach.city.title': 'This repository, as a city',
+  'coach.city.body':
+    'Folders are districts and files are buildings: taller means more lines, color is the language, lit windows are recent commits and roads are imports. Drag to orbit, scroll or pinch to zoom, and select a building to see its file.',
+  'coach.insights.title': 'City insights',
+  'coach.insights.body':
+    'Totals, rankings and health signals, each with the rule behind it. Select an entry to fly there. Shortcut: I.',
+  'coach.tour.title': 'Guided tour',
+  'coach.tour.body':
+    'A narrated flight past the landmarks found in this repository’s data, with autoplay and a route timeline. Shortcut: J.',
+  'coach.share.title': 'Passport & share',
+  'coach.share.body':
+    'Export a City Passport, a 4K screenshot or a video, copy a link, or get a README badge that opens this city.',
+  'coach.settings.title': 'Make it yours',
+  'coach.settings.body':
+    'Styles from cinematic to wireframe, time of day, weather, quality and motion live in Settings. Shortcut: S. Press ? to see every shortcut.',
+  'shortcuts.replay': 'Show the introduction again',
 } as const;
 
 export type StringKey = keyof typeof en;

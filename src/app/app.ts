@@ -55,6 +55,8 @@ import { StatusCard } from '../ui/statusCard.ts';
 import type { CameraBookmark } from '../render/cameraRig.ts';
 import { TourPanel } from '../ui/tourPanel.ts';
 import { InsightsPanel } from '../ui/insightsPanel.ts';
+import type { CoachStep } from '../ui/onboarding.ts';
+import { Onboarding, onboardingDone } from '../ui/onboarding.ts';
 import type { ShareDialog } from '../ui/shareDialog.ts';
 import type { SummaryAction } from '../ui/summaryCard.ts';
 import { SummaryCard } from '../ui/summaryCard.ts';
@@ -181,7 +183,11 @@ export class App {
   /** Created on first use, with its export modules. */
   private shareDialog: ShareDialog | null = null;
   private readonly recordingBar = new RecordingBar();
-  private readonly help = new ShortcutsDialog();
+  private readonly help = new ShortcutsDialog(() => {
+    this.help.element.close();
+    this.startOnboarding(true);
+  });
+  private readonly onboarding = new Onboarding(browserStorage());
   private readonly settings = new SettingsDialog();
   private pendingHistory: LoadedCity | null = null;
   private headModel: CityModel | null = null;
@@ -418,6 +424,7 @@ export class App {
             'button',
             {
               class: 'button ghost icon-only',
+              dataset: { coach: 'settings' },
               attrs: { type: 'button', 'aria-haspopup': 'dialog', 'aria-keyshortcuts': 'S' },
               i18nAttrs: { title: 'settings.button', 'aria-label': 'settings.button' },
               on: {
@@ -447,6 +454,7 @@ export class App {
       this.galleryPage.element,
       this.panel,
       this.insights.element,
+      this.onboarding.element,
       this.timeBar.element,
       this.tourPanel.element,
       this.recordingBar.element,
@@ -793,6 +801,7 @@ export class App {
     }
     this.summary.hide();
     this.closeInsights();
+    this.onboarding.stop();
     this.compareCard.hide();
     this.selection.hide();
     this.hideStatus();
@@ -851,6 +860,7 @@ export class App {
   private openGallery(): void {
     this.panel.hidden = true;
     this.closeInsights();
+    this.onboarding.stop();
     this.scene.setCovered(true);
     this.welcome.hide();
     this.galleryPage.open();
@@ -906,6 +916,7 @@ export class App {
       this.updateTitle();
       this.cityUpdated();
       if (enterTour) this.startTour();
+      else this.startOnboarding(false);
     } catch (error) {
       if (cancelled()) {
         return;
@@ -998,6 +1009,7 @@ export class App {
     this.welcome.refresh();
     this.settings.refresh();
     this.timeBar.refresh();
+    this.onboarding.refresh();
     this.showTourStop(false);
     this.galleryPage.refresh();
     this.statusPresenter?.();
@@ -1100,6 +1112,7 @@ export class App {
       }
       this.hideStatus();
       this.updateTitle();
+      this.startOnboarding(false);
 
       await Promise.all(this.cities.map((city) => this.enrichCity(city, signal, compare)));
       if (!cancelled()) {
@@ -1298,6 +1311,34 @@ export class App {
     this.summary.setActionExpanded('insights', this.insightsOpen, this.insights.element.id);
     this.refreshNotes(city);
     this.refreshInsights();
+  }
+
+  /** The interface, explained once: on the first city, or again from the help dialog. */
+  private startOnboarding(replay: boolean): void {
+    if (this.cities.length !== 1 || this.tour || this.timeTravel || this.galleryPage.visible)
+      return;
+    if (!replay && onboardingDone(browserStorage())) return;
+    window.setTimeout(() => {
+      if (this.cities.length === 1 && !this.tour && !this.galleryPage.visible) {
+        this.onboarding.start(this.coachSteps());
+      }
+    }, 400);
+  }
+
+  private coachSteps(): CoachStep[] {
+    const action = (id: string) => (): HTMLElement | null =>
+      this.panel.querySelector<HTMLElement>(`[data-action="${id}"]`);
+    return [
+      { target: () => null, title: 'coach.city.title', body: 'coach.city.body' },
+      { target: action('insights'), title: 'coach.insights.title', body: 'coach.insights.body' },
+      { target: action('tour'), title: 'coach.tour.title', body: 'coach.tour.body' },
+      { target: action('card'), title: 'coach.share.title', body: 'coach.share.body' },
+      {
+        target: () => this.root.querySelector<HTMLElement>('[data-coach="settings"]'),
+        title: 'coach.settings.title',
+        body: 'coach.settings.body',
+      },
+    ];
   }
 
   /** The insights panel belongs to a single city shown as it is today. */
@@ -1608,6 +1649,7 @@ export class App {
       }).map((stop) => ({ city, stop })),
     );
     if (stops.length === 0) return;
+    this.onboarding.stop();
     this.selection.hide();
     this.closeInsights();
     this.panel.hidden = true;
@@ -1996,6 +2038,7 @@ export class App {
     }
     this.pendingHistory = city;
     this.closeInsights();
+    this.onboarding.stop();
     this.summary.setActionBusy('time', true);
     try {
       const history =

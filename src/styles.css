@@ -2934,3 +2934,46 @@ a.button {
 .discover-clear {
   margin-inline-start: 10px;
 }
+
+.coach {
+  position: fixed;
+  z-index: 20;
+  width: min(330px, calc(100vw - 24px));
+  padding: 14px 16px;
+  border: 1px solid #4b6e68;
+  border-radius: 10px;
+  background: var(--panel-solid);
+  box-shadow: 0 18px 50px rgb(0 0 0 / 50%);
+}
+.coach-count {
+  margin: 0;
+  color: var(--mint);
+  font: 600 0.68rem var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+:lang(fa) .coach-count {
+  font-family: var(--font);
+  letter-spacing: normal;
+}
+.coach-title {
+  margin: 6px 0 4px;
+  font-size: 1.02rem;
+}
+.coach-body {
+  margin: 0;
+  color: #c9d6da;
+  font-size: 0.86rem;
+  line-height: 1.55;
+}
+.coach-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 12px;
+}
+.coach-target {
+  outline: 2px solid var(--mint) !important;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 7px rgb(129 220 198 / 16%);
+}
