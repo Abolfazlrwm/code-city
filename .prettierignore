@@ -1,0 +1,7 @@
+dist/
+coverage/
+node_modules/
+.artifacts/
+package-lock.json
+# Generated gallery snapshots are machine-written JSON.
+public/gallery/
