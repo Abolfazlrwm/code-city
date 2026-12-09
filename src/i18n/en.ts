@@ -29,7 +29,7 @@ export const en = {
   'load.languages': 'Reading languages…',
   'load.done': 'Loaded {files} files from {repo}',
   'load.cached': 'Loaded from cache — no API requests used',
-  'load.stale': 'Showing cached data: GitHub could not be reached',
+  'load.stale': 'Showing cached data: GitHub could not refresh this city',
   'load.truncated':
     'GitHub truncated this tree (very large repository); some files are missing from the city.',
 
@@ -88,9 +88,9 @@ export const en = {
   'info.lines': 'Lines',
   'info.linesAverage': 'Lines (average)',
   'info.estimated': '~{value} (estimated from size)',
-  'info.lastChange': 'Last change',
+  'info.lastChange': 'Last known change',
   'info.lastChange.after': 'after {date}',
-  'info.lastChange.before': 'before {date}',
+  'info.lastChange.before': 'not observed in sampled changes since {date}',
   'info.unknown': 'unknown',
   'info.lastCommit': 'Last commit',
   'info.commits': 'Sampled commits',

@@ -158,8 +158,8 @@ export class App {
   private readonly welcome = new WelcomeCard();
   /** Where closing the gallery returns to. */
   private galleryReturn = '#/';
-  /** Draws the error on the status card; kept to redraw it in another language. */
-  private statusError: (() => void) | null = null;
+  /** Redraw the current progress or error in another language without restarting its load. */
+  private statusPresenter: (() => void) | null = null;
   private recording: AbortController | null = null;
   private readonly input: HTMLInputElement;
   private readonly preferences = loadPreferences();
@@ -611,7 +611,7 @@ export class App {
     const cancelled = (): boolean => signal.aborted;
     this.currentLoad = controller;
     this.selection.hide();
-    this.showProgress(t('gallery.city.loading', { repo: formatRepo(ref) }));
+    this.showProgress(() => t('gallery.city.loading', { repo: formatRepo(ref) }));
     try {
       const restored = await this.gallery.loadCity(ref, signal);
       if (cancelled()) {
@@ -675,20 +675,22 @@ export class App {
     }
   }
 
-  private showProgress(message: string): void {
-    this.statusError = null;
+  private showProgress(message: Note): void {
     this.setPanelOpen(true);
-    this.status.showProgress(message);
+    this.statusPresenter = () => {
+      this.status.showProgress(message());
+    };
+    this.statusPresenter();
   }
 
   private showStatusError(render: () => void): void {
     this.setPanelOpen(true);
-    this.statusError = render;
+    this.statusPresenter = render;
     render();
   }
 
   private hideStatus(): void {
-    this.statusError = null;
+    this.statusPresenter = null;
     this.status.hide();
   }
 
@@ -724,7 +726,7 @@ export class App {
     this.rate.refresh();
     this.timeBar.refresh();
     this.galleryPage.refresh();
-    this.statusError?.();
+    this.statusPresenter?.();
     const [first] = this.cities;
     if (this.cities.length > 1) {
       this.refreshCompareCard();
@@ -793,17 +795,21 @@ export class App {
           signal,
           onStep: (step) => {
             if (cancelled()) return;
-            const message = t(STEP_MESSAGES[step]);
-            this.showProgress(
-              compare
+            this.showProgress(() => {
+              const steps = Object.keys(STEP_MESSAGES);
+              const message = joinList([
+                t('load.step', { current: steps.indexOf(step) + 1, total: steps.length }),
+                t(STEP_MESSAGES[step]),
+              ]);
+              return compare
                 ? t('compare.loading', {
                     repo: formatRepo(ref),
                     current: index + 1,
                     total: refs.length,
                     step: message,
                   })
-                : message,
-            );
+                : message;
+            });
           },
         });
         if (cancelled()) {
@@ -1376,7 +1382,7 @@ export class App {
           ...(signal ? { signal } : {}),
           onProgress: (done, total) => {
             if (signal?.aborted || !this.cities.includes(city)) return;
-            this.showProgress(t('time.loading', { done, total }));
+            this.showProgress(() => t('time.loading', { done, total }));
           },
         }));
       if (signal?.aborted === true || !this.cities.includes(city)) {
