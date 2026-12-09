@@ -33,8 +33,9 @@ handful of files to tens of thousands. The layout has to be:
 6. **Collapse single-child folder chains** (`src/main/java/com/acme` becomes one district) — they
    add platforms without information.
 7. **Cap the number of buildings** (30,000 on desktop, 12,000 on touch devices): above the cap, each
-   folder's smallest files merge into one "block" building. The number of merged files is chosen
-   by binary search so as few files as possible are merged.
+   folder's smallest files merge into one "block" building. A single size-sorted pass stops
+   as soon as the model fits. If even the number of leaf folders exceeds the budget, parent
+   folders become the buckets. Paths of merged files still resolve to their blocks.
 
 ## Consequences
 

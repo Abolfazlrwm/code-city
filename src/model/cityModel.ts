@@ -64,60 +64,45 @@ function parentDir(path: string): string {
 }
 
 /**
- * Choose which files to merge so that at most `maxBuildings` remain: the k
- * smallest files are grouped per folder (folders with a single candidate keep
- * it as a normal building). k is found by binary search since the resulting
- * building count only decreases as k grows.
+ * Merge the smallest files first. A second member of a bucket costs one
+ * fewer building; stop as soon as the city fits. If there are more leaf
+ * directories than available lots, progressively group by parent directory.
+ * The root is always a valid last bucket, even in a tree of singleton dirs.
  */
 export function planAggregation(
   files: readonly TreeFile[],
   maxBuildings: number,
 ): Map<string, number[]> {
+  if (!Number.isSafeInteger(maxBuildings) || maxBuildings < 1) {
+    throw new RangeError('The building budget must be a positive integer');
+  }
   const groups = new Map<string, number[]>();
-  if (files.length <= maxBuildings) {
-    return groups;
-  }
-  const bySize = files.map((_, index) => index);
-  bySize.sort((a, b) => (files[a]?.size ?? 0) - (files[b]?.size ?? 0) || a - b);
+  if (files.length <= maxBuildings) return groups;
 
-  const groupFor = (k: number): Map<string, number[]> => {
-    const result = new Map<string, number[]>();
-    for (let i = 0; i < k; i++) {
-      const index = bySize[i] ?? 0;
-      const dir = parentDir(files[index]?.path ?? '');
-      const list = result.get(dir);
-      if (list) {
-        list.push(index);
-      } else {
-        result.set(dir, [index]);
-      }
-    }
-    for (const [dir, list] of result) {
-      if (list.length < 2) {
-        result.delete(dir);
-      }
-    }
-    return result;
-  };
-  const countFor = (grouping: Map<string, number[]>): number => {
-    let merged = 0;
-    for (const list of grouping.values()) {
-      merged += list.length - 1;
-    }
-    return files.length - merged;
-  };
-
-  let low = 0;
-  let high = files.length;
-  while (low < high) {
-    const mid = Math.floor((low + high) / 2);
-    if (countFor(groupFor(mid)) <= maxBuildings) {
-      high = mid;
-    } else {
-      low = mid + 1;
-    }
+  let folders = files.map((file) => parentDir(file.path));
+  while (new Set(folders).size > maxBuildings) {
+    folders = folders.map(parentDir);
   }
-  return groupFor(low);
+  const order = files.map((_, i) => i);
+  order.sort((a, b) => (files[a]?.size ?? 0) - (files[b]?.size ?? 0) || a - b);
+
+  let buildings = files.length;
+  for (const index of order) {
+    const folder = folders[index] ?? '';
+    const bucket = groups.get(folder);
+    if (!bucket) {
+      groups.set(folder, [index]);
+      continue;
+    }
+    bucket.push(index);
+    buildings--;
+    if (buildings <= maxBuildings) break;
+  }
+  // Singletons stay individual files, not blocks.
+  for (const [folder, bucket] of groups) {
+    if (bucket.length < 2) groups.delete(folder);
+  }
+  return groups;
 }
 
 /** Turn a repository tree into buildings (one per file, or blocks when capped). */

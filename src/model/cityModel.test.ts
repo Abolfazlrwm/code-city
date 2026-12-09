@@ -84,6 +84,18 @@ describe('buildCityModel', () => {
 });
 
 describe('planAggregation', () => {
+  it('honours a hard cap even with one file per directory', () => {
+    const files = Array.from({ length: 12_500 }, (_, i) =>
+      file(`pkg/${i % 20}/unit-${i}/index.ts`, 10 + i),
+    );
+    const model = buildCityModel(REPO, files, { maxBuildings: 500 });
+    expect(model.buildings).toHaveLength(500);
+    expect(model.buildingForFile.size).toBe(files.length);
+    expect(model.buildings.reduce((sum, b) => sum + b.fileCount, 0)).toBe(files.length);
+    expect(model.buildingForFile.get('pkg/19/unit-12499/index.ts')?.fileCount).toBe(1);
+    expect(() => planAggregation(files, 0)).toThrow(RangeError);
+  });
+
   it('does nothing below the cap', () => {
     expect(planAggregation([file('a', 1), file('b', 2)], 5).size).toBe(0);
   });
