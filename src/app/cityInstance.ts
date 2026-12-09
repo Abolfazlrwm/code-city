@@ -96,6 +96,10 @@ export class CityInstance {
     this.view.setNight(night);
   }
 
+  setStreetsVisible(visible: boolean): void {
+    this.view.setStreetsVisible(visible);
+  }
+
   setRoadsVisible(visible: boolean): void {
     this.roadsVisible = visible;
     this.roads.setVisible(visible && !this.timeTravelActive);

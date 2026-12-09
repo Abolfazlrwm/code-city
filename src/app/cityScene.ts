@@ -204,6 +204,7 @@ export class CityScene {
       city.setRoadsVisible(this.roadsVisible);
       city.setLifeEffects(this.lifeEffects);
       city.setPalette(this.look.palette);
+      city.setStreetsVisible(this.look.streets);
       city.setRoadResolution(this.stage.width, this.stage.height);
       this.lightCity(city, this.weather.light);
       this.stage.scene.add(city.group);
@@ -294,6 +295,7 @@ export class CityScene {
     controls.panSpeed = look.cameraSpeed;
     for (const city of this.cities) {
       city.setPalette(look.palette);
+      city.setStreetsVisible(look.streets);
       this.lightCity(city, this.weather.light);
     }
     this.stage.requestRender();

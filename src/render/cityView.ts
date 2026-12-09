@@ -22,7 +22,13 @@ import { hashString } from '../util/random.ts';
 import type { DistrictKind } from '../model/districtKinds.ts';
 import { classifyDistricts } from '../model/districtKinds.ts';
 import type { BuildingUniforms } from './buildingMaterial.ts';
-import { createBuildingMaterial, PALETTE_INDEX, towerGeometry } from './buildingMaterial.ts';
+import {
+  createBuildingMaterial,
+  PALETTE_INDEX,
+  towerGeometry,
+  towerStyle,
+} from './buildingMaterial.ts';
+import { CityDressing } from './cityDressing.ts';
 import type { Palette } from './look.ts';
 import { buildingColor, districtColor } from './colors.ts';
 import { RuinsLayer } from './ruins.ts';
@@ -70,6 +76,9 @@ export class CityView {
   /** Park, plaza or ordinary block per district. */
   readonly kinds: readonly DistrictKind[];
   private readonly ruins: RuinsLayer;
+  private readonly dressing: CityDressing;
+  private readonly seeds: Float32Array;
+  private readonly glowLevels: Float32Array;
   private heightScale: HeightScale;
   private timeState: {
     lines: Float32Array;
@@ -96,6 +105,8 @@ export class CityView {
       glow[building.id] = building.language.category === 'binary' ? -1 : DORMANT_GLOW;
       seeds[building.id] = (hashString(building.path) % 4096) / 4096;
     }
+    this.seeds = seeds;
+    this.glowLevels = glow;
     this.glow = new InstancedBufferAttribute(glow, 1);
     this.decay = new InstancedBufferAttribute(new Float32Array(Math.max(1, buildings.length)), 1);
     this.fire = new InstancedBufferAttribute(new Float32Array(Math.max(1, buildings.length)), 1);
@@ -172,6 +183,7 @@ export class CityView {
     this.hoverOutline.visible = false;
     this.selectOutline.visible = false;
     this.ruins = new RuinsLayer(model, layout);
+    this.dressing = new CityDressing(model, layout, this.kinds);
 
     this.picker = new BoxPicker(this.writeBuildingBoxes(boxes));
     this.applyHeights();
@@ -181,6 +193,7 @@ export class CityView {
       this.districtMesh,
       this.buildingMesh,
       this.ruins.mesh,
+      this.dressing.group,
       this.hoverOutline,
       this.selectOutline,
     );
@@ -230,11 +243,18 @@ export class CityView {
     if (this.districtMesh.instanceColor) this.districtMesh.instanceColor.needsUpdate = true;
     // Edges-only towers would cast solid shadows.
     this.buildingMesh.castShadow = palette !== 'wireframe';
+    this.dressing.setPalette(palette);
+  }
+
+  /** Street lamps, lane lines and trees. */
+  setStreetsVisible(visible: boolean): void {
+    this.dressing.setStreetsVisible(visible);
   }
 
   /** 0 by day, 1 at night (neon outlines and glass follow it). */
   setNight(night: number): void {
     this.uniforms.uNight.value = night;
+    this.dressing.setNight(night);
   }
 
   /** Abandoned look per building (0 = cared for, 1 = untouched for a long time). */
@@ -347,6 +367,7 @@ export class CityView {
       outline.material.dispose();
     }
     this.ruins.dispose();
+    this.dressing.dispose();
     this.group.removeFromParent();
   }
 
@@ -471,6 +492,15 @@ export class CityView {
       this.buildingMesh.setMatrixAt(building.id, matrix);
     }
     this.buildingMesh.instanceMatrix.needsUpdate = true;
+    // Roof dressing describes today's skyline; it waits while history replays.
+    this.dressing.setRoofsVisible(state === null);
+    if (state === null) {
+      this.dressing.updateRoofs({
+        heightOf: (id) => this.heights[id] ?? 0,
+        styleOf: (id, w, d, h) =>
+          towerStyle(w, d, h, this.seeds[id] ?? 0, this.glowLevels[id] ?? 0),
+      });
+    }
     this.ruins.setRuined((id) => this.ruinVisible(id));
     this.updateDistrictVisibility();
     this.placeOutline(this.hoverOutline, this.hovered, 0.15);
