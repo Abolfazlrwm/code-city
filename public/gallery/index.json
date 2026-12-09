@@ -151,7 +151,10 @@
       "bytes": 1063367,
       "category": "ui",
       "featured": true,
-      "pace": 16.8
+      "pace": 16.8,
+      "plate": {
+        "head": "ec57b8ff4b6e9ae7f2de1f71968648c99b252130"
+      }
     },
     {
       "slug": "golang__go",
@@ -303,7 +306,10 @@
       "bytes": 1240449,
       "category": "language",
       "featured": true,
-      "pace": 338.7
+      "pace": 338.7,
+      "plate": {
+        "head": "590a53d12d79721e5db18ef44138f37e73d7b0de"
+      }
     },
     {
       "slug": "django__django",
@@ -454,7 +460,10 @@
       "snapshotDate": "2026-12-09T22:09:24.596Z",
       "bytes": 979302,
       "category": "web",
-      "pace": 19.3
+      "pace": 19.3,
+      "plate": {
+        "head": "06ab068c2e7f8d30f77f34f0d1359158a1920935"
+      }
     },
     {
       "slug": "sveltejs__svelte",
@@ -605,7 +614,10 @@
       "snapshotDate": "2026-12-09T22:07:41.401Z",
       "bytes": 1279438,
       "category": "ui",
-      "pace": 57.6
+      "pace": 57.6,
+      "plate": {
+        "head": "101eb9d8f24012e9c8c9c6362ee25522177f5ce5"
+      }
     },
     {
       "slug": "gin-gonic__gin",
@@ -738,7 +750,10 @@
       "snapshotDate": "2026-12-09T21:58:19.877Z",
       "bytes": 34417,
       "category": "web",
-      "pace": 1.9
+      "pace": 1.9,
+      "plate": {
+        "head": "eb4d4b52e5a0cf794e915ac2a62f0b0e3c631fa8"
+      }
     },
     {
       "slug": "vitejs__vite",
@@ -890,7 +905,10 @@
       "bytes": 327796,
       "category": "tooling",
       "featured": true,
-      "pace": 26.1
+      "pace": 26.1,
+      "plate": {
+        "head": "f6409546af8c321e4c70bd8dbe2fa5391a529981"
+      }
     },
     {
       "slug": "redis__redis",
@@ -1042,7 +1060,10 @@
       "bytes": 192391,
       "category": "data",
       "featured": true,
-      "pace": 19.2
+      "pace": 19.2,
+      "plate": {
+        "head": "cb335e56aabe1fbfe925c4a30b822dcee5dd7d48"
+      }
     },
     {
       "slug": "pallets__flask",
@@ -1185,7 +1206,10 @@
       "snapshotDate": "2026-12-09T21:57:51.962Z",
       "bytes": 52303,
       "category": "web",
-      "pace": 1.7
+      "pace": 1.7,
+      "plate": {
+        "head": "49943b5a94413a530761350f04e896f76e8d620e"
+      }
     },
     {
       "slug": "expressjs__express",
@@ -1317,7 +1341,10 @@
       "snapshotDate": "2026-12-09T21:57:23.936Z",
       "bytes": 47589,
       "category": "web",
-      "pace": 1.8
+      "pace": 1.8,
+      "plate": {
+        "head": "43fca52d28a422c8be48fd489cbd4f2d6152bab6"
+      }
     },
     {
       "slug": "rails__rails",
@@ -1468,7 +1495,10 @@
       "snapshotDate": "2026-12-09T22:05:50.006Z",
       "bytes": 747777,
       "category": "web",
-      "pace": 260.5
+      "pace": 260.5,
+      "plate": {
+        "head": "e4376320e908c7b4b5441d140aa5d7cf6c5c7eef"
+      }
     },
     {
       "slug": "curl__curl",
@@ -1619,7 +1649,10 @@
       "snapshotDate": "2026-12-09T22:04:01.995Z",
       "bytes": 527851,
       "category": "systems",
-      "pace": 84.1
+      "pace": 84.1,
+      "plate": {
+        "head": "952f9a4467b1238e5cd519101320ca909dbc9b53"
+      }
     },
     {
       "slug": "tokio-rs__tokio",
@@ -1755,7 +1788,10 @@
       "snapshotDate": "2026-12-09T22:00:14.661Z",
       "bytes": 144719,
       "category": "systems",
-      "pace": 14.2
+      "pace": 14.2,
+      "plate": {
+        "head": "b1ad42971fd0ea99fbb189127131d7a38d7dd0d5"
+      }
     }
   ]
 }
