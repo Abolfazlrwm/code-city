@@ -121,6 +121,14 @@ export class CityScene {
       }
     };
     this.stage.onFrame((delta) => this.atmosphere.tick(delta, this.reducedMotion));
+    // Dependency traffic flows while roads are shown (see RoadsView.tickTraffic).
+    this.stage.onFrame((delta) => {
+      let moving = false;
+      for (const city of this.cities) {
+        if (city.tickTraffic(delta)) moving = true;
+      }
+      return moving;
+    });
     this.labelLayer = h('div', { class: 'city-labels', attrs: { 'aria-hidden': 'true' } });
     this.beacon.hidden = true;
     this.labelLayer.appendChild(this.beacon);
@@ -128,6 +136,7 @@ export class CityScene {
     document.body.appendChild(this.tooltip.element);
     onMotionChange((reduced) => {
       this.reducedMotion = reduced;
+      for (const city of this.cities) city.setTraffic(this.trafficMoves());
       if (this.placeholder || this.showcase || this.drift) {
         this.stage.controls.autoRotate = !reduced;
         this.stage.stopInertia();
@@ -238,6 +247,7 @@ export class CityScene {
       city.setLifeEffects(this.lifeEffects);
       city.setPalette(this.look.palette);
       city.setStreetsVisible(this.look.streets);
+      city.setTraffic(this.trafficMoves());
       city.setRoadResolution(this.stage.width, this.stage.height);
       this.lightCity(city, this.weather.light);
       this.stage.scene.add(city.group);
@@ -366,9 +376,15 @@ export class CityScene {
     for (const city of this.cities) {
       city.setPalette(look.palette);
       city.setStreetsVisible(look.streets);
+      city.setTraffic(this.trafficMoves());
       this.lightCity(city, this.weather.light);
     }
     this.stage.requestRender();
+  }
+
+  /** Traffic flows with the look's consent and without a reduced-motion request. */
+  private trafficMoves(): boolean {
+    return this.look.traffic && !this.reducedMotion;
   }
 
   get currentLook(): Look {

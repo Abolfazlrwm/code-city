@@ -993,4 +993,5 @@ export const fa: StringTable = {
   'time.change.grew': 'بزرگ‌تر',
   'time.change.shrank': 'کوچک‌تر',
   'time.change.same': 'بدون تغییر',
+  'setting.traffic': 'ترافیک روی جاده‌های وابستگی',
 };

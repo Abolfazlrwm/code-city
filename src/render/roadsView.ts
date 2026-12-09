@@ -45,17 +45,25 @@ function roadOpacity(edgeCount: number): number {
   return Math.min(0.5, Math.max(0.07, 0.75 / Math.sqrt(Math.max(1, edgeCount) / 30)));
 }
 
-/** Line-segment pairs (positions and gradient colors) for a set of roads. */
+/**
+ * Line-segment pairs (positions and gradient colors) for a set of roads,
+ * plus a flow attribute per vertex: how far along its road it lies (0 at
+ * the importer, 1 at the imported file) and a per-road phase for traffic.
+ */
 function roadSegments(
   input: RoutingInput,
   edges: readonly (readonly [number, number])[],
-): { positions: Float32Array; colors: Float32Array } {
+): { positions: Float32Array; colors: Float32Array; flows: Float32Array } {
   const skylines = districtSkylines(input.layout, input.heightOf);
   const positions = new Float32Array(edges.length * SEGMENTS * 6);
   const colors = new Float32Array(edges.length * SEGMENTS * 6);
+  const flows = new Float32Array(edges.length * SEGMENTS * 4);
   let offset = 0;
+  let flow = 0;
   for (const [from, to] of edges) {
     const samples = sampleBSpline(roadControlPoints(input, skylines, from, to), SEGMENTS);
+    // A stable pseudo-random phase per road keeps pulses from marching in step.
+    const phase = ((from * 7919 + to * 104729) % 997) / 997;
     for (let s = 0; s < samples.length - 1; s++) {
       const a = samples[s];
       const b = samples[s + 1];
@@ -67,11 +75,49 @@ function roadSegments(
       colors.set([scratch.r, scratch.g, scratch.b], offset);
       scratch.copy(FROM_COLOR).lerp(TO_COLOR, (s + 1) / SEGMENTS);
       colors.set([scratch.r, scratch.g, scratch.b], offset + 3);
+      flows.set([s / SEGMENTS, phase, (s + 1) / SEGMENTS, phase], flow);
       offset += 6;
+      flow += 4;
     }
   }
-  return { positions: positions.subarray(0, offset), colors: colors.subarray(0, offset) };
+  return {
+    positions: positions.subarray(0, offset),
+    colors: colors.subarray(0, offset),
+    flows: flows.subarray(0, flow),
+  };
 }
+
+/**
+ * Traffic: pulses of light running along every road from the importing file
+ * to the imported one. Patched into the stock line material, so the roads
+ * stay one draw call.
+ */
+function addTraffic(material: LineBasicMaterial, uniforms: TrafficUniforms): void {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uTrafficTime = uniforms.time;
+    shader.uniforms.uTraffic = uniforms.on;
+    shader.vertexShader = `attribute vec2 aFlow;\nvarying vec2 vFlow;\n${shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      '#include <begin_vertex>\n  vFlow = aFlow;',
+    )}`;
+    shader.fragmentShader = `uniform float uTrafficTime;\nuniform float uTraffic;\nvarying vec2 vFlow;\n${shader.fragmentShader.replace(
+      '#include <color_fragment>',
+      `#include <color_fragment>
+  float wave = fract(vFlow.x * 3.0 - uTrafficTime * 0.42 + vFlow.y);
+  float pulse = smoothstep(0.0, 0.06, wave) * (1.0 - smoothstep(0.06, 0.26, wave));
+  diffuseColor.rgb *= mix(1.0, 0.5 + 2.8 * pulse, uTraffic);`,
+    )}`;
+  };
+  material.customProgramCacheKey = () => 'code-city-traffic';
+}
+
+interface TrafficUniforms {
+  readonly time: { value: number };
+  readonly on: { value: number };
+}
+
+/** Dashes on highlighted routes, in world units, and how fast they flow. */
+const ROUTE_DASH = { dash: 1.6, gap: 2.4, speed: 5 } as const;
 
 /**
  * Dependency roads: every import becomes a bundled light trail from the
@@ -87,6 +133,10 @@ export class RoadsView {
   private route: LineSegments2 | null = null;
   private focusActive = false;
   private routeActive = false;
+  private readonly traffic: TrafficUniforms = { time: { value: 0 }, on: { value: 0 } };
+  /** Traffic pulses move (false: roads are drawn still, e.g. for reduced motion). */
+  private trafficEnabled = false;
+  private frameSkip = false;
   private graph: DependencyGraph | null = null;
   private drawnEdges = 0;
   private readonly resolution = { width: 1, height: 1 };
@@ -128,10 +178,11 @@ export class RoadsView {
         edges[j] = a;
       }
     }
-    const { positions, colors } = roadSegments({ layout, heightOf }, edges);
+    const { positions, colors, flows } = roadSegments({ layout, heightOf }, edges);
     const geometry = new BufferGeometry();
     geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
     geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
+    geometry.setAttribute('aFlow', new Float32BufferAttribute(flows, 2));
     geometry.computeBoundingSphere();
     const material = new LineBasicMaterial({
       vertexColors: true,
@@ -140,6 +191,7 @@ export class RoadsView {
       blending: AdditiveBlending,
       depthWrite: false,
     });
+    addTraffic(material, this.traffic);
     this.all = new LineSegments(geometry, material);
     const origin = new Vector3();
     const total = edges.length;
@@ -189,6 +241,12 @@ export class RoadsView {
     this.dimBackground();
     if (edges && edges.length > 0) {
       this.route = this.thickLines(edges, layout, heightOf, ROUTE_WIDTH_PX);
+      if (this.route) {
+        this.route.computeLineDistances();
+        this.route.material.dashSize = ROUTE_DASH.dash;
+        this.route.material.gapSize = ROUTE_DASH.gap;
+        this.route.material.dashed = this.trafficEnabled;
+      }
     }
   }
 
@@ -229,6 +287,26 @@ export class RoadsView {
 
   setVisible(visible: boolean): void {
     this.group.visible = visible;
+  }
+
+  /** Let traffic pulses (and route dashes) flow, or hold everything still. */
+  setTraffic(enabled: boolean): void {
+    this.trafficEnabled = enabled;
+    this.traffic.on.value = enabled ? 1 : 0;
+    if (this.route) this.route.material.dashed = enabled;
+  }
+
+  /**
+   * Advance traffic by `delta` seconds; returns whether a frame should be
+   * drawn. Runs at half the display rate: smooth enough for light pulses,
+   * half the GPU work.
+   */
+  tickTraffic(delta: number): boolean {
+    if (!this.trafficEnabled || !this.group.visible || this.drawnEdges === 0) return false;
+    this.traffic.time.value += delta;
+    if (this.route) this.route.material.dashOffset -= ROUTE_DASH.speed * delta;
+    this.frameSkip = !this.frameSkip;
+    return !this.frameSkip;
   }
 
   dispose(): void {

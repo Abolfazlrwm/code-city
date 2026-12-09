@@ -991,6 +991,7 @@ export const en = {
   'time.change.grew': 'Grew',
   'time.change.shrank': 'Shrank',
   'time.change.same': 'Unchanged',
+  'setting.traffic': 'Traffic along dependency roads',
 } as const;
 
 export type StringKey = keyof typeof en;

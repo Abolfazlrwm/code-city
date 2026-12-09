@@ -51,6 +51,14 @@ describe('sanitizeLook', () => {
     expect(sanitizeLook(null)).toEqual(DEFAULT_LOOK);
     expect(sanitizeLook({ ...PRESETS.minimal }).preset).toBe('minimal');
   });
+
+  it('gives looks saved before traffic existed the traffic of their preset', () => {
+    const { traffic: _traffic, ...savedMinimal } = PRESETS.minimal;
+    expect(sanitizeLook(savedMinimal)).toMatchObject({ preset: 'minimal', traffic: false });
+    const { traffic: _cinematic, ...savedCinematic } = PRESETS.cinematic;
+    expect(sanitizeLook(savedCinematic)).toMatchObject({ preset: 'cinematic', traffic: true });
+    expect(sanitizeLook({ ...PRESETS.minimal, traffic: true }).preset).toBe('custom');
+  });
 });
 
 describe('device decisions', () => {

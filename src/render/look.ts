@@ -23,6 +23,8 @@ export interface Look {
   streets: boolean;
   /** Drifting light motes in the air. */
   atmosphere: boolean;
+  /** Pulses of light running along dependency roads, from importer to imported. */
+  traffic: boolean;
   /** Folder names floating over the largest districts. */
   labels: boolean;
   density: Density;
@@ -34,7 +36,7 @@ export interface Look {
 
 type Artistic = Pick<
   Look,
-  'palette' | 'timeOfDay' | 'weather' | 'windows' | 'streets' | 'atmosphere'
+  'palette' | 'timeOfDay' | 'weather' | 'windows' | 'streets' | 'atmosphere' | 'traffic'
 >;
 
 export const PRESETS: Readonly<Record<PresetId, Artistic>> = {
@@ -45,6 +47,7 @@ export const PRESETS: Readonly<Record<PresetId, Artistic>> = {
     windows: 'auto',
     streets: true,
     atmosphere: true,
+    traffic: true,
   },
   minimal: {
     palette: 'minimal',
@@ -53,6 +56,7 @@ export const PRESETS: Readonly<Record<PresetId, Artistic>> = {
     windows: 'off',
     streets: false,
     atmosphere: false,
+    traffic: false,
   },
   cyberpunk: {
     palette: 'neon',
@@ -61,6 +65,7 @@ export const PRESETS: Readonly<Record<PresetId, Artistic>> = {
     windows: 'on',
     streets: true,
     atmosphere: true,
+    traffic: true,
   },
   realistic: {
     palette: 'realistic',
@@ -69,6 +74,7 @@ export const PRESETS: Readonly<Record<PresetId, Artistic>> = {
     windows: 'auto',
     streets: true,
     atmosphere: false,
+    traffic: false,
   },
   wireframe: {
     palette: 'wireframe',
@@ -77,6 +83,7 @@ export const PRESETS: Readonly<Record<PresetId, Artistic>> = {
     windows: 'off',
     streets: true,
     atmosphere: false,
+    traffic: true,
   },
 };
 
@@ -131,12 +138,23 @@ export function sanitizeLook(raw: unknown): Look {
     windows: pick(value.windows, CHOICES.windows, DEFAULT_LOOK.windows),
     streets: typeof value.streets === 'boolean' ? value.streets : DEFAULT_LOOK.streets,
     atmosphere: typeof value.atmosphere === 'boolean' ? value.atmosphere : DEFAULT_LOOK.atmosphere,
+    traffic: DEFAULT_LOOK.traffic,
     labels: typeof value.labels === 'boolean' ? value.labels : DEFAULT_LOOK.labels,
     density: pick(value.density, CHOICES.density, DEFAULT_LOOK.density),
     cameraSpeed: Number.isFinite(speed) ? Math.min(2, Math.max(0.5, speed)) : 1,
     quality: pick(value.quality, CHOICES.quality, DEFAULT_LOOK.quality),
     motion: pick(value.motion, CHOICES.motion, DEFAULT_LOOK.motion),
   };
+  // Looks saved before traffic existed take it from the preset they matched.
+  if (typeof value.traffic === 'boolean') {
+    look.traffic = value.traffic;
+  } else {
+    const keys = (Object.keys(PRESETS.cinematic) as (keyof Artistic)[]).filter(
+      (key) => key !== 'traffic',
+    );
+    const matched = PRESET_IDS.find((id) => keys.every((key) => PRESETS[id][key] === look[key]));
+    if (matched) look.traffic = PRESETS[matched].traffic;
+  }
   return { ...look, preset: matchPreset(look) };
 }
 

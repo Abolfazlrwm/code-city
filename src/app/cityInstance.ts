@@ -151,6 +151,16 @@ export class CityInstance {
     this.view.setSpotlight(ids);
   }
 
+  /** Let traffic flow along the roads (false holds it still). */
+  setTraffic(enabled: boolean): void {
+    this.roads.setTraffic(enabled);
+  }
+
+  /** Advance traffic; returns whether a frame should be drawn. */
+  tickTraffic(delta: number): boolean {
+    return this.roads.tickTraffic(delta);
+  }
+
   /** Draw these import links ([importer, imported] building ids) on top of the roads. */
   setRoute(edges: readonly (readonly [number, number])[] | null): void {
     this.route = edges;

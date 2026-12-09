@@ -90,6 +90,11 @@ export class SettingsDialog {
           (s, v) => this.withLook(s, { atmosphere: v }),
         ),
         this.switch(
+          'setting.traffic',
+          (s) => s.look.traffic,
+          (s, v) => this.withLook(s, { traffic: v }),
+        ),
+        this.switch(
           'life.toggle',
           (s) => s.life,
           (s, v) => ({ ...s, life: v }),
