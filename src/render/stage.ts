@@ -18,6 +18,11 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
  */
 export type FrameCallback = (deltaSeconds: number, elapsedSeconds: number) => boolean | undefined;
 
+/** Renderer creation failed before a stage could be displayed. */
+export class WebGLUnavailableError extends Error {
+  override readonly name = 'WebGLUnavailableError';
+}
+
 export interface StageOptions {
   background?: number;
   /** Upper bound for devicePixelRatio, keeps fill-rate sane on 4K/mobile screens. */
@@ -50,7 +55,11 @@ export class Stage {
     this.container = container;
     const background = options.background ?? 0x0b1020;
 
-    this.renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    try {
+      this.renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    } catch (cause) {
+      throw new WebGLUnavailableError('WebGL 2 is not available', { cause });
+    }
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, options.maxPixelRatio ?? 2));
     this.renderer.domElement.classList.add('stage-canvas');
     this.renderer.domElement.tabIndex = 0;

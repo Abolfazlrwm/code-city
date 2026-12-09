@@ -12,7 +12,23 @@
     <title>Code City · شهر کد</title>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <p class="boot" role="status">
+        Loading Code City… <span lang="fa" dir="rtl">در حال بارگذاری شهر کد…</span>
+      </p>
+    </div>
+    <noscript>
+      <style>
+        .boot {
+          display: none;
+        }
+        #app {
+          height: auto;
+        }
+      </style>
+      <p>Code City needs JavaScript to draw the city.</p>
+      <p lang="fa" dir="rtl">برای نمایش شهر، جاوااسکریپت را در مرورگر فعال کنید.</p>
+    </noscript>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

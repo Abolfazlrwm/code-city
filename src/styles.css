@@ -1265,3 +1265,18 @@ a.button {
 .file-matches:focus-visible {
   outline: 2px solid var(--accent);
 }
+
+.boot,
+.unsupported {
+  margin: 0;
+  padding: 1.2rem;
+}
+.unsupported {
+  position: absolute;
+  inset-inline: 1rem;
+  inset-block-start: min(14dvh, 80px);
+  max-width: 550px;
+  margin-inline: auto;
+  max-height: 75dvh;
+  overflow: auto;
+}
