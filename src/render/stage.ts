@@ -94,6 +94,19 @@ export class Stage {
     });
   }
 
+  /**
+   * Cancel residual damped motion (inertia) of the orbit controls. Without
+   * this, switching off auto-rotation leaves a slowly decaying spin that keeps
+   * the camera drifting and re-rendering. An undamped update() is the public
+   * way to clear the accumulated deltas.
+   */
+  stopInertia(): void {
+    const damping = this.controls.enableDamping;
+    this.controls.enableDamping = false;
+    this.controls.update();
+    this.controls.enableDamping = damping;
+  }
+
   /** Ask for a single frame to be rendered on the next animation frame. */
   requestRender(): void {
     this.dirty = true;

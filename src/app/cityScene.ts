@@ -106,6 +106,7 @@ export class CityScene {
       this.placeholder = null;
     }
     this.stage.controls.autoRotate = false;
+    this.stage.stopInertia();
     const view = new CityView(model, layout, heightScale);
     this.stage.scene.add(view.group);
     this.view = view;

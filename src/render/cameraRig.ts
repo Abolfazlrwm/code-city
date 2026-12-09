@@ -78,6 +78,8 @@ export class CameraRig {
 
   private flyTo(position: Vector3, target: Vector3, duration: number): void {
     const { camera, controls } = this.stage;
+    // Leftover orbit inertia would fight the scripted move.
+    this.stage.stopInertia();
     if (duration <= 0 || this.reducedMotion) {
       camera.position.copy(position);
       controls.target.copy(target);
