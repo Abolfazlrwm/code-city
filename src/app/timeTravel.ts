@@ -23,6 +23,8 @@ export class TimeTravel {
   private time: number;
   private playing = false;
   private speed: Speed = 1;
+  /** A before/after transition in progress: where it stops and how fast it goes (ms per s). */
+  private transition: { to: number; rate: number } | null = null;
 
   constructor(stage: Stage, view: CityView, timeline: Timeline, bar: TimeBar) {
     this.stage = stage;
@@ -54,7 +56,34 @@ export class TimeTravel {
     return this.time;
   }
 
+  /** The sampled history being played. */
+  get history(): Timeline {
+    return this.timeline;
+  }
+
+  /**
+   * Show moment `from`, then let the city change into moment `to` over
+   * `seconds` (instantly when seconds is 0): a before/after transition.
+   */
+  transitionBetween(from: number, to: number, seconds: number): void {
+    const start = this.timeline.times[from];
+    const end = this.timeline.times[to];
+    if (start === undefined || end === undefined) return;
+    if (seconds <= 0 || start === end) {
+      this.transition = null;
+      this.playing = false;
+      this.time = end;
+      this.apply();
+      return;
+    }
+    this.time = start;
+    this.transition = { to: end, rate: (end - start) / seconds };
+    this.playing = true;
+    this.apply();
+  }
+
   play(): void {
+    this.transition = null;
     if (this.time >= this.end) {
       this.time = this.start;
     }
@@ -63,6 +92,7 @@ export class TimeTravel {
   }
 
   pause(): void {
+    this.transition = null;
     this.playing = false;
     this.apply();
   }
@@ -81,6 +111,7 @@ export class TimeTravel {
 
   /** Jump to a fraction (0–1) of the history. */
   seek(fraction: number): void {
+    this.transition = null;
     this.time = this.start + (this.end - this.start) * Math.min(1, Math.max(0, fraction));
     this.apply();
   }
@@ -110,6 +141,18 @@ export class TimeTravel {
   private tick(delta: number): boolean {
     if (!this.playing) {
       return false;
+    }
+    const transition = this.transition;
+    if (transition) {
+      const next = this.time + transition.rate * delta;
+      const arrived = transition.rate > 0 ? next >= transition.to : next <= transition.to;
+      this.time = arrived ? transition.to : next;
+      if (arrived) {
+        this.playing = false;
+        this.transition = null;
+      }
+      this.apply();
+      return !arrived;
     }
     const span = Math.max(1, this.end - this.start);
     this.time = Math.min(this.end, this.time + (delta / REPLAY_SECONDS) * span * this.speed);

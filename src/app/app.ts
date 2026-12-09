@@ -38,6 +38,7 @@ import type { HeightScale } from '../model/metrics.ts';
 import { HEIGHT_SCALES } from '../model/metrics.ts';
 import { buildTimeline, unionFiles } from '../model/timeline.ts';
 import { diffCities } from '../model/cityDiff.ts';
+import { compareMoments, comparisonColors } from '../model/compareMoments.ts';
 import { growIn } from '../render/growIn.ts';
 import { buildingRows, fileUrl, historyUrl } from '../ui/buildingInfo.ts';
 import { CardDialog } from '../ui/cardDialog.ts';
@@ -335,6 +336,12 @@ export class App {
       },
       onExit: () => {
         this.exitTimeTravel();
+      },
+      onCompare: (moments) => {
+        this.compareMomentsOnCity(moments);
+      },
+      onComparePlay: (from, to) => {
+        this.timeTravel?.transitionBetween(from, to, reducedMotion() ? 0 : 4);
       },
     });
 
@@ -2376,6 +2383,12 @@ export class App {
       const timeline = buildTimeline(city.model, history.snapshots, ratios);
       instance.setTimeTravelActive(true);
       this.timeTravel = new TimeTravel(this.scene.stage, instance.view, timeline, this.timeBar);
+      this.timeBar.setMoments(
+        history.snapshots.map((snapshot) => ({
+          time: snapshot.date,
+          message: snapshot.commit.message,
+        })),
+      );
       this.timeBar.show();
       // Leave playback at the first moment for reduced-motion visitors. The
       // same controls are available; the visitor decides when to start it.
@@ -2403,6 +2416,31 @@ export class App {
         this.summary.setActionBusy('time', false);
       }
     }
+  }
+
+  /**
+   * Colour the time-travel city by how each building changed between two
+   * sampled moments and show the later one (null: back to language colours).
+   */
+  private compareMomentsOnCity(moments: { from: number; to: number } | null): void {
+    const travel = this.timeTravel;
+    const instance = this.cities[0]?.instance;
+    if (!travel || !instance) return;
+    if (!moments) {
+      this.scene.setLens(instance, null);
+      return;
+    }
+    const comparison = compareMoments(travel.history, moments.from, moments.to);
+    this.scene.setLens(instance, comparisonColors(comparison));
+    this.timeBar.showComparison({
+      added: comparison.counts.added,
+      removed: comparison.counts.removed,
+      grew: comparison.counts.grew,
+      shrank: comparison.counts.shrank,
+      linesBefore: comparison.linesBefore,
+      linesAfter: comparison.linesAfter,
+    });
+    travel.transitionBetween(moments.to, moments.to, 0);
   }
 
   /** Leave time travel and show the city as it is today. */

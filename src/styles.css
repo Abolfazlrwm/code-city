@@ -556,6 +556,58 @@ a:focus-visible {
   gap: 8px;
 }
 
+.time-compare {
+  display: grid;
+  gap: 6px;
+  padding-block-start: 6px;
+  border-block-start: 1px solid var(--panel-border);
+  font-size: 0.8rem;
+}
+.time-compare-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  align-items: center;
+}
+.time-compare-select {
+  max-width: min(320px, 40vw);
+  padding: 4px 8px;
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  background: var(--panel-solid);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.78rem;
+}
+.time-compare-summary,
+.time-compare-note {
+  margin: 0;
+}
+.time-compare-note {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+.time-compare-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.74rem;
+}
+.time-compare-legend li {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+}
+.time-compare-legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
 .time-controls {
   display: flex;
   flex-wrap: wrap;

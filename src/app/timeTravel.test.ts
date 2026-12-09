@@ -85,6 +85,22 @@ describe('TimeTravel', () => {
     expect(tick(0.1)).toBe(false);
   });
 
+  it('plays a before/after transition between two moments, either way', () => {
+    const { travel, tick, drawn } = harness();
+    travel.transitionBetween(2, 0, 2);
+    expect(travel.currentTime).toBe(200);
+    expect(tick(1)).toBe(true);
+    expect(travel.currentTime).toBeCloseTo(100);
+    expect(tick(5)).toBe(false);
+    expect(travel.currentTime).toBe(0);
+    expect(travel.isPlaying).toBe(false);
+    expect(drawn.at(-1)).toBe(10);
+    // Without motion the city simply shows the second moment.
+    travel.transitionBetween(0, 1, 0);
+    expect(travel.currentTime).toBe(100);
+    expect(travel.history.snapshotCount).toBe(3);
+  });
+
   it('honours playback speed', () => {
     const { travel, tick } = harness();
     travel.setSpeed(4);

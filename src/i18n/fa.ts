@@ -980,4 +980,17 @@ export const fa: StringTable = {
   'refresh.beyond': 'بیش از ۱۰۰ commit اخیرِ فهرست‌شده رسیده؛ خط زمانی همان‌ها را نشان می‌دهد.',
   'refresh.show': 'نمایش تغییرات در شهر',
   'refresh.new': 'تازه از زمان بارگذاری شهر',
+  'time.compare': 'مقایسه',
+  'time.compareTitle': 'مقایسهٔ دو لحظهٔ نمونه: رنگ‌ها نشان می‌دهند چه افزوده، حذف، بزرگ یا کوچک شده',
+  'time.compareFrom': 'از',
+  'time.compareTo': 'تا',
+  'time.comparePlay': 'پخش تغییر',
+  'time.compareSummary':
+    '{added} افزوده · {removed} حذف‌شده · {grew} بزرگ‌تر · {shrank} کوچک‌تر · ≈{before} ← ≈{after} خط',
+  'time.compareNote': 'لحظه‌های نمونهٔ تاریخچه؛ تعداد خط‌ها از اندازهٔ فایل‌ها تخمین زده شده.',
+  'time.change.added': 'افزوده',
+  'time.change.removed': 'حذف‌شده',
+  'time.change.grew': 'بزرگ‌تر',
+  'time.change.shrank': 'کوچک‌تر',
+  'time.change.same': 'بدون تغییر',
 };

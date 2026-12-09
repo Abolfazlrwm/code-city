@@ -977,6 +977,20 @@ export const en = {
   'refresh.beyond': 'More commits arrived than the latest 100 listed; the timeline shows those.',
   'refresh.show': 'Show changes in the city',
   'refresh.new': 'New since you loaded the city',
+  'time.compare': 'Compare',
+  'time.compareTitle':
+    'Compare two sampled moments: colours show what was added, removed, grew or shrank',
+  'time.compareFrom': 'From',
+  'time.compareTo': 'to',
+  'time.comparePlay': 'Play the change',
+  'time.compareSummary':
+    '{added} added · {removed} removed · {grew} grew · {shrank} shrank · ≈{before} → ≈{after} lines',
+  'time.compareNote': 'Sampled moments of history; line counts are estimated from file sizes.',
+  'time.change.added': 'Added',
+  'time.change.removed': 'Removed',
+  'time.change.grew': 'Grew',
+  'time.change.shrank': 'Shrank',
+  'time.change.same': 'Unchanged',
 } as const;
 
 export type StringKey = keyof typeof en;
