@@ -4,6 +4,8 @@ import type { AgeInfo } from './age.ts';
 import type { CityModel } from './cityModel.ts';
 import { languageStats } from './cityModel.ts';
 import { fireLevel } from './glow.ts';
+import type { LanguageBytes } from '../github/types.ts';
+import { isGeneratedFile } from './languages.ts';
 
 export interface CityStats {
   /** Files in the repository today. */
@@ -30,6 +32,8 @@ export interface StatsInput {
   readonly activity: ActivityData;
   readonly age: AgeInfo;
   readonly graph: DependencyGraph;
+  /** GitHub Linguist's bytes per language; preferred over file-extension counts. */
+  readonly languages?: LanguageBytes;
 }
 
 /** Headline numbers for a city (only today's files count, ruins are counted apart). */
@@ -51,6 +55,7 @@ export function computeCityStats(input: StatsInput): CityStats {
     if (
       building.fileCount === 1 &&
       building.language.category !== 'binary' &&
+      !isGeneratedFile(building.path) &&
       (!tallest || building.lines > tallest.lines)
     ) {
       tallest = { path: building.path, lines: building.lines };
@@ -87,14 +92,18 @@ export function computeCityStats(input: StatsInput): CityStats {
     }
   }
 
-  const languages = languageStats(model).filter(
+  // Prefer GitHub's own language statistics (programming languages by bytes), like the summary.
+  const linguist = Object.entries(input.languages ?? {}).sort((a, b) => b[1] - a[1]);
+  const byExtension = languageStats(model).filter(
     (stat) => stat.info.category !== 'binary' && stat.info.name !== 'Other',
   );
+  const languageCount = linguist.length > 0 ? linguist.length : byExtension.length;
+  const topLanguage = linguist[0]?.[0] ?? byExtension[0]?.info.name ?? null;
   return {
     files,
     lines: Math.round(lines),
-    languages: languages.length,
-    topLanguage: languages[0]?.info.name ?? null,
+    languages: languageCount,
+    topLanguage,
     tallest,
     biggestDistrict,
     ghostTownScore: age.probeDate === null || files === 0 ? null : age.abandoned.size / files,

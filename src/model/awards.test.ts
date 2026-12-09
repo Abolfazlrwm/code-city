@@ -12,6 +12,7 @@ const model = buildCityModel({ owner: 'o', name: 'r' }, [
   { path: 'src/c.py', size: 320, sha: '3' },
   { path: 'docs/guide.md', size: 600, sha: '4' },
   { path: 'logo.png', size: 99_999, sha: '5' },
+  { path: 'package-lock.json', size: 900_000, sha: '6' },
   { path: 'gone.go', size: 500, sha: '' },
 ]);
 const id = (path: string) => model.buildingByPath.get(path)?.id ?? -1;
@@ -70,12 +71,12 @@ describe('computeCityStats', () => {
   });
 
   it('counts today’s files and keeps ruins apart', () => {
-    expect(stats.files).toBe(5);
+    expect(stats.files).toBe(6);
     expect(stats.ruins).toBe(1);
     expect(stats.roads).toBe(2);
   });
 
-  it('finds the tallest tower among text files', () => {
+  it('finds the tallest tower among hand-written text files', () => {
     expect(stats.tallest).toEqual({ path: 'src/a.ts', lines: 100 });
   });
 
@@ -84,7 +85,7 @@ describe('computeCityStats', () => {
   });
 
   it('computes the ghost-town score from the age probe', () => {
-    expect(stats.ghostTownScore).toBeCloseTo(2 / 5);
+    expect(stats.ghostTownScore).toBeCloseTo(2 / 6);
     expect(
       computeCityStats({ model, activity: activity([]), age: NO_AGE, graph }).ghostTownScore,
     ).toBeNull();
@@ -97,9 +98,18 @@ describe('computeCityStats', () => {
     expect(stats.liveliest).toEqual({ path: 'src/a.ts', commits: 4 });
   });
 
-  it('counts real languages only', () => {
-    expect(stats.languages).toBe(3);
+  it('counts real languages only, preferring GitHub’s statistics', () => {
+    expect(stats.languages).toBe(4);
     expect(stats.topLanguage).toBe('TypeScript');
+    const linguist = computeCityStats({
+      model,
+      activity: activity([]),
+      age,
+      graph,
+      languages: { Python: 900, TypeScript: 100 },
+    });
+    expect(linguist.languages).toBe(2);
+    expect(linguist.topLanguage).toBe('Python');
   });
 });
 
@@ -114,11 +124,11 @@ describe('cityAwards', () => {
     expect(cityAwards(stats).map((award) => [award.id, award.value])).toEqual([
       ['tallest', 100],
       ['district', 3],
-      ['ghost', 40],
+      ['ghost', 33],
       ['fire', 3],
       ['crossroads', 2],
       ['lively', 4],
-      ['polyglot', 3],
+      ['polyglot', 4],
     ]);
   });
 

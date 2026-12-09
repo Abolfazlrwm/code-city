@@ -244,6 +244,39 @@ export function detectLanguage(path: string): LanguageInfo {
   return OTHER;
 }
 
+const GENERATED_NAMES = new Set([
+  'package-lock.json',
+  'npm-shrinkwrap.json',
+  'yarn.lock',
+  'pnpm-lock.yaml',
+  'bun.lockb',
+  'composer.lock',
+  'gemfile.lock',
+  'cargo.lock',
+  'poetry.lock',
+  'pipfile.lock',
+  'uv.lock',
+  'go.sum',
+  'flake.lock',
+  'mix.lock',
+  'pubspec.lock',
+  'podfile.lock',
+]);
+
+/**
+ * Lockfiles, minified bundles and source maps: machine-written files that
+ * should not win "tallest tower" awards.
+ */
+export function isGeneratedFile(path: string): boolean {
+  const filename = (path.split('/').pop() ?? path).toLowerCase();
+  return (
+    GENERATED_NAMES.has(filename) ||
+    filename.endsWith('.lock') ||
+    /\.min\.(?:js|css|mjs)$/.test(filename) ||
+    filename.endsWith('.map')
+  );
+}
+
 /** Look up a language by its display name (e.g. from GitHub's languages endpoint). */
 export function languageByName(name: string): LanguageInfo | undefined {
   return byName.get(name);

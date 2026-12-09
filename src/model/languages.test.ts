@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detectLanguage, estimateLines, languageByName } from './languages.ts';
+import { detectLanguage, estimateLines, isGeneratedFile, languageByName } from './languages.ts';
 
 describe('detectLanguage', () => {
   it.each([
@@ -54,6 +54,21 @@ describe('detectLanguage', () => {
     expect(detectLanguage('x.ts').color).toBe('#3178c6');
     expect(languageByName('Python')?.color).toBe('#3572a5');
     expect(languageByName('Nope')).toBeUndefined();
+  });
+});
+
+describe('isGeneratedFile', () => {
+  it.each([
+    ['package-lock.json', true],
+    ['web/pnpm-lock.yaml', true],
+    ['uv.lock', true],
+    ['go.sum', true],
+    ['dist/app.min.js', true],
+    ['dist/app.js.map', true],
+    ['src/lock.ts', false],
+    ['package.json', false],
+  ])('%s → %s', (path, generated) => {
+    expect(isGeneratedFile(path)).toBe(generated);
   });
 });
 
