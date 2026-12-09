@@ -1,8 +1,14 @@
 import type { CityAnalysis } from '../analysis/cityAnalysis.ts';
 import type { HistoryResult, HistorySnapshot } from '../app/loadHistory.ts';
 import type { RepoData } from '../app/loadRepository.ts';
-import type { CommitSummary, RepoInfo, TreeFile } from '../github/types.ts';
-import type { ActivityData, FileActivity, RemovedFile } from '../model/activity.ts';
+import type { CommitSummary, FileChangeStatus, RepoInfo, TreeFile } from '../github/types.ts';
+import type {
+  ActivityData,
+  CommitFile,
+  FileActivity,
+  RemovedFile,
+  SampledCommit,
+} from '../model/activity.ts';
 import type { AgeInfo } from '../model/age.ts';
 import type { CiStatus } from '../model/ci.ts';
 
@@ -18,6 +24,28 @@ interface HistoryMoment {
   /** Paths that disappeared. */
   readonly removed: number[];
 }
+
+/** A sampled commit: file statuses are one letter each (see STATUS_CODES). */
+type CommitRow = [
+  sha: string,
+  date: number,
+  message: string,
+  author: string | null,
+  fix: 0 | 1,
+  files: number[],
+  statuses: string,
+  changes: number[],
+];
+
+const STATUS_CODES: Readonly<Record<FileChangeStatus, string>> = {
+  added: 'a',
+  removed: 'r',
+  modified: 'm',
+  renamed: 'n',
+  copied: 'c',
+  changed: 'h',
+  unchanged: 'u',
+};
 
 type ActivityRow = [
   path: number,
@@ -65,7 +93,15 @@ export interface CitySnapshot {
     readonly fixCommitsSampled: number;
     readonly files: ActivityRow[];
     readonly removed: [path: number, date: number, exact: 0 | 1][];
+    /** The sampled commits with their files (absent in older snapshots). */
+    readonly commits?: CommitRow[];
   } | null;
+  /**
+   * Today's files with identical content (same blob, at least 256 bytes), as
+   * groups of path indices. Snapshots keep no blob SHAs, so this is how they
+   * remember which files are copies. Absent in older snapshots.
+   */
+  readonly same?: number[][];
   readonly age: { readonly probeDate: number | null; readonly abandoned: number[] };
   readonly ci: CiStatus | null;
   readonly history: HistoryMoment[] | null;
@@ -158,6 +194,23 @@ export function createSnapshot(input: SnapshotInput): CitySnapshot {
   }
 
   const activity = input.activity;
+  const commits = activity?.commits?.map((commit): CommitRow => [
+    commit.sha,
+    commit.date,
+    commit.message,
+    commit.author,
+    commit.fix ? 1 : 0,
+    commit.files.map((file) => add(file.path)),
+    commit.files.map((file) => STATUS_CODES[file.status]).join(''),
+    commit.files.map((file) => file.changes),
+  ]);
+  const blobs = new Map<string, number[]>();
+  input.data.tree.files.forEach((file, i) => {
+    if (file.sha === '' || file.size < 256) return;
+    const key = `${file.sha}:${String(file.size)}`;
+    (blobs.get(key) ?? blobs.set(key, []).get(key))?.push(i);
+  });
+  const same = [...blobs.values()].filter((group) => group.length > 1);
   // Consecutive moments share most files: store only what changed in between.
   let previous = new Map<number, number>();
   const history =
@@ -215,6 +268,7 @@ export function createSnapshot(input: SnapshotInput): CitySnapshot {
             removed.date,
             removed.exact ? 1 : 0,
           ]),
+          ...(commits ? { commits } : {}),
         }
       : null,
     age: {
@@ -223,6 +277,7 @@ export function createSnapshot(input: SnapshotInput): CitySnapshot {
     },
     ci: input.ci,
     history,
+    same,
     // Activity can mention a short-lived file missing from BOTH the head and
     // every sampled tree. Finish interning those paths before encoding the table.
     ...encodePaths(paths),
@@ -276,9 +331,26 @@ export function readSnapshot(json: unknown): RestoredCity {
     return path;
   };
 
+  // Without blob SHAs, files get placeholder ids. Snapshots that recorded
+  // identical files get hexadecimal ids instead: equal for copies, distinct
+  // otherwise, so content identity survives (see `same`).
+  let ids: (i: number) => string = (i) => `snapshot-${i}`;
+  if (snapshot.same !== undefined) {
+    if (!Array.isArray(snapshot.same)) fail('same must be a list of groups');
+    const group = new Map<number, number>();
+    snapshot.same.forEach((members, g) => {
+      for (const member of numbers(members, 'same')) group.set(member, g);
+    });
+    ids = (i) => {
+      const g = group.get(i);
+      return g === undefined
+        ? `f${i.toString(16).padStart(11, '0')}`
+        : `e${g.toString(16).padStart(11, '0')}`;
+    };
+  }
   const files: TreeFile[] = paths
     .slice(0, snapshot.headCount)
-    .map((path, i) => ({ path, size: sizes[i] ?? 0, sha: `snapshot-${i}` }));
+    .map((path, i) => ({ path, size: sizes[i] ?? 0, sha: ids(i) }));
   const ghosts: TreeFile[] = numbers(snapshot.ghosts, 'ghosts').map((i) => ({
     path: pathAt(i),
     size: sizes[i] ?? 0,
@@ -325,6 +397,24 @@ export function readSnapshot(json: unknown): RestoredCity {
       exact: exact === 1,
       message: null,
     }));
+    const statusOf = new Map(
+      Object.entries(STATUS_CODES).map(([status, code]) => [code, status as FileChangeStatus]),
+    );
+    const commitRows = snapshot.activity.commits;
+    if (commitRows !== undefined && !Array.isArray(commitRows)) {
+      fail('activity.commits must be a list');
+    }
+    const commits = commitRows?.map((row): SampledCommit => {
+      const [sha, date, message, author, fix, fileIndices, statuses, changes] = row;
+      const files = numbers(fileIndices, 'activity.commits files').map(
+        (pathIndex, i): CommitFile => ({
+          path: pathAt(pathIndex),
+          status: statusOf.get(statuses.charAt(i)) ?? 'modified',
+          changes: changes[i] ?? 0,
+        }),
+      );
+      return { sha, date, message, author, fix: fix === 1, files };
+    });
     activity = {
       byPath,
       windowStart: snapshot.activity.windowStart,
@@ -332,6 +422,7 @@ export function readSnapshot(json: unknown): RestoredCity {
       sampledCommits: snapshot.activity.sampledCommits,
       fixCommitsSampled: snapshot.activity.fixCommitsSampled,
       removed,
+      ...(commits ? { commits } : {}),
     };
   }
 

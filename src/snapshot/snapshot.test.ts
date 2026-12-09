@@ -78,6 +78,19 @@ const input: SnapshotInput = {
     sampledCommits: 9,
     fixCommitsSampled: 3,
     removed: [{ path: 'old/gone.ts', date: 900, exact: true, message: 'chore: remove' }],
+    commits: [
+      {
+        sha: 'c2',
+        date: 1000,
+        message: 'fix: a',
+        author: 'x',
+        fix: true,
+        files: [
+          { path: 'src/a.ts', status: 'modified', changes: 9 },
+          { path: 'old/gone.ts', status: 'removed', changes: 4 },
+        ],
+      },
+    ],
   },
   age: { abandoned: new Set(['src/b.ts']), deleted: new Set(['old/gone.ts']), probeDate: 100 },
   ci: { state: 'failing', source: 'check-runs', checks: 3, failing: ['test'], url: null },
@@ -213,10 +226,43 @@ describe('readSnapshot', () => {
     expect(moments[0]?.files.map((file) => file.path)).toEqual(['src/a.ts', 'ancient.ts']);
   });
 
+  it('keeps sampled commits and which files are identical', () => {
+    expect(snapshot.activity?.commits).toEqual([
+      ['c2', 1000, 'fix: a', 'x', 1, [0, 2], 'mr', [9, 4]],
+    ]);
+    expect(restored.activity?.commits).toEqual(input.activity?.commits);
+    // No copies here: every file gets its own hexadecimal id.
+    expect(snapshot.same).toEqual([]);
+    const ids = restored.data.tree.files.map((file) => file.sha);
+    expect(ids.every((id) => /^[0-9a-f]{12}$/.test(id))).toBe(true);
+    expect(new Set(ids).size).toBe(ids.length);
+
+    const copies = createSnapshot({
+      ...input,
+      data: {
+        ...data,
+        tree: {
+          ...data.tree,
+          files: [
+            { path: 'a/x.ts', size: 900, sha: 'same1' },
+            { path: 'b/x.ts', size: 900, sha: 'same1' },
+            { path: 'c/tiny.ts', size: 10, sha: 'same2' },
+            { path: 'd/tiny.ts', size: 10, sha: 'same2' },
+          ],
+        },
+      },
+    });
+    expect(copies.same).toEqual([[0, 1]]);
+    const [a, b, c, d] = readSnapshot(JSON.parse(JSON.stringify(copies))).data.tree.files;
+    expect(a?.sha).toBe(b?.sha);
+    expect(c?.sha).not.toBe(d?.sha);
+  });
+
   it('reads snapshots saved before branches were counted', () => {
-    const { branches: _branches, ...older } = snapshot;
+    const { branches: _branches, same: _same, ...older } = snapshot;
     const restoredOlder = readSnapshot(JSON.parse(JSON.stringify(older)));
     expect(restoredOlder.analysis?.branches).toBeUndefined();
+    expect(restoredOlder.data.tree.files[0]?.sha).toBe('snapshot-0');
     expect(restoredOlder.analysis?.lines.get('src/a.ts')).toBe(12);
     expect(() => readSnapshot({ ...snapshot, branches: ['x'] })).toThrow(/branches must be/);
   });

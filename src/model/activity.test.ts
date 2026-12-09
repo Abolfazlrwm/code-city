@@ -78,6 +78,24 @@ describe('computeActivity', () => {
     expect(activity.windowCommits).toBe(3);
   });
 
+  it('keeps the sampled commits, newest first, with their files', () => {
+    expect(
+      activity.commits?.map((commit) => [commit.sha, commit.fix, commit.files.length]),
+    ).toEqual([
+      ['c3', true, 1],
+      ['c2', false, 2],
+    ]);
+    expect(activity.commits?.[1]).toMatchObject({
+      date: Date.parse('2026-12-02T10:00:00Z'),
+      message: 'feat: grow a and delete old',
+      author: 'dev',
+      files: [
+        { path: 'src/a.ts', status: 'modified', changes: 25 },
+        { path: 'old.txt', status: 'removed', changes: 10 },
+      ],
+    });
+  });
+
   it('collects deleted files with their deletion commit when known', () => {
     expect(activity.removed).toEqual([
       {

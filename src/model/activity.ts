@@ -1,4 +1,4 @@
-import type { CommitDetail, CommitSummary, Comparison } from '../github/types.ts';
+import type { CommitDetail, CommitSummary, Comparison, FileChangeStatus } from '../github/types.ts';
 
 /** What we know about recent changes to one file. */
 export interface FileActivity {
@@ -25,6 +25,25 @@ export interface RemovedFile {
   readonly message: string | null;
 }
 
+/** A file touched by a sampled commit. */
+export interface CommitFile {
+  readonly path: string;
+  readonly status: FileChangeStatus;
+  /** Lines added + deleted. */
+  readonly changes: number;
+}
+
+/** One sampled commit with the files it touched, exactly as GitHub reported them. */
+export interface SampledCommit {
+  readonly sha: string;
+  /** Epoch ms (committer date). */
+  readonly date: number;
+  readonly message: string;
+  readonly author: string | null;
+  readonly fix: boolean;
+  readonly files: readonly CommitFile[];
+}
+
 export interface ActivityData {
   readonly byPath: ReadonlyMap<string, FileActivity>;
   /** Time of the oldest commit the window covers; files outside changed before it. */
@@ -35,6 +54,11 @@ export interface ActivityData {
   readonly sampledCommits: number;
   readonly fixCommitsSampled: number;
   readonly removed: readonly RemovedFile[];
+  /**
+   * The sampled commits themselves, newest first. Absent in data saved before
+   * they were kept (older gallery snapshots).
+   */
+  readonly commits?: readonly SampledCommit[];
 }
 
 const FIX_PATTERN = /\b(?:fix(?:es|ed|ing)?|bug(?:s|fix(?:es)?)?|hotfix(?:es)?)\b/i;
@@ -154,6 +178,24 @@ export function computeActivity(
     }
   }
 
+  const sampled: SampledCommit[] = [];
+  for (const detail of newestFirst) {
+    const date = parseTime(detail.date);
+    if (date === null) continue;
+    sampled.push({
+      sha: detail.sha,
+      date,
+      message: detail.message,
+      author: detail.author === '' ? null : detail.author,
+      fix: isFixCommit(detail.message),
+      files: detail.files.map((change) => ({
+        path: change.path,
+        status: change.status,
+        changes: change.changes,
+      })),
+    });
+  }
+
   return {
     byPath,
     windowStart,
@@ -161,6 +203,7 @@ export function computeActivity(
     sampledCommits: details.length,
     fixCommitsSampled: fixCommits,
     removed: [...removed.values()],
+    commits: sampled,
   };
 }
 
