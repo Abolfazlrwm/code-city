@@ -2,7 +2,17 @@ import type { GitHubClient } from './client.ts';
 import { lastPageNumber } from './client.ts';
 import { GitHubError } from './errors.ts';
 import type { RepoRef } from './repoRef.ts';
-import type { CommitSummary, LanguageBytes, RepoInfo, RepoTree, TreeFile } from './types.ts';
+import type {
+  CommitDetail,
+  CommitSummary,
+  Comparison,
+  FileChange,
+  FileChangeStatus,
+  LanguageBytes,
+  RepoInfo,
+  RepoTree,
+  TreeFile,
+} from './types.ts';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -129,6 +139,51 @@ export function toLanguages(raw: unknown): LanguageBytes {
   return result;
 }
 
+const CHANGE_STATUSES = new Set<FileChangeStatus>([
+  'added',
+  'removed',
+  'modified',
+  'renamed',
+  'copied',
+  'changed',
+  'unchanged',
+]);
+
+function toFileChanges(raw: unknown): FileChange[] {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  const changes: FileChange[] = [];
+  for (const entry of raw as unknown[]) {
+    if (!isObject(entry) || typeof entry.filename !== 'string') {
+      continue;
+    }
+    const status = str(entry.status) as FileChangeStatus;
+    const previous = strOrNull(entry.previous_filename);
+    changes.push({
+      path: entry.filename,
+      status: CHANGE_STATUSES.has(status) ? status : 'modified',
+      changes: num(entry.changes),
+      ...(previous === null ? {} : { previousPath: previous }),
+    });
+  }
+  return changes;
+}
+
+export function toCommitDetail(raw: unknown): CommitDetail {
+  if (!isObject(raw)) {
+    throw unexpected('commit detail');
+  }
+  return { ...toCommitSummary(raw), files: toFileChanges(raw.files) };
+}
+
+export function toComparison(raw: unknown): Omit<Comparison, 'base' | 'head'> {
+  if (!isObject(raw)) {
+    throw unexpected('comparison');
+  }
+  return { totalCommits: num(raw.total_commits), files: toFileChanges(raw.files) };
+}
+
 /** Repository metadata. Private repositories are rejected and never cached. */
 export async function fetchRepoInfo(
   client: GitHubClient,
@@ -204,4 +259,39 @@ export async function fetchLanguages(
     signal,
   });
   return data;
+}
+
+/** One commit with its changed files. Addressed by SHA, so cached forever. */
+export async function fetchCommitDetail(
+  client: GitHubClient,
+  repo: RepoRef,
+  sha: string,
+  signal?: AbortSignal,
+): Promise<CommitDetail> {
+  const { data } = await client.request(`${repoPath(repo)}/commits/${encodeURIComponent(sha)}`, {
+    ttlMs: Number.POSITIVE_INFINITY,
+    transform: toCommitDetail,
+    persist: true,
+    signal,
+  });
+  return data;
+}
+
+/** Files changed between two commits (at most 300). Cached forever: both ends are SHAs. */
+export async function fetchComparison(
+  client: GitHubClient,
+  repo: RepoRef,
+  base: string,
+  head: string,
+  signal?: AbortSignal,
+): Promise<Comparison> {
+  const range = `${encodeURIComponent(base)}...${encodeURIComponent(head)}`;
+  // per_page=1 keeps the embedded commit list tiny; files come with the first page.
+  const { data } = await client.request(`${repoPath(repo)}/compare/${range}?per_page=1`, {
+    ttlMs: Number.POSITIVE_INFINITY,
+    transform: toComparison,
+    persist: true,
+    signal,
+  });
+  return { base, head, ...data };
 }

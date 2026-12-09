@@ -3,11 +3,14 @@ import { MemoryStorage } from '../test/memoryStorage.ts';
 import {
   expandTree,
   fetchCommitPage,
+  fetchComparison,
   fetchLanguages,
   fetchRepoInfo,
   fetchTree,
+  toCommitDetail,
   toCommitSummary,
   toCompactTree,
+  toComparison,
   toRepoInfo,
 } from './api.ts';
 import { TieredCache } from './cache.ts';
@@ -115,6 +118,33 @@ describe('response mappers', () => {
     expect(() => toCompactTree({ tree: 'nope' })).toThrow(/Unexpected response/);
     expect(() => toCommitSummary({ sha: 1 })).toThrow(/Unexpected response/);
   });
+
+  it('maps commit details with file changes, including renames', () => {
+    const detail = toCommitDetail({
+      ...commitJson,
+      files: [
+        { filename: 'src/a.ts', status: 'modified', changes: 12 },
+        { filename: 'src/b.ts', status: 'renamed', changes: 0, previous_filename: 'src/old.ts' },
+        { filename: 'gone.txt', status: 'removed', changes: 40 },
+        { status: 'modified' },
+        { filename: 'weird', status: 'mystery', changes: 1 },
+      ],
+    });
+    expect(detail.message).toBe('fix: handle empty folders');
+    expect(detail.files).toEqual([
+      { path: 'src/a.ts', status: 'modified', changes: 12 },
+      { path: 'src/b.ts', status: 'renamed', changes: 0, previousPath: 'src/old.ts' },
+      { path: 'gone.txt', status: 'removed', changes: 40 },
+      { path: 'weird', status: 'modified', changes: 1 },
+    ]);
+  });
+
+  it('maps comparisons', () => {
+    expect(
+      toComparison({ total_commits: 42, files: [{ filename: 'x', status: 'added', changes: 3 }] }),
+    ).toEqual({ totalCommits: 42, files: [{ path: 'x', status: 'added', changes: 3 }] });
+    expect(toComparison({}).files).toEqual([]);
+  });
 });
 
 describe('endpoint helpers', () => {
@@ -160,5 +190,17 @@ describe('endpoint helpers', () => {
     await expect(fetchRepoInfo(client, { owner: 'nobody', name: 'nothing' })).rejects.toMatchObject(
       { kind: 'not-found' },
     );
+  });
+
+  it('compares two commits with a tiny commit page', async () => {
+    const { client, calls } = clientFor({
+      '/repos/octo/city/compare/aaa...bbb?per_page=1': {
+        total_commits: 7,
+        files: [{ filename: 'src/index.ts', status: 'modified', changes: 5 }],
+      },
+    });
+    const comparison = await fetchComparison(client, REPO, 'aaa', 'bbb');
+    expect(comparison).toMatchObject({ base: 'aaa', head: 'bbb', totalCommits: 7 });
+    expect(calls[0]).toContain('per_page=1');
   });
 });

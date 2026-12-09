@@ -48,3 +48,30 @@ export interface RepoTree {
 }
 
 export type LanguageBytes = Readonly<Record<string, number>>;
+
+export type FileChangeStatus =
+  'added' | 'removed' | 'modified' | 'renamed' | 'copied' | 'changed' | 'unchanged';
+
+/** A file touched by a commit or a comparison. */
+export interface FileChange {
+  readonly path: string;
+  readonly status: FileChangeStatus;
+  /** Lines added + deleted. */
+  readonly changes: number;
+  /** For renames: where the file came from. */
+  readonly previousPath?: string | undefined;
+}
+
+/** A commit with the files it touched (GET /repos/{o}/{r}/commits/{sha}). */
+export interface CommitDetail extends CommitSummary {
+  readonly files: readonly FileChange[];
+}
+
+/** Files changed between two commits (GET /repos/{o}/{r}/compare/{base}...{head}). */
+export interface Comparison {
+  readonly base: string;
+  readonly head: string;
+  readonly totalCommits: number;
+  /** GitHub returns at most 300 files per comparison. */
+  readonly files: readonly FileChange[];
+}
