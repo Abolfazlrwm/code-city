@@ -10,3 +10,6 @@ Short architecture decision records (ADRs) for the choices that shape Code City.
 | [0004](adr/0004-dependency-roads.md)                | Regex-extracted imports drawn as bundled roads      |
 | [0005](adr/0005-time-travel-sampling.md)            | Time travel from evenly sampled snapshots           |
 | [0006](adr/0006-gallery-snapshots.md)               | A gallery of static city snapshots                  |
+| [0007](adr/0007-visual-system.md)                   | One visual system: looks, light and quality         |
+| [0008](adr/0008-insights-health-and-tours.md)       | Insights, health signals and tours from evidence    |
+| [0009](adr/0009-sharing-and-discover.md)            | Passports, badges and Discover without a server     |
