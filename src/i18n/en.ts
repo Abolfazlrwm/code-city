@@ -8,7 +8,7 @@ export const en = {
   'form.submit': 'Build city',
   'form.invalid': 'Use owner/name (for example vitejs/vite) or a github.com URL.',
 
-  'token.button': 'Token',
+  'token.button': '🔑 Token',
   'token.title': 'GitHub token (optional)',
   'token.explain':
     'Anonymous visitors get 60 GitHub API requests per hour. A personal access token raises that to 5,000. It stays in this tab’s memory only — never saved, never sent anywhere except api.github.com — and is gone when you reload.',
@@ -244,6 +244,39 @@ export const en = {
   'gallery.unavailable.title': 'The gallery is unavailable',
   'time.hintGallery':
     'Replay the city from its first commit (stored in the snapshot — no API requests)',
+
+  'locale.other': 'فارسی',
+  'locale.otherCode': 'fa',
+  'locale.switch': 'Switch the interface to Persian',
+
+  'shortcuts.button': 'Keyboard shortcuts',
+  'shortcuts.title': 'Keyboard shortcuts',
+  'shortcuts.search': 'Type a repository',
+  'shortcuts.gallery': 'Open the gallery',
+  'shortcuts.escape': 'Close the gallery or a dialog, clear the selection',
+  'shortcuts.orbit': 'Orbit around the city and tilt the camera',
+  'shortcuts.zoom': 'Zoom in and out',
+  'shortcuts.reset': 'Fly back to the overview',
+  'shortcuts.time': 'Start or leave time travel',
+  'shortcuts.play': 'Play or pause the replay',
+  'shortcuts.step': 'Previous or next moment in history',
+  'shortcuts.roads': 'Show or hide dependency roads',
+  'shortcuts.life': 'Weather and fire on or off',
+  'shortcuts.height': 'Next building height scale',
+  'shortcuts.language': 'Switch between English and Persian',
+  'shortcuts.help': 'Show this list',
+
+  'a11y.city':
+    '3D city of {repo} with {files} buildings. Hover or tap a building for details; arrow keys orbit the camera.',
+  'a11y.compare': 'Two 3D cities side by side: {left} and {right}.',
+  'a11y.home':
+    'An animated 3D skyline. Type a repository above or open the gallery to build a city.',
+  'sheet.toggle': 'Show or hide the details',
+  'load.step': 'Step {current} of {total}',
+
+  'webgl.title': 'This browser cannot show 3D',
+  'webgl.body':
+    'Code City draws with WebGL, which is turned off or unsupported here. Try a recent Chrome, Edge, Firefox or Safari, or turn on hardware acceleration in the browser settings.',
 } as const;
 
 export type StringKey = keyof typeof en;

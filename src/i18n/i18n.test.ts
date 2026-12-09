@@ -1,5 +1,16 @@
-import { describe, expect, it } from 'vitest';
-import { formatRelativeTime, t, tn } from './i18n.ts';
+import { afterEach, describe, expect, it } from 'vitest';
+import { en } from './en.ts';
+import { fa } from './fa.ts';
+import {
+  detectLocale,
+  formatDate,
+  formatNumber,
+  formatRelativeTime,
+  setLocale,
+  t,
+  textDirection,
+  tn,
+} from './i18n.ts';
 
 const NOW = Date.UTC(2026, 0, 1, 12);
 
@@ -26,5 +37,48 @@ describe('formatRelativeTime', () => {
     expect(formatRelativeTime(NOW - 3 * 24 * 3600_000, NOW)).toBe('3 days ago');
     expect(formatRelativeTime(NOW + 30_000, NOW)).toBe('in 30 seconds');
     expect(formatRelativeTime(NOW, NOW)).toBe('now');
+  });
+});
+
+describe('detectLocale', () => {
+  it('prefers a saved choice, then the browser languages, then English', () => {
+    expect(detectLocale('fa', ['en-US'])).toBe('fa');
+    expect(detectLocale(null, ['fa-IR', 'en'])).toBe('fa');
+    expect(detectLocale(undefined, ['de-DE', 'fa'])).toBe('fa');
+    expect(detectLocale('xx', ['de-DE'])).toBe('en');
+    expect(detectLocale(null, [])).toBe('en');
+  });
+});
+
+describe('Persian', () => {
+  afterEach(() => {
+    setLocale('en');
+  });
+
+  it('translates, uses Persian digits and reads right to left', () => {
+    setLocale('fa');
+    expect(textDirection()).toBe('rtl');
+    expect(t('form.submit')).toBe('ساختن شهر');
+    expect(tn('summary.files', 3)).toBe('۳ فایل');
+    expect(formatNumber(12345)).toBe('۱۲٬۳۴۵');
+    expect(formatRelativeTime(NOW - 3 * 24 * 3600_000, NOW)).toBe('۳ روز پیش');
+    // Dates use the Solar Hijri calendar: 1 January 2026 is 11 Dey 1404.
+    expect(formatDate(NOW)).toContain('۱۴۰۴');
+  });
+
+  it('switches back to English formats', () => {
+    setLocale('fa');
+    setLocale('en');
+    expect(textDirection()).toBe('ltr');
+    expect(formatNumber(12345)).toBe('12,345');
+  });
+
+  it('has every string, with the same placeholders as English', () => {
+    const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
+    for (const [key, english] of Object.entries(en)) {
+      const persian = fa[key as keyof typeof en];
+      expect(persian.trim(), key).not.toBe('');
+      expect(placeholders(persian), key).toEqual(placeholders(english));
+    }
   });
 });

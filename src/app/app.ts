@@ -250,7 +250,7 @@ export class App {
           }),
           h('button', {
             class: 'button ghost',
-            text: `🔑 ${t('token.button')}`,
+            text: t('token.button'),
             attrs: { type: 'button', 'aria-haspopup': 'dialog' },
             on: {
               click: () => {
