@@ -1905,3 +1905,26 @@ a.button {
 [dir='rtl'] .collection-link .glyph {
   transform: scaleX(-1);
 }
+
+.tour-beacon {
+  position: absolute;
+  transform: translate(-50%, calc(-100% - 11px));
+  pointer-events: none;
+  background: var(--mint);
+  color: #07221d;
+  border: 1px solid #caffee;
+  border-radius: 3px;
+  padding: 2px 5px;
+  font: bold 0.68rem var(--mono);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 40%);
+}
+.tour-beacon::after {
+  content: '';
+  display: block;
+  width: 1px;
+  height: 11px;
+  background: var(--mint);
+  position: absolute;
+  left: 50%;
+  top: 100%;
+}

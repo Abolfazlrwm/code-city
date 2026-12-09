@@ -13,6 +13,7 @@ interface Flight {
   readonly fromTarget: Vector3;
   readonly toTarget: Vector3;
   readonly duration: number;
+  readonly clearance: number;
   elapsed: number;
 }
 
@@ -121,7 +122,14 @@ export class CameraRig {
     this.stage.requestRender();
   }
 
-  private flyTo(position: Vector3, target: Vector3, duration: number): void {
+  /** Approach a surveyed lookout on a lifted path rather than cutting
+   * straight across the neighboring rooftops. Reduced motion still jumps. */
+  visit(position: Vector3, target: Vector3, citySize: number): void {
+    const length = this.stage.camera.position.distanceTo(position);
+    this.flyTo(position, target, 1.25, Math.min(citySize * 0.3, length * 0.28));
+  }
+
+  private flyTo(position: Vector3, target: Vector3, duration: number, clearance = 0): void {
     const { camera, controls } = this.stage;
     // Leftover orbit inertia would fight the scripted move.
     this.stage.stopInertia();
@@ -139,6 +147,7 @@ export class CameraRig {
       fromTarget: controls.target.clone(),
       toTarget: target,
       duration,
+      clearance,
       elapsed: 0,
     };
     this.stage.requestRender();
@@ -153,6 +162,7 @@ export class CameraRig {
     const t = easeInOutCubic(flight.elapsed / flight.duration);
     const { camera, controls } = this.stage;
     camera.position.lerpVectors(flight.fromPosition, flight.toPosition, t);
+    camera.position.y += 4 * t * (1 - t) * flight.clearance;
     controls.target.lerpVectors(flight.fromTarget, flight.toTarget, t);
     if (flight.elapsed >= flight.duration) {
       this.flight = null;

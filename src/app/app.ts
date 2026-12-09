@@ -7,7 +7,15 @@ import { formatRepo, parseRepoInput, repoKey } from '../github/repoRef.ts';
 import type { TreeFile } from '../github/types.ts';
 import type { StringKey } from '../i18n/en.ts';
 import type { Locale } from '../i18n/i18n.ts';
-import { formatDate, formatRelativeTime, getLocale, joinList, t, tn } from '../i18n/i18n.ts';
+import {
+  formatDate,
+  formatNumber,
+  formatRelativeTime,
+  getLocale,
+  joinList,
+  t,
+  tn,
+} from '../i18n/i18n.ts';
 import { DEFAULT_LAYOUT, layoutCity } from '../layout/cityLayout.ts';
 import type { CityLayout } from '../layout/cityLayout.ts';
 import type { ActivityData } from '../model/activity.ts';
@@ -1310,7 +1318,13 @@ export class App {
     const session = this.tour;
     const stop = session?.stops[session.index];
     if (!session || !stop?.city.instance) return;
-    if (fly) this.scene.visitLandmark(stop.city.instance, stop.landmark.target, stop.landmark.path);
+    if (fly)
+      this.scene.visitLandmark(
+        stop.city.instance,
+        stop.landmark.target,
+        stop.landmark.path,
+        formatNumber(session.index + 1, { minimumIntegerDigits: 2 }),
+      );
     this.tourPanel.show(
       stop.city.data.info.fullName,
       stop.landmark,
@@ -1366,6 +1380,7 @@ export class App {
     this.tour = null;
     this.syncTourLink(false);
     this.tourPanel.hide();
+    this.scene.clearTourMarker();
     this.panel.hidden = false;
     if (clearSelection) this.scene.select(null, null);
     if (restore) {

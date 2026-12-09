@@ -1,4 +1,4 @@
-import { Mesh, MeshStandardMaterial, PlaneGeometry, Raycaster, Vector2, Vector3 } from 'three';
+import { Mesh, MeshStandardMaterial, PlaneGeometry, Ray, Raycaster, Vector2, Vector3 } from 'three';
 import type { InstancedMesh } from 'three';
 import type { CityLayout } from '../layout/cityLayout.ts';
 import type { Weather } from '../model/ci.ts';
@@ -61,6 +61,8 @@ export class CityScene {
   private readonly ndc = new Vector2();
   private readonly weather: WeatherSystem;
   private readonly labelLayer: HTMLElement;
+  private readonly beacon = h('span', { class: 'tour-beacon', attrs: { 'aria-hidden': 'true' } });
+  private anchor: Vector3 | null = null;
   private cities: CityInstance[] = [];
   private labels: { element: HTMLElement; anchor: Vector3 }[] = [];
   private river: Mesh<PlaneGeometry, MeshStandardMaterial> | null = null;
@@ -83,6 +85,8 @@ export class CityScene {
       }
     };
     this.labelLayer = h('div', { class: 'city-labels', attrs: { 'aria-hidden': 'true' } });
+    this.beacon.hidden = true;
+    this.labelLayer.appendChild(this.beacon);
     container.appendChild(this.labelLayer);
     document.body.appendChild(this.tooltip.element);
     window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', (event) => {
@@ -322,7 +326,13 @@ export class CityScene {
 
   /** Tour flights suppress the ordinary file panel. All hit boxes are local
    * to their city, so apply its world offset in a twin-city comparison. */
-  visitLandmark(instance: CityInstance, target: 'building' | 'district', path: string): void {
+  visitLandmark(
+    instance: CityInstance,
+    target: 'building' | 'district',
+    path: string,
+    marker: string,
+  ): void {
+    this.beacon.textContent = marker;
     const building = target === 'building' ? instance.model.buildingByPath.get(path) : undefined;
     this.pointer = null;
     this.tooltip.hide();
@@ -332,17 +342,59 @@ export class CityScene {
     }
     if (building) {
       const box = instance.view.buildingBox(building.id);
-      if (box)
-        this.rig.focus({
-          ...box,
-          minX: box.minX + instance.offsetX,
-          maxX: box.maxX + instance.offsetX,
-        });
+      if (box) {
+        const x = instance.offsetX + (box.minX + box.maxX) / 2;
+        const z = (box.minZ + box.maxZ) / 2;
+        const h = box.maxY - box.minY;
+        this.anchor = new Vector3(x, box.maxY + 0.15, z);
+        const points = [0.3, 0.7, 0.95].map((f) => new Vector3(x, box.minY + h * f, z));
+        const aim = new Vector3(x, box.minY + h * 0.6, z);
+        const size = Math.max(h, box.maxX - box.minX, box.maxZ - box.minZ);
+        const distance = Math.max(30, Math.min(instance.layout.size * 0.17, 90), size * 3.25);
+        const camera = this.stage.camera.position;
+        const yaw = Math.atan2(camera.x - aim.x, camera.z - aim.z);
+        let best = -1;
+        let eye = aim.clone().add(new Vector3(0, distance, 0));
+        // Test the lower facade, upper facade and roof against the actual
+        // spatial index. Change azimuth first; climb above the block if needed.
+        search: for (const pitch of [0.58, 0.85, 1.15, 1.4, Math.PI / 2]) {
+          for (const turn of [0, 1, -1, 2, -2, 3, -3, 4]) {
+            const angle = yaw + (turn * Math.PI) / 4;
+            const candidate = aim
+              .clone()
+              .addScaledVector(
+                new Vector3(
+                  Math.sin(angle) * Math.cos(pitch),
+                  Math.sin(pitch),
+                  Math.cos(angle) * Math.cos(pitch),
+                ),
+                distance,
+              );
+            let visible = 0;
+            for (const p of points) {
+              const hit = this.nearestHit(new Ray(candidate, p.clone().sub(candidate).normalize()));
+              if (
+                hit?.instance === instance &&
+                hit.target.kind === 'building' &&
+                hit.target.building.id === building.id
+              )
+                visible++;
+            }
+            if (visible > best) {
+              best = visible;
+              eye = candidate;
+            }
+            if (visible === points.length) break search;
+          }
+        }
+        this.rig.visit(eye, aim, instance.layout.size);
+      }
     } else {
       const index = instance.layout.districts.findIndex((d) => d.path === path);
       const d = instance.layout.districts[index];
       if (d) {
         instance.view.markDistrict(index);
+        this.anchor = new Vector3(instance.offsetX + d.x + d.w / 2, d.topY, d.z + d.d / 2);
         this.rig.focus({
           minX: d.x + instance.offsetX,
           maxX: d.x + d.w + instance.offsetX,
@@ -354,6 +406,12 @@ export class CityScene {
       }
     }
     this.stage.requestRender();
+  }
+
+  clearTourMarker(): void {
+    this.beacon.hidden = true;
+    this.anchor = null;
+    this.refresh();
   }
 
   /** Fly back to the overview of all cities. */
@@ -403,6 +461,12 @@ export class CityScene {
   }
 
   private updateLabels(): void {
+    if (this.anchor) {
+      const p = this.anchor.clone().project(this.stage.camera);
+      this.beacon.hidden = p.z < -1 || p.z > 1 || Math.abs(p.x) > 1 || Math.abs(p.y) > 1;
+      this.beacon.style.left = `${((p.x + 1) * this.stage.width) / 2}px`;
+      this.beacon.style.top = `${((1 - p.y) * this.stage.height) / 2}px`;
+    }
     if (this.labels.length < 2) {
       return;
     }
@@ -427,10 +491,14 @@ export class CityScene {
       -((clientY - rect.top) / rect.height) * 2 + 1,
     );
     this.raycaster.setFromCamera(this.ndc, this.stage.camera);
+    return this.nearestHit(this.raycaster.ray);
+  }
+
+  private nearestHit(worldRay: Ray): Hit | null {
     let best: Hit | null = null;
     for (const city of this.cities) {
       // Each city picks in its own frame: shift the ray instead of every box.
-      const ray = this.raycaster.ray.clone();
+      const ray = worldRay.clone();
       ray.origin.x -= city.offsetX;
       const target = city.view.pick(ray);
       if (target) {
@@ -444,6 +512,7 @@ export class CityScene {
   }
 
   private updateHover(): void {
+    if (this.anchor) return;
     const pointer = this.pointer;
     const hit = pointer ? this.pickAt(pointer.x, pointer.y) : null;
     for (const city of this.cities) {
