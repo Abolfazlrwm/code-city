@@ -4,6 +4,7 @@ import { formatNumber, t, tn } from '../i18n/i18n.ts';
 import type { CityModel } from '../model/cityModel.ts';
 import { languageStats } from '../model/cityModel.ts';
 import { languageByName } from '../model/languages.ts';
+import type { CiStatus } from '../model/ci.ts';
 import type { HeightScale } from '../model/metrics.ts';
 import { HEIGHT_SCALES } from '../model/metrics.ts';
 import { h, replaceChildren } from './dom.ts';
@@ -22,7 +23,33 @@ export interface SummaryOptions {
   readonly onHeightScale: (scale: HeightScale) => void;
   readonly roadsVisible: boolean;
   readonly onRoadsVisible: (visible: boolean) => void;
+  readonly lifeEffects: boolean;
+  readonly onLifeEffects: (enabled: boolean) => void;
   readonly actions: readonly SummaryAction[];
+}
+
+const CI_TEXT: Record<CiStatus['state'], StringKey> = {
+  passing: 'ci.passing',
+  failing: 'ci.failing',
+  running: 'ci.running',
+  none: 'ci.none',
+};
+
+function toggle(label: string, title: string, pressed: boolean, onChange: (on: boolean) => void) {
+  return h('button', {
+    class: 'toggle',
+    text: label,
+    title,
+    attrs: { type: 'button', 'aria-pressed': String(pressed) },
+    on: {
+      click: (event) => {
+        const button = event.currentTarget as HTMLButtonElement;
+        const next = button.getAttribute('aria-pressed') !== 'true';
+        button.setAttribute('aria-pressed', String(next));
+        onChange(next);
+      },
+    },
+  });
 }
 
 const HEIGHT_LABELS: Record<HeightScale, StringKey> = {
@@ -35,12 +62,37 @@ const HEIGHT_LABELS: Record<HeightScale, StringKey> = {
 export class SummaryCard {
   readonly element: HTMLElement;
   private readonly notes: HTMLElement;
+  private readonly ciLine: HTMLElement;
   private readonly actionButtons = new Map<string, HTMLButtonElement>();
 
   constructor() {
     this.element = h('section', { class: 'card summary-card' });
     this.notes = h('div', { class: 'card-notes', attrs: { 'aria-live': 'polite' } });
+    this.ciLine = h('p', { class: 'ci-line', attrs: { 'aria-live': 'polite' } });
     this.element.hidden = true;
+  }
+
+  /** Show the CI status (null while it is being checked). */
+  setCi(status: CiStatus | null): void {
+    if (!status) {
+      this.ciLine.dataset.state = 'loading';
+      replaceChildren(this.ciLine, t('ci.loading'));
+      return;
+    }
+    this.ciLine.dataset.state = status.state;
+    this.ciLine.title =
+      status.failing.length > 0 ? t('ci.failingChecks', { names: status.failing.join(', ') }) : '';
+    replaceChildren(
+      this.ciLine,
+      t(CI_TEXT[status.state]),
+      status.url
+        ? h('a', {
+            class: 'ci-link',
+            text: t('ci.open'),
+            attrs: { href: status.url, target: '_blank', rel: 'noopener noreferrer' },
+          })
+        : null,
+    );
   }
 
   show(options: SummaryOptions): void {
@@ -105,6 +157,7 @@ export class SummaryCard {
             ),
           )
         : null,
+      this.ciLine,
       h('h3', { class: 'card-subtitle', text: t('city.legend') }),
       h(
         'ul',
@@ -128,20 +181,8 @@ export class SummaryCard {
       h(
         'div',
         { class: 'control-row' },
-        h('button', {
-          class: 'toggle',
-          text: t('roads.toggle'),
-          title: t('roads.legend'),
-          attrs: { type: 'button', 'aria-pressed': String(options.roadsVisible) },
-          on: {
-            click: (event) => {
-              const button = event.currentTarget as HTMLButtonElement;
-              const visible = button.getAttribute('aria-pressed') !== 'true';
-              button.setAttribute('aria-pressed', String(visible));
-              options.onRoadsVisible(visible);
-            },
-          },
-        }),
+        toggle(t('roads.toggle'), t('roads.legend'), options.roadsVisible, options.onRoadsVisible),
+        toggle(t('life.toggle'), t('life.legend'), options.lifeEffects, options.onLifeEffects),
       ),
       this.renderActions(options.actions),
       this.notes,

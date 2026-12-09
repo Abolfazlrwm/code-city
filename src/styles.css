@@ -505,6 +505,31 @@ a:focus-visible {
   margin-top: 12px;
 }
 
+.ci-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: baseline;
+  margin: 0 0 4px;
+  font-size: 0.82rem;
+}
+
+.ci-line[data-state='failing'] {
+  color: #ffb4ab;
+}
+
+.ci-line[data-state='passing'] {
+  color: #b8f0c0;
+}
+
+.ci-line[data-state='loading'] {
+  color: var(--muted);
+}
+
+.ci-link {
+  font-size: 0.78rem;
+}
+
 /* ---------- Time travel ---------- */
 
 .time-bar {
