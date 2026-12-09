@@ -3,6 +3,7 @@ import { formatNumber, t } from '../i18n/i18n.ts';
 import type { CityStats } from '../model/awards.ts';
 import type { CiStatus } from '../model/ci.ts';
 import { h, replaceChildren } from './dom.ts';
+import type { SummaryAction } from './summaryCard.ts';
 
 /** One side of the comparison. */
 export interface CompareSide {
@@ -78,7 +79,12 @@ export class CompareCard {
     this.element.hidden = true;
   }
 
-  show(left: CompareSide, right: CompareSide, notes: readonly string[] = []): void {
+  show(
+    left: CompareSide,
+    right: CompareSide,
+    notes: readonly string[] = [],
+    actions: readonly SummaryAction[] = [],
+  ): void {
     const header = h(
       'tr',
       {},
@@ -112,6 +118,20 @@ export class CompareCard {
       this.element,
       h('h2', { class: 'card-title', text: t('compare.heading') }),
       h('table', { class: 'compare-table' }, h('thead', {}, header), h('tbody', {}, ...rows)),
+      actions.length > 0
+        ? h(
+            'div',
+            { class: 'action-row' },
+            ...actions.map((action) =>
+              h('button', {
+                class: 'button',
+                text: action.label,
+                attrs: { type: 'button', ...(action.title ? { title: action.title } : {}) },
+                on: { click: action.onClick },
+              }),
+            ),
+          )
+        : null,
       ...notes.map((note) => h('p', { class: 'card-note', text: note })),
     );
     this.element.hidden = false;

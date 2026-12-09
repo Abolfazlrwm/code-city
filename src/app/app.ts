@@ -13,14 +13,16 @@ import { NO_ACTIVITY } from '../model/activity.ts';
 import type { AgeInfo } from '../model/age.ts';
 import { compareWithProbe } from '../model/age.ts';
 import type { CityStats } from '../model/awards.ts';
-import { computeCityStats } from '../model/awards.ts';
+import { cityAwards, computeCityStats } from '../model/awards.ts';
 import type { CiState, CiStatus } from '../model/ci.ts';
 import { weatherFor } from '../model/ci.ts';
 import type { Building, CityModel } from '../model/cityModel.ts';
 import { buildCityModel, DEFAULT_MAX_BUILDINGS } from '../model/cityModel.ts';
 import type { HeightScale } from '../model/metrics.ts';
 import { buildTimeline, unionFiles } from '../model/timeline.ts';
+import { canvasToPng, drawCityCard, exportFileName } from '../export/cityCard.ts';
 import { buildingRows, fileUrl, historyUrl } from '../ui/buildingInfo.ts';
+import { CardDialog } from '../ui/cardDialog.ts';
 import { CompareCard } from '../ui/compareCard.ts';
 import type { CompareSide } from '../ui/compareCard.ts';
 import { CompareDialog } from '../ui/compareDialog.ts';
@@ -118,6 +120,7 @@ export class App {
   private readonly rate = new RateIndicator();
   private readonly tokenDialog: TokenDialog;
   private readonly compareDialog = new CompareDialog();
+  private readonly cardDialog = new CardDialog();
   private readonly input: HTMLInputElement;
   private readonly preferences = loadPreferences();
   private readonly timeBar: TimeBar;
@@ -237,6 +240,7 @@ export class App {
       this.timeBar.element,
       this.tokenDialog.element,
       this.compareDialog.element,
+      this.cardDialog.element,
     );
 
     this.scene = new CityScene(viewport);
@@ -495,6 +499,7 @@ export class App {
             void this.startTimeTravel();
           },
         },
+        ...this.exportActions(),
         {
           id: 'compare',
           label: t('compare.button'),
@@ -659,12 +664,62 @@ export class App {
       stats: this.statsOf(city),
       ci: city.ci,
     });
-    this.compareCard.show(side(left), side(right), [
-      ...new Set(this.cities.flatMap((city) => city.notes.base)),
-      ...(this.cities.every((city) => city.notes.requests !== '')
-        ? [left.notes.requests]
-        : [t('load.activity')]),
-    ]);
+    this.compareCard.show(
+      side(left),
+      side(right),
+      [
+        ...new Set(this.cities.flatMap((city) => city.notes.base)),
+        ...(this.cities.every((city) => city.notes.requests !== '')
+          ? [left.notes.requests]
+          : [t('load.activity')]),
+      ],
+      this.exportActions(),
+    );
+  }
+
+  /** Actions shared by the summary and compare cards. */
+  private exportActions(): { id: string; label: string; onClick: () => void }[] {
+    return [
+      {
+        id: 'card',
+        label: t('card.button'),
+        onClick: () => {
+          void this.exportCard();
+        },
+      },
+    ];
+  }
+
+  /** Render the shareable City card PNG and show it with Download/Copy buttons. */
+  private async exportCard(): Promise<void> {
+    if (this.cities.length === 0) {
+      return;
+    }
+    const cities = this.cities.map((city) => {
+      const stats = this.statsOf(city);
+      return {
+        title: city.data.info.fullName,
+        description: city.data.info.description,
+        stars: city.data.info.stars,
+        stats,
+        awards: cityAwards(stats),
+        ci: city.ci,
+      };
+    });
+    // Read the WebGL canvas right after a render, while its buffer is still valid.
+    this.scene.stage.renderNow();
+    const canvas = drawCityCard({
+      snapshot: this.scene.stage.renderer.domElement,
+      cities,
+      url: `${window.location.host}${window.location.pathname}`.replace(/\/$/, ''),
+    });
+    const titles = cities.map((city) => city.title);
+    const blob = await canvasToPng(canvas);
+    this.cardDialog.open(
+      blob,
+      exportFileName(titles, 'png'),
+      t('card.alt', { repo: titles.join(' vs ') }),
+    );
   }
 
   /** The sky shows the worst CI state among the cities on stage. */

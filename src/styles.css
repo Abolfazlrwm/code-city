@@ -582,6 +582,18 @@ a:focus-visible {
   font-size: 1.05rem;
 }
 
+.card-dialog {
+  width: min(760px, calc(100vw - 32px));
+}
+
+.card-preview {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+}
+
 /* ---------- Compare ---------- */
 
 .compare-table {
