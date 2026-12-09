@@ -41,6 +41,7 @@ describe('shortcutFor', () => {
     expect(press('q')).toBe('quests');
     expect(press('c')).toBe('timeline');
     expect(press('p')).toBe('photo');
+    expect(press('m')).toBe('together');
     expect(press('ش', { code: 'KeyA' })).toBe('architecture');
     expect(press('s')).toBe('settings');
     expect(press('j')).toBe('tour');

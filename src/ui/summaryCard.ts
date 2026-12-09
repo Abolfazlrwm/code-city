@@ -32,6 +32,7 @@ const ACTION_ICONS: Record<string, IconName> = {
   timeline: 'commit',
   refresh: 'pulse',
   photo: 'camera',
+  together: 'people',
 };
 
 const LAUNCH_CLASSES: Record<string, string> = {

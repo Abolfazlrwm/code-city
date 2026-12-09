@@ -82,6 +82,8 @@ import { QuestControl } from './questControl.ts';
 import type { TimelineTarget } from './timelineControl.ts';
 import { TimelineControl } from './timelineControl.ts';
 import { PhotoControl } from './photoControl.ts';
+import type { SessionCity } from './sessionControl.ts';
+import { SessionControl, TIME_SUFFIX } from './sessionControl.ts';
 import { loadActivity, planActivityBudget } from './loadActivity.ts';
 import { loadAnalysis } from './loadAnalysis.ts';
 import { loadCiStatus } from './loadCi.ts';
@@ -215,6 +217,7 @@ export class App {
   private readonly quests: QuestControl;
   private readonly timeline: TimelineControl;
   private readonly photo: PhotoControl;
+  private readonly session: SessionControl;
   /** A camera view from a shared link, applied once the city stands. */
   private pendingView: CameraView | null = null;
   /** A refresh is checking GitHub or rebuilding the city. */
@@ -604,6 +607,24 @@ export class App {
         this.cardDialog.openImage(blob, fileName, t('photo.alt', { repo }), t('photo.title'));
       },
     });
+    this.session = new SessionControl({
+      mount: (card) => {
+        this.selection.element.after(card);
+      },
+      overlay: (banner) => {
+        root.append(banner);
+      },
+      scene: this.scene,
+      city: () => this.sessionCity(),
+      selected: () => this.selectedFile(),
+      shareHash: () => this.shareHash(),
+      showFile: (path) => {
+        this.showFile(path);
+      },
+      onChange: (active) => {
+        this.summary.setActionExpanded('together', active, 'session-card');
+      },
+    });
     this.scene.stage.controls.addEventListener('start', () => {
       this.pauseTour();
     });
@@ -615,6 +636,9 @@ export class App {
       this.showSelection(this.cityOf(instance), building);
       this.explorer.reveal(building?.fileCount === 1 ? building.path : null);
       this.quests.check(building?.fileCount === 1 ? building.path : null);
+      // Picking a building means looking around on one's own.
+      if (building) this.session.stopFollowing();
+      this.session.selectionChanged();
     };
     this.scene.stage.onContextChange((available) => {
       if (available) {
@@ -708,6 +732,18 @@ export class App {
     )
       this.pauseTour();
     if (
+      [
+        'orbit-left',
+        'orbit-right',
+        'tilt-up',
+        'tilt-down',
+        'zoom-in',
+        'zoom-out',
+        'reset',
+      ].includes(action)
+    )
+      this.session.stopFollowing();
+    if (
       this.tour &&
       ['reset', 'time', 'find', 'architecture', 'quests', 'timeline', 'photo'].includes(action)
     )
@@ -758,6 +794,10 @@ export class App {
       case 'photo':
         if (!city) return;
         this.photo.toggle();
+        break;
+      case 'together':
+        if (!city) return;
+        this.session.toggle();
         break;
       case 'settings':
         this.openSettings();
@@ -844,6 +884,8 @@ export class App {
   }
 
   private applyRoute(): void {
+    // A shared session stays in the address wherever the explorer goes.
+    this.session.routeChanged();
     const route = parseRoute(window.location.hash);
     if (this.tour) this.endTour(false);
     if (route.kind === 'gallery' && route.repo === null) {
@@ -966,6 +1008,7 @@ export class App {
     this.scene.setCovered(false);
     this.setPanelOpen(true);
     this.updateTitle();
+    this.session.cityChanged();
     const current = this.welcome.current;
     if (current) void this.showLandingCity(current);
   }
@@ -1183,6 +1226,7 @@ export class App {
     this.explorer.refresh();
     this.quests.refresh();
     this.timeline.refresh();
+    this.session.refresh();
     this.updateTitle();
   }
 
@@ -1405,6 +1449,7 @@ export class App {
       this.pendingView = null;
       this.scene.rig.goTo(new Vector3(...view.position), new Vector3(...view.target), false);
     }
+    this.session.cityChanged();
   }
 
   /** The summary card of a single city (redrawn when the language changes). */
@@ -1486,6 +1531,14 @@ export class App {
             void this.photo.show();
           },
         },
+        {
+          id: 'together',
+          label: t('together.button'),
+          title: t('together.buttonTitle'),
+          onClick: () => {
+            this.session.toggle();
+          },
+        },
         ...(city.snapshotDate === null
           ? [
               {
@@ -1531,6 +1584,7 @@ export class App {
     this.summary.setActionExpanded('architecture', this.explorer.open, this.explorer.elementId);
     this.summary.setActionExpanded('quests', this.quests.open, this.quests.elementId);
     this.summary.setActionExpanded('timeline', this.timeline.open, this.timeline.elementId);
+    this.summary.setActionExpanded('together', this.session.active, 'session-card');
     this.refreshNotes(city);
     this.refreshInsights();
   }
@@ -1566,6 +1620,47 @@ export class App {
         body: 'coach.settings.body',
       },
     ];
+  }
+
+  /**
+   * The city on stage as a shared session sees it: the route of the loaded
+   * cities (not of the address, which runs ahead while a new city loads).
+   */
+  private sessionCity(): SessionCity | null {
+    const [first, second] = this.cities;
+    if (!first?.instance || this.welcome.visible) return null;
+    const route = (city: LoadedCity): Route =>
+      city.snapshotDate === null
+        ? { kind: 'repo', repo: city.data.ref }
+        : { kind: 'gallery', repo: city.data.ref };
+    let key: string;
+    if (second) {
+      if (!second.instance) return null;
+      key = formatRoute({ kind: 'compare', left: first.data.ref, right: second.data.ref });
+    } else {
+      key = formatRoute(route(first));
+    }
+    return {
+      key: this.timeTravel ? `${key}${TIME_SUFFIX}` : key,
+      instance: second ? null : first.instance,
+    };
+  }
+
+  /** The selected file (not an aggregated block), if any. */
+  private selectedFile(): string | null {
+    for (const city of this.cities) {
+      const building = city.instance?.selectedBuilding;
+      if (building?.fileCount === 1) return building.path;
+    }
+    return null;
+  }
+
+  /** Select a file's building in the single city on stage and fly to it. */
+  private showFile(path: string): void {
+    const city = this.cities.length === 1 ? this.cities[0] : undefined;
+    const building = city?.model.buildingForFile.get(path) ?? city?.model.buildingByPath.get(path);
+    if (!city?.instance || !building) return;
+    this.scene.select(city.instance, building);
   }
 
   /** The architecture explorer describes a single city as it is today. */
@@ -1791,6 +1886,7 @@ export class App {
     });
     this.updateWeather();
     this.refreshCompareCard();
+    this.session.cityChanged();
   }
 
   /** Activity, source analysis and CI, each applied as soon as it arrives. */
@@ -2448,6 +2544,8 @@ export class App {
       const timeline = buildTimeline(city.model, history.snapshots, ratios);
       instance.setTimeTravelActive(true);
       this.timeTravel = new TimeTravel(this.scene.stage, instance.view, timeline, this.timeBar);
+      // Time travel lays the city out anew: explorers there meet only each other.
+      this.session.cityChanged();
       this.timeBar.setMoments(
         history.snapshots.map((snapshot) => ({
           time: snapshot.date,

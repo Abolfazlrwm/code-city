@@ -11,6 +11,7 @@ const SHORTCUTS: readonly (readonly [keys: readonly string[], action: StringKey]
   [['Q'], 'shortcuts.quests'],
   [['C'], 'shortcuts.timeline'],
   [['P'], 'shortcuts.photo'],
+  [['M'], 'shortcuts.together'],
   [['S'], 'shortcuts.settings'],
   [['J'], 'tour.keys'],
   [['Esc'], 'shortcuts.escape'],
