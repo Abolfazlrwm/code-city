@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MemoryStorage } from '../test/memoryStorage.ts';
 import {
   expandTree,
+  fetchCommitAt,
   fetchCommitPage,
   fetchComparison,
   fetchLanguages,
@@ -190,6 +191,21 @@ describe('endpoint helpers', () => {
     await expect(fetchRepoInfo(client, { owner: 'nobody', name: 'nothing' })).rejects.toMatchObject(
       { kind: 'not-found' },
     );
+  });
+
+  it('finds the newest commit at a point in time', async () => {
+    const { client, calls } = clientFor({
+      '/repos/octo/city/commits?sha=trunk&until=2020-01-01T00%3A00%3A00.000Z&per_page=1': [
+        commitJson,
+      ],
+      '/repos/octo/city/commits?sha=trunk&until=2000-01-01T00%3A00%3A00.000Z&per_page=1': [],
+    });
+    const found = await fetchCommitAt(client, REPO, 'trunk', '2020-01-01T00:00:00.000Z');
+    expect(found?.sha).toBe('c0ffee');
+    expect(await fetchCommitAt(client, REPO, 'trunk', '2000-01-01T00:00:00.000Z')).toBeNull();
+    // Cached forever: asking again costs nothing.
+    await fetchCommitAt(client, REPO, 'trunk', '2020-01-01T00:00:00.000Z');
+    expect(calls).toHaveLength(2);
   });
 
   it('compares two commits with a tiny commit page', async () => {

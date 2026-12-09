@@ -232,6 +232,33 @@ export async function fetchCommitPage(
   return { commits: result.data, lastPage: lastPageNumber(result.links) };
 }
 
+/**
+ * The newest commit of `ref` made at or before `until` (ISO time), or null when
+ * the branch did not exist yet. Past points in history do not change, so the
+ * answer is cached indefinitely.
+ */
+export async function fetchCommitAt(
+  client: GitHubClient,
+  repo: RepoRef,
+  ref: string,
+  until: string,
+  signal?: AbortSignal,
+): Promise<CommitSummary | null> {
+  const query = `sha=${encodeURIComponent(ref)}&until=${encodeURIComponent(until)}&per_page=1`;
+  const { data } = await client.request(`${repoPath(repo)}/commits?${query}`, {
+    ttlMs: Number.POSITIVE_INFINITY,
+    transform: (raw) => {
+      if (!Array.isArray(raw)) {
+        throw unexpected('commit list');
+      }
+      return raw.map(toCommitSummary);
+    },
+    persist: true,
+    signal,
+  });
+  return data[0] ?? null;
+}
+
 /** Full recursive file tree. Trees are addressed by SHA, so they are cached forever. */
 export async function fetchTree(
   client: GitHubClient,
