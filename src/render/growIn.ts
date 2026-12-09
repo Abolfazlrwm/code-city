@@ -16,7 +16,12 @@ function ease(t: number): number {
  * ground, changed ones grow or shrink to their new height. Ruins stay ruins.
  * Returns a function that stops the animation and shows today at once.
  */
-export function growIn(stage: Stage, view: CityView, from: EarlierState, seconds = 1.6): () => void {
+export function growIn(
+  stage: Stage,
+  view: CityView,
+  from: EarlierState,
+  seconds = 1.6,
+): () => void {
   const buildings = view.model.buildings;
   const count = buildings.length;
   const toLines = new Float32Array(count);
