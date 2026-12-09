@@ -103,6 +103,13 @@ const DEFINITIONS: Record<string, Definition> = {
   'Emacs Lisp': { color: '#c065db', category: 'code', extensions: ['el'] },
   'Jupyter Notebook': { color: '#da5b0b', category: 'code', extensions: ['ipynb'] },
   HTML: { color: '#e34c26', category: 'markup', extensions: ['html', 'htm', 'xhtml'] },
+  EJS: { color: '#a91e50', category: 'markup', extensions: ['ejs'] },
+  Handlebars: { color: '#f7931e', category: 'markup', extensions: ['hbs', 'handlebars'] },
+  Pug: { color: '#a86454', category: 'markup', extensions: ['pug', 'jade'] },
+  Mustache: { color: '#724b3b', category: 'markup', extensions: ['mustache'] },
+  Liquid: { color: '#67b8de', category: 'markup', extensions: ['liquid'] },
+  Jinja: { color: '#a52a22', category: 'markup', extensions: ['jinja', 'jinja2', 'j2'] },
+  Twig: { color: '#c1d026', category: 'markup', extensions: ['twig'] },
   CSS: { color: '#563d7c', category: 'markup', extensions: ['css'] },
   SCSS: { color: '#c6538c', category: 'markup', extensions: ['scss', 'sass'] },
   Less: { color: '#1d365d', category: 'markup', extensions: ['less'] },
@@ -145,8 +152,23 @@ const DEFINITIONS: Record<string, Definition> = {
   Text: {
     color: '#a0a8b8',
     category: 'docs',
-    extensions: ['txt', 'text', 'csv', 'tsv', 'log'],
-    filenames: ['license', 'licence', 'copying', 'authors', 'notice', 'changelog', 'readme'],
+    extensions: ['txt', 'text', 'csv', 'tsv', 'log', 'tmpl', 'tpl'],
+    filenames: [
+      ...['license', 'licence', 'copying', 'authors', 'notice', 'changelog', 'readme'],
+      ...['contributors', 'maintainers', 'codeowners', '.gitkeep', '.keep'],
+    ],
+  },
+  EditorConfig: { color: '#fff1f2', category: 'config', filenames: ['.editorconfig'] },
+  'NPM Config': { color: '#cb3837', category: 'config', filenames: ['.npmrc', '.yarnrc'] },
+  Dotenv: {
+    color: '#e5d559',
+    category: 'config',
+    filenames: ['.env', '.env.example', '.env.sample', '.env.local', '.env.template'],
+  },
+  'Git Config': {
+    color: '#f44d27',
+    category: 'config',
+    filenames: ['.gitattributes', '.gitmodules', '.gitconfig', '.mailmap'],
   },
   'Ignore List': {
     color: '#000000',
@@ -211,7 +233,15 @@ export function detectLanguage(path: string): LanguageInfo {
   }
   // Files like "README" or "LICENSE.old" fall back to their stem.
   const stem = dot > 0 ? filename.slice(0, dot) : filename;
-  return byFilename.get(stem) ?? OTHER;
+  const byStem = byFilename.get(stem);
+  if (byStem) {
+    return byStem;
+  }
+  // LICENSE-MIT, README_zh, CHANGELOG-2020… are prose too.
+  if (/^(?:license|licence|copying|readme|changelog|authors|contributing)[-_.]/.test(filename)) {
+    return byName.get('Text') ?? OTHER;
+  }
+  return OTHER;
 }
 
 /** Look up a language by its display name (e.g. from GitHub's languages endpoint). */
