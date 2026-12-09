@@ -28,6 +28,11 @@
   box-sizing: border-box;
 }
 
+/* Component display rules must never override the hidden attribute. */
+[hidden] {
+  display: none !important;
+}
+
 html,
 body {
   margin: 0;
