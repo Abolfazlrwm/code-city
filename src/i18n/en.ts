@@ -627,6 +627,231 @@ export const en = {
   'shortcuts.replay': 'Show the introduction again',
   'landing.credit': 'Code City by',
   'landing.source': 'Source on GitHub',
+  'arch.button': 'Architecture',
+  'arch.buttonTitle':
+    'Architecture explorer: layers, cycles, hubs and hotspots found in this repository (A)',
+  'arch.eyebrow': 'Architecture explorer',
+  'arch.close': 'Close the architecture explorer',
+  'arch.loading': 'Reading the import graph…',
+  'arch.failed': 'The analysis could not run: {reason}',
+  'arch.provider': '{name} · deterministic rules, run in your browser · no AI model is used',
+  'arch.providerName': 'Code City rules',
+  'arch.date': 'Data as of {date}',
+  'arch.coverage': '{analyzed} of {importable} source files analyzed · {links} import links',
+  'arch.coverage.none':
+    'No code here is in a language whose imports Code City reads (JS/TS, Python, C/C++, Go): only size and activity can be analyzed.',
+  'arch.coverage.unsupported':
+    '{count} code files are in languages whose imports are not read (Rust, Ruby, Java…): they appear in size and activity findings only.',
+  'arch.coverage.sampled':
+    'Only a sample of the code was downloaded and analyzed; links among the rest are unknown.',
+  'arch.coverage.noIds':
+    'Identical files are only found in live cities (gallery snapshots do not keep file hashes).',
+  'arch.tab.findings': 'Findings',
+  'arch.tab.map': 'Map',
+  'arch.tab.graph': 'Modules',
+  'arch.tab.folders': 'Folders',
+  'arch.tabs': 'Explorer views',
+  'arch.chip.cycles': 'Import cycles',
+  'arch.chip.layers': 'Layers',
+  'arch.chip.hubs': 'Hubs',
+  'arch.chip.large': 'Large files',
+  'arch.chip.isolated': 'Unlinked files',
+  'arch.chip.modules': 'Modules',
+  'arch.filter.all': 'All',
+  'arch.filter.measured': 'Measured',
+  'arch.filter.heuristic': 'Heuristic',
+  'arch.filter.label': 'Show findings',
+  'arch.search': 'Filter by file or text',
+  'arch.empty': 'No finding matches this filter.',
+  'arch.none':
+    'No findings: by these rules the available data shows no cycles, hubs, large files or hotspots.',
+  'arch.severity.high': 'High',
+  'arch.severity.medium': 'Medium',
+  'arch.severity.low': 'Low',
+  'arch.severity.info': 'Info',
+  'arch.severityTitle': 'Attention: {level}',
+  'arch.basis.measured': 'Measured',
+  'arch.basis.heuristic': 'Heuristic',
+  'arch.basis.measuredTitle': 'A fact read from the data: imports, sizes, file contents or commits',
+  'arch.basis.heuristicTitle': 'Rests on a threshold, an estimate or an interpretation',
+  'arch.why': 'Why it matters',
+  'arch.rule': 'Rule',
+  'arch.evidence': 'Evidence',
+  'arch.files': 'Files',
+  'arch.links': 'Example links',
+  'arch.showAll': 'Show all {count}',
+  'arch.showInCity': 'Show in city',
+  'arch.showingInCity': 'Shown in the city',
+  'arch.clearSpotlight': 'Show the whole city',
+  'arch.chain.cycle': 'Cycle',
+  'arch.chain.chain': 'Chain',
+  'arch.chain.modules': 'Modules',
+  'arch.selected': 'Selected building',
+  'arch.selected.findings.one': 'In {count} finding',
+  'arch.selected.findings.other': 'In {count} findings',
+  'arch.selected.only': 'Only findings about it',
+  'arch.selected.none': 'In no finding',
+  'arch.kind.layers.title': 'Architecture in {count} layers',
+  'arch.kind.layers.why':
+    'Layers show which modules are foundations (imported by others, importing little) and which build on them. Changes low in the stack ripple upwards.',
+  'arch.kind.layers.rule':
+    'Modules are layered by their longest chain of imports; modules in a cycle share a layer.',
+  'arch.kind.cycle.title': 'Import cycle of {count} files',
+  'arch.kind.cycle.why':
+    'Files in a cycle can only be understood, tested and released together. Breaking one link usually lets the rest fall into clean layers.',
+  'arch.kind.cycle.rule': 'Files that reach each other through the resolved import graph.',
+  'arch.kind.module-cycle.title': 'Cycle between {count} modules',
+  'arch.kind.module-cycle.why':
+    'Modules that import each other in a loop cannot be separated, reused or reasoned about one at a time.',
+  'arch.kind.module-cycle.rule':
+    'Folders whose files import each other, directly or through other folders.',
+  'arch.kind.hub.title': 'Dependency hub: {file}',
+  'arch.kind.hub.why':
+    'Many files rely on this one. A change here can reach every file that depends on it, so it deserves a stable interface and good tests.',
+  'arch.kind.hub.rule':
+    'At least {importers} direct importers among product files, and reached from {share} of the analyzed product files (or {absolute} of them).',
+  'arch.kind.coupling.title': '{a} and {b} import each other',
+  'arch.kind.coupling.why':
+    'Two-way links tie modules together: neither can change or move without the other. The weaker direction is usually the one to remove.',
+  'arch.kind.coupling.rule': 'Module pairs with links in both directions, at least {min} in total.',
+  'arch.kind.chain.title': 'Deepest import chain: {count} files',
+  'arch.kind.chain.why':
+    'A change at the bottom of a long chain can travel through every file above it.',
+  'arch.kind.chain.rule': 'The longest path of imports between product files, outside cycles.',
+  'arch.kind.large-file.title': 'Large file: {file}',
+  'arch.kind.large-file.why':
+    'Very large files are harder to review, test and change safely, and often hold several responsibilities.',
+  'arch.kind.large-file.rule':
+    'Product code with at least {lines} lines (medium from {medium}, high from {high}).',
+  'arch.kind.hotspot.title': 'Change hotspot: {file}',
+  'arch.kind.hotspot.why':
+    'Large files that change often concentrate risk: bugs tend to appear where size and change meet.',
+  'arch.kind.hotspot.rule':
+    'Changed in at least {commits} of the sampled commits; ranked by changes × size.',
+  'arch.kind.unusual-change.title': 'Unusual change: {file}',
+  'arch.kind.unusual-change.why':
+    'Repeated bug fixes, or a rewrite far larger than the file, suggest it is fragile or changing its role.',
+  'arch.kind.unusual-change.rule':
+    'At least {fixes} sampled fix commits, or lines changed of at least {ratio}× its size.',
+  'arch.kind.duplicate.title': 'Identical files: {count} copies',
+  'arch.kind.duplicate.why':
+    'Copies drift apart: a fix in one is easily missed in the others. A shared module avoids that.',
+  'arch.kind.duplicate.rule': 'The same Git blob (identical content), at least {bytes}.',
+  'arch.kind.parallel.title': 'Parallel folders: {a} and {b}',
+  'arch.kind.parallel.why':
+    'Folders with the same file names can be deliberate variants (adapters, versions) or duplicated logic that could be shared.',
+  'arch.kind.parallel.rule':
+    'Folders sharing at least {shared} distinctive file names, covering {overlap} of the smaller one.',
+  'arch.kind.isolated-module.title': 'Isolated module: {module}',
+  'arch.kind.isolated-module.why':
+    'Code with no import links to the rest may be a separate tool, an entry point loaded by name, or code that is no longer used.',
+  'arch.kind.isolated-module.rule':
+    'Product modules with analyzed files but no import links to other modules.',
+  'arch.kind.isolated-files.title': '{count} files without import links',
+  'arch.kind.isolated-files.why':
+    'These analyzed files neither import nor are imported by any other analyzed file. They may be entry points, plugins loaded by name, or dead code.',
+  'arch.kind.isolated-files.rule':
+    'Analyzed product files in well-covered languages; entry points and package markers are left out.',
+  'arch.metric.files': 'Files',
+  'arch.metric.links': 'Import links',
+  'arch.metric.modules': 'Modules',
+  'arch.metric.layers': 'Layers',
+  'arch.metric.importers': 'Direct importers',
+  'arch.metric.imports': 'Imports',
+  'arch.metric.dependents': 'Depend on it, directly or not',
+  'arch.metric.dependentShare': 'Of analyzed product files',
+  'arch.metric.dependentModules': 'Other modules depending on it',
+  'arch.metric.depth': 'Files in the chain',
+  'arch.metric.lines': 'Lines',
+  'arch.metric.size': 'Size',
+  'arch.metric.branches': 'Branches (approx.)',
+  'arch.metric.copies': 'Copies',
+  'arch.metric.sharedNames': 'Shared file names',
+  'arch.metric.overlap': 'Overlap',
+  'arch.metric.similarSizes': 'With similar sizes',
+  'arch.metric.identical': 'Identical',
+  'arch.metric.forward': 'Links one way',
+  'arch.metric.backward': 'Links back',
+  'arch.metric.share': 'Share',
+  'arch.metric.commits': 'Changed in commits',
+  'arch.metric.sampledCommits': 'Sampled commits',
+  'arch.metric.churn': 'Lines changed',
+  'arch.metric.fixes': 'Fix commits',
+  'arch.metric.coverage': 'Analyzed share',
+  'arch.estimated': 'estimated',
+  'arch.caveat.sampled': 'Only part of the code was analyzed; links among the rest are unknown.',
+  'arch.caveat.type-imports':
+    'TypeScript type-only imports count as links, although they vanish at runtime.',
+  'arch.caveat.python-imports':
+    'Imports inside functions count too; they are often used on purpose to avoid cycles at runtime.',
+  'arch.caveat.go-packages':
+    'Go imports name packages: each is linked to one representative file, and a folder can hold several packages.',
+  'arch.caveat.c-includes':
+    'C/C++ includes count as links; include guards make header cycles legal, though still entangled.',
+  'arch.caveat.fix-keywords':
+    'Fix commits are recognized by words such as “fix” or “bug” in their messages.',
+  'arch.caveat.conventions':
+    'Matching names can be a deliberate convention rather than duplication.',
+  'arch.caveat.entry-points':
+    'Entry points, package markers and tool configuration files are left out.',
+  'arch.caveat.estimated-lines':
+    'Lines are estimated from the file size: the file was not downloaded (too large or outside the sample).',
+  'arch.map.note':
+    'The city seen from above: every rectangle is a file inside its folders. Select one to visit its building.',
+  'arch.map.label': 'City map coloured by {lens}',
+  'arch.lens.label': 'Colour by',
+  'arch.lens.language': 'Language',
+  'arch.lens.size': 'Size',
+  'arch.lens.complexity': 'Complexity',
+  'arch.lens.activity': 'Change activity',
+  'arch.lens.layer': 'Layers',
+  'arch.lens.coupling': 'Importers',
+  'arch.lens.language.note': 'Language of each file, by its extension or name.',
+  'arch.lens.size.note': 'Lines per file: exact where analyzed, estimated from size elsewhere.',
+  'arch.lens.complexity.note':
+    'Approximate branches per file (if, loops, case, catch, && and ||), counted in analyzed files.',
+  'arch.lens.complexity.none':
+    'No branch counts for this city: it is a gallery snapshot made before they were counted, or nothing was analyzed. Build it live to count them.',
+  'arch.lens.activity.note':
+    'Commits that touched each file among the {count} sampled recent commits.',
+  'arch.lens.activity.none': 'No commit activity has been loaded for this city.',
+  'arch.lens.layer.note':
+    'Layer of each analyzed product file: 0 imports nothing analyzed, higher layers build on more levels.',
+  'arch.lens.coupling.note': 'How many analyzed files import each file.',
+  'arch.lens.covered': '{covered} of {total} files have a value',
+  'arch.lens.noData': 'No data',
+  'arch.lens.onCity': 'Colour the 3D city too',
+  'arch.lens.more': '+{count} more',
+  'arch.layer.label': 'Layer {layer}',
+  'arch.graph.note':
+    'Modules (folders) and their imports. Foundations at the bottom; arrows run from importer to imported.',
+  'arch.graph.empty': 'No import links between modules were found.',
+  'arch.graph.hidden': '{count} less connected modules are not drawn.',
+  'arch.graph.cycle': 'Modules in a cycle',
+  'arch.graph.size': 'Circle size: files',
+  'arch.graph.label': 'Module dependency graph',
+  'arch.module.root': '(root files)',
+  'arch.module.layer': 'Layer {layer}',
+  'arch.module.files.one': '{count} file',
+  'arch.module.files.other': '{count} files',
+  'arch.module.instability': 'Instability {value}',
+  'arch.module.instabilityTitle':
+    'Ce / (Ca + Ce): 0 when only others depend on it, 1 when it only depends on others',
+  'arch.module.dependsOn': 'Imports from',
+  'arch.module.usedBy': 'Imported by',
+  'arch.module.fly': 'Fly to this district',
+  'arch.module.pick': 'Select a module to see its links.',
+  'arch.folders.search': 'Search files and folders',
+  'arch.folders.results.one': '{count} match',
+  'arch.folders.results.other': '{count} matches',
+  'arch.folders.none': 'No file or folder matches.',
+  'arch.folders.note': 'Select a folder to fly over its district, or a file to visit its building.',
+  'arch.folders.label': 'Folder hierarchy',
+  'arch.folders.more': '{count} more files',
+  'shortcuts.architecture': 'Architecture explorer',
+  'coach.architecture.title': 'Architecture explorer',
+  'coach.architecture.body':
+    'Layers, import cycles, hubs, hotspots and more, each with its evidence and whether it is measured or a heuristic — plus a city map, a module graph and a folder tree linked to the 3D city. Shortcut: A.',
 } as const;
 
 export type StringKey = keyof typeof en;

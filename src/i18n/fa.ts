@@ -631,4 +631,229 @@ export const fa: StringTable = {
   'shortcuts.replay': 'نمایش دوبارهٔ آشنایی',
   'landing.credit': 'شهر کد، ساختهٔ',
   'landing.source': 'کد منبع در گیت‌هاب',
+  'arch.button': 'معماری',
+  'arch.buttonTitle':
+    'کاوشگر معماری: لایه‌ها، چرخه‌ها، هاب‌ها و نقاط داغی که در این مخزن پیدا شده (A)',
+  'arch.eyebrow': 'کاوشگر معماری',
+  'arch.close': 'بستن کاوشگر معماری',
+  'arch.loading': 'در حال خواندن گراف importها…',
+  'arch.failed': 'تحلیل اجرا نشد: {reason}',
+  'arch.provider':
+    '{name} · قاعده‌های قطعی، اجراشده در مرورگر شما · هیچ مدل هوش مصنوعی به کار نرفته',
+  'arch.providerName': 'قاعده‌های شهر کد',
+  'arch.date': 'داده‌ها تا {date}',
+  'arch.coverage': '{analyzed} از {importable} فایل منبع تحلیل شد · {links} پیوند import',
+  'arch.coverage.none':
+    'هیچ کدی به زبانی نیست که شهر کد importهایش را بخواند (JS/TS، Python، C/C++، Go): فقط اندازه و فعالیت تحلیل‌پذیر است.',
+  'arch.coverage.unsupported':
+    '{count} فایل کد به زبان‌هایی است که importهایشان خوانده نمی‌شود (Rust، Ruby، Java…): این فایل‌ها فقط در یافته‌های اندازه و فعالیت می‌آیند.',
+  'arch.coverage.sampled': 'فقط نمونه‌ای از کد دانلود و تحلیل شد؛ پیوندهای میان بقیه نامعلوم است.',
+  'arch.coverage.noIds':
+    'فایل‌های یکسان فقط در شهرهای زنده پیدا می‌شوند (نمای گالری هش فایل‌ها را نگه نمی‌دارد).',
+  'arch.tab.findings': 'یافته‌ها',
+  'arch.tab.map': 'نقشه',
+  'arch.tab.graph': 'ماژول‌ها',
+  'arch.tab.folders': 'پوشه‌ها',
+  'arch.tabs': 'نماهای کاوشگر',
+  'arch.chip.cycles': 'چرخه‌های import',
+  'arch.chip.layers': 'لایه‌ها',
+  'arch.chip.hubs': 'هاب‌ها',
+  'arch.chip.large': 'فایل‌های بزرگ',
+  'arch.chip.isolated': 'فایل‌های بی‌پیوند',
+  'arch.chip.modules': 'ماژول‌ها',
+  'arch.filter.all': 'همه',
+  'arch.filter.measured': 'سنجیده',
+  'arch.filter.heuristic': 'برآوردی',
+  'arch.filter.label': 'نمایش یافته‌ها',
+  'arch.search': 'پالایش با فایل یا متن',
+  'arch.empty': 'هیچ یافته‌ای با این پالایه جور نیست.',
+  'arch.none':
+    'یافته‌ای نیست: طبق این قاعده‌ها داده‌های موجود چرخه، هاب، فایل بزرگ یا نقطهٔ داغی نشان نمی‌دهد.',
+  'arch.severity.high': 'زیاد',
+  'arch.severity.medium': 'متوسط',
+  'arch.severity.low': 'کم',
+  'arch.severity.info': 'اطلاع',
+  'arch.severityTitle': 'میزان توجه: {level}',
+  'arch.basis.measured': 'سنجیده',
+  'arch.basis.heuristic': 'برآوردی',
+  'arch.basis.measuredTitle':
+    'واقعیتی خوانده‌شده از داده‌ها: importها، اندازه‌ها، محتوای فایل یا commitها',
+  'arch.basis.heuristicTitle': 'بر پایهٔ یک آستانه، برآورد یا تفسیر',
+  'arch.why': 'چرا مهم است',
+  'arch.rule': 'قاعده',
+  'arch.evidence': 'شواهد',
+  'arch.files': 'فایل‌ها',
+  'arch.links': 'نمونهٔ پیوندها',
+  'arch.showAll': 'نمایش هر {count}',
+  'arch.showInCity': 'نمایش در شهر',
+  'arch.showingInCity': 'در شهر نمایش داده شد',
+  'arch.clearSpotlight': 'نمایش کل شهر',
+  'arch.chain.cycle': 'چرخه',
+  'arch.chain.chain': 'زنجیره',
+  'arch.chain.modules': 'ماژول‌ها',
+  'arch.selected': 'ساختمان انتخاب‌شده',
+  'arch.selected.findings.one': 'در {count} یافته',
+  'arch.selected.findings.other': 'در {count} یافته',
+  'arch.selected.only': 'فقط یافته‌های مربوط به آن',
+  'arch.selected.none': 'در هیچ یافته‌ای نیست',
+  'arch.kind.layers.title': 'معماری در {count} لایه',
+  'arch.kind.layers.why':
+    'لایه‌ها نشان می‌دهند کدام ماژول‌ها پایه‌اند (دیگران آن‌ها را import می‌کنند و خودشان کم import می‌کنند) و کدام روی آن‌ها ساخته شده‌اند. تغییر در لایه‌های پایین به بالا موج می‌زند.',
+  'arch.kind.layers.rule':
+    'ماژول‌ها بر اساس بلندترین زنجیرهٔ importشان لایه‌بندی می‌شوند؛ ماژول‌های یک چرخه هم‌لایه‌اند.',
+  'arch.kind.cycle.title': 'چرخهٔ import میان {count} فایل',
+  'arch.kind.cycle.why':
+    'فایل‌های یک چرخه را فقط با هم می‌شود فهمید، آزمود و منتشر کرد. شکستن یک پیوند معمولاً بقیه را به لایه‌های تمیز برمی‌گرداند.',
+  'arch.kind.cycle.rule': 'فایل‌هایی که از راه گراف import به هم می‌رسند.',
+  'arch.kind.module-cycle.title': 'چرخه میان {count} ماژول',
+  'arch.kind.module-cycle.why':
+    'ماژول‌هایی که در یک حلقه یکدیگر را import می‌کنند جداشدنی، بازاستفاده‌پذیر یا تک‌به‌تک فهمیدنی نیستند.',
+  'arch.kind.module-cycle.rule':
+    'پوشه‌هایی که فایل‌هایشان مستقیم یا از راه پوشه‌های دیگر یکدیگر را import می‌کنند.',
+  'arch.kind.hub.title': 'هاب وابستگی: {file}',
+  'arch.kind.hub.why':
+    'فایل‌های زیادی به این یکی تکیه دارند. تغییر در آن می‌تواند به همهٔ وابستگانش برسد، پس رابط پایدار و آزمون خوب می‌خواهد.',
+  'arch.kind.hub.rule':
+    'دست‌کم {importers} فایل محصول مستقیم آن را import کنند و از {share} فایل‌های محصولِ تحلیل‌شده (یا {absolute} فایل) به آن برسند.',
+  'arch.kind.coupling.title': '{a} و {b} یکدیگر را import می‌کنند',
+  'arch.kind.coupling.why':
+    'پیوند دوطرفه ماژول‌ها را به هم گره می‌زند: هیچ‌کدام بی دیگری تغییر یا جابه‌جا نمی‌شود. معمولاً جهت ضعیف‌تر همان است که باید حذف شود.',
+  'arch.kind.coupling.rule': 'جفت ماژول‌هایی با پیوند در هر دو جهت، دست‌کم {min} پیوند روی هم.',
+  'arch.kind.chain.title': 'عمیق‌ترین زنجیرهٔ import: {count} فایل',
+  'arch.kind.chain.why': 'تغییری در پایین یک زنجیرهٔ بلند می‌تواند از همهٔ فایل‌های بالاتر عبور کند.',
+  'arch.kind.chain.rule': 'بلندترین مسیر importها میان فایل‌های محصول، بیرون از چرخه‌ها.',
+  'arch.kind.large-file.title': 'فایل بزرگ: {file}',
+  'arch.kind.large-file.why':
+    'فایل‌های خیلی بزرگ سخت‌تر بازبینی، آزموده و بی‌خطر تغییر داده می‌شوند و اغلب چند مسئولیت دارند.',
+  'arch.kind.large-file.rule':
+    'کد محصول با دست‌کم {lines} خط (متوسط از {medium} و زیاد از {high}).',
+  'arch.kind.hotspot.title': 'نقطهٔ داغ تغییر: {file}',
+  'arch.kind.hotspot.why':
+    'فایل‌های بزرگی که زیاد تغییر می‌کنند خطر را متمرکز می‌کنند: باگ‌ها معمولاً جایی پیدا می‌شوند که اندازه و تغییر به هم می‌رسند.',
+  'arch.kind.hotspot.rule':
+    'در دست‌کم {commits} commit از commitهای نمونه تغییر کرده؛ رتبه‌بندی با تعداد تغییر × اندازه.',
+  'arch.kind.unusual-change.title': 'تغییر غیرعادی: {file}',
+  'arch.kind.unusual-change.why':
+    'رفع باگ‌های پیاپی، یا بازنویسی‌ای بسیار بزرگ‌تر از خود فایل، نشان می‌دهد شکننده است یا نقشش در حال تغییر است.',
+  'arch.kind.unusual-change.rule':
+    'دست‌کم {fixes} commit رفع باگ در نمونه، یا خطوط تغییرکرده‌ای دست‌کم {ratio} برابر اندازهٔ فایل.',
+  'arch.kind.duplicate.title': 'فایل‌های یکسان: {count} نسخه',
+  'arch.kind.duplicate.why':
+    'نسخه‌ها از هم دور می‌شوند: اصلاح یکی به‌آسانی در بقیه جا می‌ماند. یک ماژول مشترک جلوی این را می‌گیرد.',
+  'arch.kind.duplicate.rule': 'همان blob گیت (محتوای یکسان)، دست‌کم {bytes}.',
+  'arch.kind.parallel.title': 'پوشه‌های موازی: {a} و {b}',
+  'arch.kind.parallel.why':
+    'پوشه‌های هم‌نام‌فایل می‌توانند گونه‌های عمدی باشند (آداپتر، نسخه) یا منطقی تکراری که می‌شد مشترک باشد.',
+  'arch.kind.parallel.rule':
+    'پوشه‌هایی با دست‌کم {shared} نام فایل متمایز مشترک که {overlap} پوشهٔ کوچک‌تر را می‌پوشاند.',
+  'arch.kind.isolated-module.title': 'ماژول جدا افتاده: {module}',
+  'arch.kind.isolated-module.why':
+    'کدی که هیچ پیوند importی با بقیه ندارد ممکن است ابزاری جدا، نقطهٔ ورودی‌ای که با نام بارگذاری می‌شود، یا کدی بلااستفاده باشد.',
+  'arch.kind.isolated-module.rule':
+    'ماژول‌های محصول با فایل‌های تحلیل‌شده ولی بدون پیوند import با ماژول‌های دیگر.',
+  'arch.kind.isolated-files.title': '{count} فایل بدون پیوند import',
+  'arch.kind.isolated-files.why':
+    'این فایل‌های تحلیل‌شده نه چیزی import می‌کنند و نه فایل تحلیل‌شدهٔ دیگری آن‌ها را import می‌کند. ممکن است نقطهٔ ورود، افزونه‌ای که با نام بارگذاری می‌شود یا کد مرده باشند.',
+  'arch.kind.isolated-files.rule':
+    'فایل‌های محصولِ تحلیل‌شده در زبان‌هایی با پوشش خوب؛ نقطه‌های ورود و نشانگرهای بسته کنار گذاشته شده‌اند.',
+  'arch.metric.files': 'فایل‌ها',
+  'arch.metric.links': 'پیوندهای import',
+  'arch.metric.modules': 'ماژول‌ها',
+  'arch.metric.layers': 'لایه‌ها',
+  'arch.metric.importers': 'import‌کنندهٔ مستقیم',
+  'arch.metric.imports': 'importها',
+  'arch.metric.dependents': 'وابستهٔ مستقیم یا غیرمستقیم',
+  'arch.metric.dependentShare': 'از فایل‌های محصولِ تحلیل‌شده',
+  'arch.metric.dependentModules': 'ماژول‌های دیگرِ وابسته',
+  'arch.metric.depth': 'فایل‌های زنجیره',
+  'arch.metric.lines': 'خط‌ها',
+  'arch.metric.size': 'اندازه',
+  'arch.metric.branches': 'شاخه‌ها (تقریبی)',
+  'arch.metric.copies': 'نسخه‌ها',
+  'arch.metric.sharedNames': 'نام‌های مشترک',
+  'arch.metric.overlap': 'هم‌پوشانی',
+  'arch.metric.similarSizes': 'با اندازهٔ نزدیک',
+  'arch.metric.identical': 'یکسان',
+  'arch.metric.forward': 'پیوند در یک جهت',
+  'arch.metric.backward': 'پیوند در جهت برگشت',
+  'arch.metric.share': 'سهم',
+  'arch.metric.commits': 'تغییر در commitها',
+  'arch.metric.sampledCommits': 'commitهای نمونه',
+  'arch.metric.churn': 'خطوط تغییرکرده',
+  'arch.metric.fixes': 'commitهای رفع باگ',
+  'arch.metric.coverage': 'سهم تحلیل‌شده',
+  'arch.estimated': 'تخمینی',
+  'arch.caveat.sampled': 'فقط بخشی از کد تحلیل شده؛ پیوندهای میان بقیه نامعلوم است.',
+  'arch.caveat.type-imports':
+    'importهای فقط-نوع TypeScript هم پیوند حساب می‌شوند، هرچند در زمان اجرا از بین می‌روند.',
+  'arch.caveat.python-imports':
+    'importهای درون تابع هم حساب می‌شوند؛ این‌ها اغلب عمداً برای پرهیز از چرخه در زمان اجرا به کار می‌روند.',
+  'arch.caveat.go-packages':
+    'import در Go نام بسته است: هر بسته به یک فایل نماینده وصل می‌شود و یک پوشه می‌تواند چند بسته داشته باشد.',
+  'arch.caveat.c-includes':
+    'includeهای C/C++ پیوند حساب می‌شوند؛ محافظ‌های include چرخهٔ سرآیندها را مجاز می‌کنند، ولی گره همچنان هست.',
+  'arch.caveat.fix-keywords':
+    'commitهای رفع باگ با واژه‌هایی مانند «fix» یا «bug» در پیامشان شناخته می‌شوند.',
+  'arch.caveat.conventions': 'نام‌های یکسان می‌تواند قراردادی عمدی باشد نه تکرار.',
+  'arch.caveat.entry-points':
+    'نقطه‌های ورود، نشانگرهای بسته و فایل‌های پیکربندی ابزار کنار گذاشته شده‌اند.',
+  'arch.caveat.estimated-lines':
+    'تعداد خط از اندازهٔ فایل تخمین زده شده: فایل دانلود نشده (خیلی بزرگ یا بیرون از نمونه).',
+  'arch.map.note':
+    'شهر از بالا: هر مستطیل یک فایل درون پوشه‌هایش است. برای رفتن به ساختمانش آن را انتخاب کنید.',
+  'arch.map.label': 'نقشهٔ شهر رنگ‌شده بر اساس {lens}',
+  'arch.lens.label': 'رنگ بر اساس',
+  'arch.lens.language': 'زبان',
+  'arch.lens.size': 'اندازه',
+  'arch.lens.complexity': 'پیچیدگی',
+  'arch.lens.activity': 'فعالیت تغییر',
+  'arch.lens.layer': 'لایه‌ها',
+  'arch.lens.coupling': 'import‌کننده‌ها',
+  'arch.lens.language.note': 'زبان هر فایل، بر اساس پسوند یا نامش.',
+  'arch.lens.size.note': 'خط‌های هر فایل: دقیق در فایل‌های تحلیل‌شده و تخمینی از اندازه در بقیه.',
+  'arch.lens.complexity.note':
+    'شاخه‌های تقریبی هر فایل (if، حلقه‌ها، case، catch، && و ||)، شمرده‌شده در فایل‌های تحلیل‌شده.',
+  'arch.lens.complexity.none':
+    'برای این شهر شمار شاخه‌ها نیست: نمای گالری پیش از شمارش ساخته شده یا چیزی تحلیل نشده. برای شمردن، شهر را زنده بسازید.',
+  'arch.lens.activity.note':
+    'commitهایی که به هر فایل دست زده‌اند، از میان {count} commit اخیرِ نمونه.',
+  'arch.lens.activity.none': 'برای این شهر فعالیت commitی بارگذاری نشده.',
+  'arch.lens.layer.note':
+    'لایهٔ هر فایل محصولِ تحلیل‌شده: ۰ هیچ فایل تحلیل‌شده‌ای import نمی‌کند و لایه‌های بالاتر روی سطح‌های بیشتری ساخته شده‌اند.',
+  'arch.lens.coupling.note': 'هر فایل را چند فایل تحلیل‌شده import می‌کنند.',
+  'arch.lens.covered': '{covered} از {total} فایل مقدار دارند',
+  'arch.lens.noData': 'بی‌داده',
+  'arch.lens.onCity': 'شهر سه‌بعدی هم رنگ شود',
+  'arch.lens.more': '+{count} مورد دیگر',
+  'arch.layer.label': 'لایهٔ {layer}',
+  'arch.graph.note':
+    'ماژول‌ها (پوشه‌ها) و importهایشان. پایه‌ها در پایین؛ پیکان‌ها از import‌کننده به import‌شده است.',
+  'arch.graph.empty': 'هیچ پیوند importی میان ماژول‌ها پیدا نشد.',
+  'arch.graph.hidden': '{count} ماژولِ کم‌پیوندتر رسم نشده‌اند.',
+  'arch.graph.cycle': 'ماژول‌های درون چرخه',
+  'arch.graph.size': 'اندازهٔ دایره: تعداد فایل',
+  'arch.graph.label': 'گراف وابستگی ماژول‌ها',
+  'arch.module.root': '(فایل‌های ریشه)',
+  'arch.module.layer': 'لایهٔ {layer}',
+  'arch.module.files.one': '{count} فایل',
+  'arch.module.files.other': '{count} فایل',
+  'arch.module.instability': 'ناپایداری {value}',
+  'arch.module.instabilityTitle':
+    'Ce / (Ca + Ce): صفر وقتی فقط دیگران به آن وابسته‌اند و یک وقتی فقط آن به دیگران وابسته است',
+  'arch.module.dependsOn': 'import از',
+  'arch.module.usedBy': 'import‌شده توسط',
+  'arch.module.fly': 'پرواز به این محله',
+  'arch.module.pick': 'برای دیدن پیوندهای یک ماژول، آن را انتخاب کنید.',
+  'arch.folders.search': 'جست‌وجوی فایل‌ها و پوشه‌ها',
+  'arch.folders.results.one': '{count} مورد',
+  'arch.folders.results.other': '{count} مورد',
+  'arch.folders.none': 'هیچ فایل یا پوشه‌ای جور نیست.',
+  'arch.folders.note':
+    'پوشه را برای پرواز بر فراز محله‌اش و فایل را برای رفتن به ساختمانش انتخاب کنید.',
+  'arch.folders.label': 'سلسله‌مراتب پوشه‌ها',
+  'arch.folders.more': '{count} فایل دیگر',
+  'shortcuts.architecture': 'کاوشگر معماری',
+  'coach.architecture.title': 'کاوشگر معماری',
+  'coach.architecture.body':
+    'لایه‌ها، چرخه‌های import، هاب‌ها، نقاط داغ و بیشتر، هرکدام با شواهدش و این‌که سنجیده است یا برآوردی — به‌همراه نقشهٔ شهر، گراف ماژول‌ها و درخت پوشه‌ها که به شهر سه‌بعدی وصل‌اند. میان‌بر: A.',
 };
