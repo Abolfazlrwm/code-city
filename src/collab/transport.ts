@@ -6,7 +6,7 @@ export type TransportStatus = 'connecting' | 'open' | 'closed';
 /**
  * How session messages travel. `local` reaches the other tabs and windows of
  * this browser only; `relay` goes through a WebSocket relay server that
- * someone runs (see scripts/relay.mjs and docs/adr/0011).
+ * someone runs (see scripts/relay.ts and docs/adr/0011).
  */
 export interface Transport {
   readonly kind: 'local' | 'relay';

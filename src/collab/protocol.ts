@@ -125,6 +125,13 @@ function finite(value: unknown): number | null {
     : null;
 }
 
+/** Milliseconds since 1970, as from Date.now(). */
+function timestamp(value: unknown): number | null {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 8.64e15
+    ? value
+    : null;
+}
+
 function vec3(value: unknown): Vec3 | null {
   const raw = record(value);
   if (!raw) return null;
@@ -164,7 +171,7 @@ function bookmark(value: unknown): Bookmark | null {
   const name = text(raw.name, LIMITS.name);
   const view = camera(raw.camera);
   const path = optionalPath(raw.path);
-  const at = finite(raw.at);
+  const at = timestamp(raw.at);
   if (!id || !by || !name || !view || path === undefined || at === null) return null;
   return { id, by, name, camera: view, path, at };
 }
@@ -176,7 +183,7 @@ function annotation(value: unknown): Annotation | null {
   const by = text(raw.by, LIMITS.id);
   const path = text(raw.path, LIMITS.path);
   const note = text(raw.text, LIMITS.text);
-  const at = finite(raw.at);
+  const at = timestamp(raw.at);
   if (!id || !by || !path || !note || at === null) return null;
   return { id, by, path, text: note, at };
 }

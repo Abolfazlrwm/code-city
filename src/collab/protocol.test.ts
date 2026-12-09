@@ -68,6 +68,18 @@ describe('parseMessage', () => {
     ).toBeNull();
   });
 
+  it('accepts real Date.now() timestamps but not nonsense times', () => {
+    const at = Date.UTC(2026, 11, 9, 23, 0, 0);
+    const bookmark = { id: 'b1', by: ana.id, name: 'Core', camera, path: null, at };
+    const message: Message = { type: 'bookmark', peer: ana, bookmark };
+    expect(roundTrip(message)).toEqual(message);
+    for (const bad of [-1, 1.5, 1e17, Number.NaN]) {
+      expect(
+        parseMessage({ v: 1, type: 'bookmark', peer: ana, bookmark: { ...bookmark, at: bad } }),
+      ).toBeNull();
+    }
+  });
+
   it('strips control characters from text', () => {
     const message = parseMessage({
       v: 1,
