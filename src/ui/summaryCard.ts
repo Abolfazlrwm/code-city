@@ -61,6 +61,13 @@ export interface SummaryOptions {
   readonly actions: readonly SummaryAction[];
 }
 
+const CI_ICON: Record<CiStatus['state'], IconName> = {
+  passing: 'sun',
+  failing: 'storm',
+  running: 'cloud',
+  none: 'moon',
+};
+
 const CI_TEXT: Record<CiStatus['state'], StringKey> = {
   passing: 'ci.passing',
   failing: 'ci.failing',
@@ -123,6 +130,7 @@ export class SummaryCard {
       status.failing.length > 0 ? t('ci.failingChecks', { names: status.failing.join(', ') }) : '';
     replaceChildren(
       this.ciLine,
+      icon(CI_ICON[status.state], 15),
       t(CI_TEXT[status.state]),
       status.url
         ? h('a', {

@@ -22,11 +22,11 @@ interface Row {
   readonly format: (side: CompareSide) => string;
 }
 
-const CI_ICON: Record<CiStatus['state'], string> = {
-  passing: '☀️',
-  failing: '⛈️',
-  running: '☁️',
-  none: '🌙',
+const CI_TEXT: Record<CiStatus['state'], StringKey> = {
+  passing: 'gallery.weather.passing',
+  failing: 'gallery.weather.failing',
+  running: 'gallery.weather.running',
+  none: 'gallery.weather.none',
 };
 
 const ROWS: readonly Row[] = [
@@ -66,7 +66,7 @@ const ROWS: readonly Row[] = [
   {
     label: 'stat.ci',
     value: () => null,
-    format: (s) => (s.ci ? CI_ICON[s.ci.state] : '…'),
+    format: (s) => (s.ci ? t(CI_TEXT[s.ci.state]) : '…'),
   },
 ];
 

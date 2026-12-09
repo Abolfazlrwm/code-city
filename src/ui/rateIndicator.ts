@@ -1,6 +1,6 @@
 import type { RateLimitInfo } from '../github/rateLimit.ts';
 import { formatClock, formatNumber, joinList, t } from '../i18n/i18n.ts';
-import { h, replaceChildren } from './dom.ts';
+import { h, icon, replaceChildren } from './dom.ts';
 
 export type RateLevel = 'unknown' | 'ok' | 'low' | 'empty';
 
@@ -56,7 +56,7 @@ export class RateIndicator {
         text: info ? `${compact(info.remaining)}/${compact(info.limit)}` : '–',
       }),
       hasToken
-        ? h('span', { class: 'rate-token', text: '🔑', attrs: { 'aria-hidden': 'true' } })
+        ? h('span', { class: 'rate-token', attrs: { 'aria-hidden': 'true' } }, icon('key', 13))
         : null,
     );
   }

@@ -991,7 +991,7 @@ export class App {
     if (this.galleryPage.visible) {
       document.title = `${t('gallery.title')} · ${t('app.name')}`;
     } else if (this.cities.length > 0) {
-      const names = this.cities.map((city) => city.data.info.fullName).join(' ⚖️ ');
+      const names = this.cities.map((city) => city.data.info.fullName).join(' vs ');
       document.title = `${names} · ${t('app.name')}`;
     } else {
       document.title = HOME_TITLE;

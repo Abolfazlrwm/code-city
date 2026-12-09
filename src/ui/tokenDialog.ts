@@ -1,5 +1,5 @@
 import { t } from '../i18n/i18n.ts';
-import { h } from './dom.ts';
+import { h, icon } from './dom.ts';
 
 export interface TokenDialogOptions {
   /** Validate and start using the token. Reject to show an error in the dialog. */
@@ -71,17 +71,20 @@ export class TokenDialog {
         'div',
         { class: 'dialog-actions' },
         this.clearButton,
-        h('button', {
-          class: 'button ghost',
-          text: '✕',
-          attrs: { type: 'button' },
-          i18nAttrs: { title: 'info.close', 'aria-label': 'info.close' },
-          on: {
-            click: () => {
-              this.close();
+        h(
+          'button',
+          {
+            class: 'button ghost icon-only',
+            attrs: { type: 'button' },
+            i18nAttrs: { title: 'info.close', 'aria-label': 'info.close' },
+            on: {
+              click: () => {
+                this.close();
+              },
             },
           },
-        }),
+          icon('close'),
+        ),
         h('button', { class: 'button primary', i18n: 'token.save', attrs: { type: 'submit' } }),
       ),
     );

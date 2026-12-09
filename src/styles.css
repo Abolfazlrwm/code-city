@@ -522,8 +522,8 @@ a:focus-visible {
 .ci-line {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 10px;
-  align-items: baseline;
+  gap: 4px 8px;
+  align-items: center;
   margin: 0 0 4px;
   font-size: 0.82rem;
 }

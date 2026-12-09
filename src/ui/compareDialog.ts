@@ -1,7 +1,7 @@
 import type { RepoRef } from '../github/repoRef.ts';
 import { parseRepoInput } from '../github/repoRef.ts';
 import { t } from '../i18n/i18n.ts';
-import { h } from './dom.ts';
+import { h, icon } from './dom.ts';
 
 /** Asks for a second repository to stand next to the current city. */
 export class CompareDialog {
@@ -46,17 +46,20 @@ export class CompareDialog {
       h(
         'div',
         { class: 'dialog-actions' },
-        h('button', {
-          class: 'button ghost',
-          text: '✕',
-          attrs: { type: 'button' },
-          i18nAttrs: { title: 'info.close', 'aria-label': 'info.close' },
-          on: {
-            click: () => {
-              this.element.close();
+        h(
+          'button',
+          {
+            class: 'button ghost icon-only',
+            attrs: { type: 'button' },
+            i18nAttrs: { title: 'info.close', 'aria-label': 'info.close' },
+            on: {
+              click: () => {
+                this.element.close();
+              },
             },
           },
-        }),
+          icon('close'),
+        ),
         h('button', {
           class: 'button primary',
           i18n: 'compare.submit',

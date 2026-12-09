@@ -1,6 +1,6 @@
 import { t } from '../i18n/i18n.ts';
 import type { InfoRow } from './buildingInfo.ts';
-import { h, replaceChildren } from './dom.ts';
+import { h, icon, replaceChildren } from './dom.ts';
 
 export interface SelectionDetails {
   readonly title: string;
@@ -30,17 +30,20 @@ export class SelectionCard {
         'div',
         { class: 'card-header' },
         h('h2', { class: 'card-title bidi', text: details.title, attrs: { dir: 'auto' } }),
-        h('button', {
-          class: 'icon-button',
-          text: '✕',
-          title: t('info.close'),
-          attrs: { type: 'button', 'aria-label': t('info.close') },
-          on: {
-            click: () => {
-              this.onClose?.();
+        h(
+          'button',
+          {
+            class: 'icon-button',
+            title: t('info.close'),
+            attrs: { type: 'button', 'aria-label': t('info.close') },
+            on: {
+              click: () => {
+                this.onClose?.();
+              },
             },
           },
-        }),
+          icon('close', 15),
+        ),
       ),
       h('p', { class: 'card-path bidi', text: details.subtitle, attrs: { dir: 'auto' } }),
       h(
