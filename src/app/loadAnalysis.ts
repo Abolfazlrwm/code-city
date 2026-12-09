@@ -66,6 +66,7 @@ export function selectFilesForAnalysis(
     const category = building.language.category;
     if (
       building.fileCount !== 1 ||
+      !building.atHead ||
       building.size > options.maxBytes ||
       building.size === 0 ||
       (category !== 'code' && category !== 'markup') ||

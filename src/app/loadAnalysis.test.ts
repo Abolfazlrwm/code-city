@@ -47,6 +47,12 @@ function rawClient() {
 describe('selectFilesForAnalysis', () => {
   const model = buildCityModel(REPO, files);
 
+  it('never selects files that only exist in history', () => {
+    const withGhost = buildCityModel(REPO, [...files, { path: 'gone/old.ts', size: 500, sha: '' }]);
+    const { selected } = selectFilesForAnalysis(withGhost, NO_ACTIVITY, DEFAULT_ANALYSIS);
+    expect(selected.map((b) => b.path)).not.toContain('gone/old.ts');
+  });
+
   it('skips docs, data, minified and oversized files', () => {
     const { selected, eligible } = selectFilesForAnalysis(model, NO_ACTIVITY, DEFAULT_ANALYSIS);
     const paths = selected.map((b) => b.path);
