@@ -14,7 +14,7 @@ export const fa: StringTable = {
   'form.submit': 'ساختن شهر',
   'form.invalid': 'به شکل owner/name بنویسید (مثلاً vitejs/vite) یا یک نشانی github.com بچسبانید.',
 
-  'token.button': '🔑 توکن',
+  'token.button': 'توکن',
   'token.title': 'توکن گیت‌هاب (اختیاری)',
   'token.explain':
     'بازدیدکنندگان ناشناس در هر ساعت ۶۰ درخواست به API گیت‌هاب دارند. یک توکن دسترسی شخصی این سقف را به ۵٬۰۰۰ می‌رساند. توکن فقط در حافظهٔ همین زبانه می‌ماند — نه جایی ذخیره می‌شود و نه جز به api.github.com فرستاده می‌شود — و با بارگذاری دوبارهٔ صفحه از بین می‌رود.',
@@ -227,7 +227,7 @@ export const fa: StringTable = {
   'home.gallery':
     'نمی‌دانید از کجا شروع کنید؟ این شهرها بی‌درنگ و بدون هیچ درخواست API باز می‌شوند:',
 
-  'gallery.button': '🏙️ گالری',
+  'gallery.button': 'گالری',
   'gallery.browse': '🏙️ دیدن گالری',
   'gallery.title': 'گالری شهرها',
   'gallery.intro':

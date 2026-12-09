@@ -253,6 +253,17 @@ export class CityScene {
     this.stage.requestRender();
   }
 
+  /** An opaque atlas page covers the stage. Don't draw or pick underneath it. */
+  setCovered(covered: boolean): void {
+    this.stage.renderer.domElement.inert = covered;
+    this.stage.setSuspended(covered);
+    if (covered) {
+      this.pointer = null;
+      this.press = null;
+      this.tooltip.hide();
+    }
+  }
+
   setWeather(weather: Weather): void {
     this.weather.setWeather(weather);
   }

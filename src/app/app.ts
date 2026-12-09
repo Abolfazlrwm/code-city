@@ -31,7 +31,7 @@ import { CompareCard } from '../ui/compareCard.ts';
 import type { CompareSide } from '../ui/compareCard.ts';
 import { CompareDialog } from '../ui/compareDialog.ts';
 import { GalleryPage } from '../ui/galleryPage.ts';
-import { h, relabel } from '../ui/dom.ts';
+import { h, icon, relabel } from '../ui/dom.ts';
 import type { ErrorContext } from '../ui/errorMessages.ts';
 import { describeError, InvalidInputError } from '../ui/errorMessages.ts';
 import { RateIndicator } from '../ui/rateIndicator.ts';
@@ -242,7 +242,6 @@ export class App {
         'div',
         { class: 'panel-body', id: 'panel-body' },
         this.status.element,
-        this.welcome.element,
         this.selection.element,
         this.summary.element,
         this.compareCard.element,
@@ -258,6 +257,7 @@ export class App {
           h(
             'a',
             { class: 'brand-link', attrs: { href: '#/' } },
+            h('span', { class: 'brand-mark', attrs: { 'aria-hidden': 'true' } }, icon('atlas', 22)),
             h('span', { text: 'Code City', attrs: { lang: 'en' } }),
             h('span', { class: 'brand-fa', text: 'شهر کد', attrs: { lang: 'fa' } }),
           ),
@@ -289,11 +289,12 @@ export class App {
         h(
           'div',
           { class: 'topbar-actions' },
-          h('a', {
-            class: 'button ghost',
-            i18n: 'gallery.button',
-            attrs: { href: '#/gallery' },
-          }),
+          h(
+            'a',
+            { class: 'button ghost', attrs: { href: '#/gallery' } },
+            icon('gallery'),
+            h('span', { i18n: 'gallery.button' }),
+          ),
           h('button', {
             class: 'button ghost locale-button',
             i18n: 'locale.other',
@@ -330,6 +331,7 @@ export class App {
         this.rate.element,
       ),
       viewport,
+      this.welcome.element,
       this.galleryPage.element,
       this.panel,
       this.timeBar.element,
@@ -529,6 +531,8 @@ export class App {
       this.showHome();
       return;
     }
+    this.panel.hidden = false;
+    this.scene.setCovered(false);
     const key = routeKey(route);
     if (key === this.currentRoute) {
       return;
@@ -566,7 +570,7 @@ export class App {
     this.exitTimeTravel(false);
     if (this.cities.length > 0) {
       this.cities = [];
-      this.scene.showPlaceholder();
+      this.scene.clearCity();
       this.updateWeather();
     }
     this.summary.hide();
@@ -575,6 +579,8 @@ export class App {
     this.hideStatus();
     this.input.value = '';
     this.welcome.show();
+    this.panel.hidden = true;
+    this.scene.setCovered(true);
     this.setPanelOpen(true);
     this.updateTitle();
   }
@@ -582,7 +588,7 @@ export class App {
   /** Show the gallery over whatever is on stage. */
   private openGallery(): void {
     this.panel.hidden = true;
-    this.scene.stage.renderer.domElement.inert = true;
+    this.scene.setCovered(true);
     this.welcome.hide();
     this.galleryPage.open();
     this.updateTitle();
@@ -684,6 +690,7 @@ export class App {
   }
 
   private showStatusError(render: () => void): void {
+    this.panel.hidden = this.galleryPage.visible;
     this.setPanelOpen(true);
     this.statusPresenter = render;
     render();
@@ -724,6 +731,7 @@ export class App {
     savePreferences(this.preferences);
     relabel(document.body);
     this.rate.refresh();
+    this.welcome.refresh();
     this.timeBar.refresh();
     this.galleryPage.refresh();
     this.statusPresenter?.();

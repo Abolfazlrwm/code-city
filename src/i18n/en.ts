@@ -8,7 +8,7 @@ export const en = {
   'form.submit': 'Build city',
   'form.invalid': 'Use owner/name (for example vitejs/vite) or a github.com URL.',
 
-  'token.button': '🔑 Token',
+  'token.button': 'Token',
   'token.title': 'GitHub token (optional)',
   'token.explain':
     'Anonymous visitors get 60 GitHub API requests per hour. A personal access token raises that to 5,000. It stays in this tab’s memory only — never saved, never sent anywhere except api.github.com — and is gone when you reload.',
@@ -217,7 +217,7 @@ export const en = {
   'home.legend.weather': 'Weather: the latest CI run',
   'home.gallery': 'No idea where to start? These cities open instantly, without any API requests:',
 
-  'gallery.button': '🏙️ Gallery',
+  'gallery.button': 'Gallery',
   'gallery.browse': '🏙️ Browse the gallery',
   'gallery.title': 'City gallery',
   'gallery.intro':

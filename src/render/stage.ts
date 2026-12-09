@@ -88,6 +88,7 @@ export class Stage {
   private readonly resizeCallbacks = new Set<(width: number, height: number) => void>();
   private readonly resizeObserver: ResizeObserver;
   private dirty = true;
+  private suspended = false;
   private lastTime = -1;
   private elapsed = 0;
 
@@ -153,6 +154,19 @@ export class Stage {
     this.controls.enableDamping = false;
     this.controls.update();
     this.controls.enableDamping = damping;
+  }
+
+  /** Stop even the animation callback while the map is completely covered. */
+  setSuspended(suspended: boolean): void {
+    if (this.suspended === suspended) return;
+    this.suspended = suspended;
+    this.lastTime = -1;
+    this.dirty = true;
+    if (suspended) this.renderer.setAnimationLoop(null);
+    else
+      this.renderer.setAnimationLoop((time) => {
+        this.tick(time);
+      });
   }
 
   /** Ask for a single frame to be rendered on the next animation frame. */
