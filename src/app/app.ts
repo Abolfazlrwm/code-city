@@ -36,6 +36,16 @@ function maxBuildingsForDevice(): number {
   return window.matchMedia('(pointer: coarse)').matches ? 12_000 : DEFAULT_MAX_BUILDINGS;
 }
 
+/** Run `work` inside a User Timing measure (visible in the browser's performance panel). */
+function measure<T>(name: string, work: () => T): T {
+  const start = performance.now();
+  try {
+    return work();
+  } finally {
+    performance.measure(name, { start, end: performance.now() });
+  }
+}
+
 interface LoadedCity {
   readonly data: RepoData;
   readonly model: CityModel;
@@ -44,7 +54,8 @@ interface LoadedCity {
 /** Top-level controller: owns the GitHub client, the 3D scene and the UI chrome. */
 export class App {
   private readonly client: GitHubClient;
-  private readonly scene: CityScene;
+  /** Exposed for debugging and tests. */
+  readonly scene: CityScene;
   private readonly status = new StatusCard();
   private readonly summary = new SummaryCard();
   private readonly selection = new SelectionCard();
@@ -241,15 +252,19 @@ export class App {
       if (cancelled()) {
         return;
       }
-      const model = buildCityModel(data.ref, data.tree.files, {
-        maxBuildings: maxBuildingsForDevice(),
-      });
-      const layout = layoutCity(model.tree, model.buildings.length, {
-        ...DEFAULT_LAYOUT,
-        footprint: (index) => model.buildings[index]?.footprint ?? 1,
-      });
+      const model = measure('codecity:model', () =>
+        buildCityModel(data.ref, data.tree.files, { maxBuildings: maxBuildingsForDevice() }),
+      );
+      const layout = measure('codecity:layout', () =>
+        layoutCity(model.tree, model.buildings.length, {
+          ...DEFAULT_LAYOUT,
+          footprint: (index) => model.buildings[index]?.footprint ?? 1,
+        }),
+      );
       this.city = { data, model };
-      this.scene.showCity(model, layout, this.preferences.heightScale);
+      measure('codecity:scene', () =>
+        this.scene.showCity(model, layout, this.preferences.heightScale),
+      );
       this.status.hide();
       this.summary.show({
         data,
