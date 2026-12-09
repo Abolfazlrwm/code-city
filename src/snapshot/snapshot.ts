@@ -182,7 +182,6 @@ export function createSnapshot(input: SnapshotInput): CitySnapshot {
     repo: input.data.info,
     head: input.data.head,
     languages: { ...input.data.languages },
-    ...encodePaths(paths),
     headCount,
     sizes,
     ghosts,
@@ -217,6 +216,9 @@ export function createSnapshot(input: SnapshotInput): CitySnapshot {
     },
     ci: input.ci,
     history,
+    // Activity can mention a short-lived file missing from BOTH the head and
+    // every sampled tree. Finish interning those paths before encoding the table.
+    ...encodePaths(paths),
   };
 }
 

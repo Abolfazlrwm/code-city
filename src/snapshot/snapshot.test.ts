@@ -149,6 +149,23 @@ describe('createSnapshot', () => {
     ]);
   });
 
+  it('round-trips activity about a file absent from every sampled tree', () => {
+    const frozen = createSnapshot({
+      ...input,
+      activity: {
+        byPath: new Map(),
+        windowStart: 1,
+        windowCommits: 2,
+        sampledCommits: 1,
+        fixCommitsSampled: 0,
+        removed: [{ path: 'short-lived.ts', date: 2, exact: true, message: null }],
+      },
+    });
+    const restored = readSnapshot(JSON.parse(JSON.stringify(frozen)));
+    expect(restored.activity?.removed[0]?.path).toBe('short-lived.ts');
+    expect(restored.data.tree.files.some((file) => file.path === 'short-lived.ts')).toBe(false);
+  });
+
   it('survives JSON', () => {
     expect(JSON.parse(JSON.stringify(snapshot))).toEqual(snapshot);
   });
