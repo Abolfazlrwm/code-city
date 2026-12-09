@@ -20,7 +20,21 @@ GitHub REST API.
 
 ## Features
 
-_Work in progress — see the [roadmap](#roadmap)._
+Code City is being built in public, phase by phase (see the [roadmap](#roadmap)).
+
+- [x] Paste `owner/name`, any github.com URL (deep links are fine) or an SSH remote
+- [x] Repository summary: file count, Linguist-colored language breakdown, stars
+- [x] Rate-limit aware GitHub client: live quota pill, plain-language errors with reset time
+- [x] Two-level cache (memory + localStorage); SHA-addressed data is cached forever
+- [x] Optional personal access token, kept in memory only
+- [x] Shareable links: `#/repo/owner/name`
+- [ ] 3D city: folders as neighborhoods, files as buildings
+- [ ] Dependency roads and glowing windows from commit activity
+- [ ] Time travel through the commit history
+- [ ] Weather from CI, fires on bug-fix hotspots, abandoned buildings and ruins
+- [ ] Compare mode, City card PNG and WebM export
+- [ ] Gallery of precomputed famous repositories
+- [ ] Persian + English UI, mobile layout, keyboard shortcuts
 
 ## Run locally
 
@@ -46,7 +60,21 @@ npm run dev        # http://localhost:5173
 
 ## Architecture
 
-_To be documented as the modules land._
+Everything runs in the browser; there is no server.
+
+```
+src/
+  app/      application controller, hash router, repository loader
+  github/   REST client, tiered cache, typed errors, rate-limit parsing, response mappers
+  model/    language detection (Linguist colors, categories, import families)
+  render/   Three.js stage with on-demand rendering
+  ui/       DOM helper and widgets (status card, token dialog, quota pill, error messages)
+  i18n/     string tables, plural rules and Intl formatting
+  util/     formatting, deterministic PRNG, semaphore
+```
+
+Design decisions are recorded in [`docs/`](docs/README.md), starting with the
+[rate-limit and caching strategy](docs/adr/0001-rate-limit-and-caching-strategy.md).
 
 ## Performance notes
 
@@ -55,7 +83,11 @@ _To be documented._
 ## Limitations
 
 - Only **public** repositories are supported.
-- Anonymous GitHub API access is limited to **60 requests per hour per IP address**.
+- Anonymous GitHub API access is limited to **60 requests per hour per IP address** (shared with
+  everything else on that IP). A cold load costs 4 requests; cached repositories cost none. Add a
+  token for 5,000 requests per hour.
+- GitHub truncates recursive trees for very large repositories (~100k entries); the app says so
+  when it happens.
 
 ## Roadmap
 
