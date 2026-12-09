@@ -49,11 +49,54 @@ export function parseView(hash: string): CameraView | null {
   return { position: [x, y, z], target: [tx, ty, tz] };
 }
 
+/** A hash with one query parameter set (or removed with null), keeping the others. */
+export function withParam(hash: string, key: string, value: string | null): string {
+  const query = hash.indexOf('?');
+  const params = new URLSearchParams(query < 0 ? '' : hash.slice(query + 1));
+  if (value === null) params.delete(key);
+  else params.set(key, value);
+  // Commas are safe in a fragment and keep camera views readable.
+  const rest = params.toString().replace(/%2C/gi, ',');
+  return rest === '' ? hashPath(hash) : `${hashPath(hash)}?${rest}`;
+}
+
 /** A hash with a camera view attached (replacing any previous one). */
 export function withView(hash: string, view: CameraView): string {
   const round = (value: number): string => String(Math.round(value * 10) / 10);
   const values = [...view.position, ...view.target].map(round).join(',');
-  return `${hashPath(hash)}?view=${values}`;
+  return withParam(hash, 'view', values);
+}
+
+/** A shared exploring session named in the hash (`?session=…`, optionally `&relay=wss://…`). */
+export interface SessionLink {
+  readonly id: string;
+  /** WebSocket relay for explorers on other devices; null: this browser only. */
+  readonly relay: string | null;
+}
+
+export function parseSession(hash: string): SessionLink | null {
+  const query = hash.indexOf('?');
+  if (query < 0) return null;
+  const params = new URLSearchParams(hash.slice(query + 1));
+  const id = params.get('session') ?? '';
+  if (!/^[a-z0-9]{6,64}$/.test(id)) return null;
+  const relay = params.get('relay');
+  let url: URL | null = null;
+  try {
+    url = relay === null ? null : new URL(relay);
+  } catch {
+    url = null;
+  }
+  return {
+    id,
+    relay: url && (url.protocol === 'wss:' || url.protocol === 'ws:') ? url.href : null,
+  };
+}
+
+/** A hash that invites others into a session. */
+export function withSession(hash: string, session: SessionLink | null): string {
+  const withId = withParam(hash, 'session', session?.id ?? null);
+  return withParam(withId, 'relay', session?.relay ?? null);
 }
 
 export function parseRoute(hash: string): Route {

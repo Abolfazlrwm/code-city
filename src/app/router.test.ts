@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { Route } from './router.ts';
-import { formatRoute, parseRoute, parseView, withView } from './router.ts';
+import {
+  formatRoute,
+  parseRoute,
+  parseSession,
+  parseView,
+  withSession,
+  withView,
+} from './router.ts';
 
 describe('router', () => {
   it('parses repository routes', () => {
@@ -77,5 +84,27 @@ describe('camera views in links', () => {
     expect(parseView('#/repo/a/b?view=1,2,3,4,5,x')).toBeNull();
     expect(parseView('#/repo/a/b?view=1,-5,3,0,0,0')).toBeNull();
     expect(parseView('#/repo/a/b?view=1,2,3e9,0,0,0')).toBeNull();
+  });
+});
+
+describe('session links', () => {
+  it('adds, reads and removes a session without touching the route or the view', () => {
+    const base = withView('#/gallery/redis/redis', { position: [1, 2, 3], target: [0, 0, 0] });
+    const invite = withSession(base, { id: 'abc123', relay: null });
+    expect(parseSession(invite)).toEqual({ id: 'abc123', relay: null });
+    expect(parseView(invite)).toEqual({ position: [1, 2, 3], target: [0, 0, 0] });
+    expect(parseRoute(invite)).toEqual({
+      kind: 'gallery',
+      repo: { owner: 'redis', name: 'redis' },
+    });
+    expect(withSession(invite, null)).toBe(base);
+  });
+
+  it('accepts WebSocket relays only and well-formed session ids', () => {
+    const relayed = withSession('#/repo/a/b', { id: 'room42x', relay: 'wss://relay.example/ws' });
+    expect(parseSession(relayed)).toEqual({ id: 'room42x', relay: 'wss://relay.example/ws' });
+    expect(parseSession('#/repo/a/b?session=room42x&relay=https://evil.example')?.relay).toBeNull();
+    expect(parseSession('#/repo/a/b?session=no')).toBeNull();
+    expect(parseSession('#/repo/a/b')).toBeNull();
   });
 });
