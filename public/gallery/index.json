@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-09T11:19:47.723Z",
+  "generatedAt": "2026-12-09T18:20:20.719Z",
   "repos": [
     {
       "slug": "react__react",
@@ -150,8 +150,473 @@
       "snapshotDate": "2026-12-09T11:16:22.217Z",
       "bytes": 1037447,
       "plate": {
-        "tile": 0,
         "head": "ec57b8ff4b6e9ae7f2de1f71968648c99b252130"
+      },
+      "pace": 16.8,
+      "category": "ui",
+      "featured": true
+    },
+    {
+      "slug": "golang__go",
+      "fullName": "golang/go",
+      "description": "The Go programming language",
+      "stars": 139495,
+      "files": 16774,
+      "lines": 4607933,
+      "roads": 9311,
+      "ci": "failing",
+      "languages": [
+        {
+          "name": "Go",
+          "share": 0.906,
+          "color": "#00add8"
+        },
+        {
+          "name": "Assembly",
+          "share": 0.051,
+          "color": "#6e4c13"
+        },
+        {
+          "name": "HTML",
+          "share": 0.039,
+          "color": "#e34c26"
+        },
+        {
+          "name": "C",
+          "share": 0.001,
+          "color": "#555555"
+        }
+      ],
+      "skyline": [
+        [
+          0.56,
+          "#a0a8b8"
+        ],
+        [
+          1,
+          "#00add8"
+        ],
+        [
+          0.38,
+          "#00add8"
+        ],
+        [
+          0.2,
+          "#a0a8b8"
+        ],
+        [
+          0.04,
+          "#a0a8b8"
+        ],
+        [
+          0.06,
+          "#00add8"
+        ],
+        [
+          0.28,
+          "#00add8"
+        ],
+        [
+          0.46,
+          "#00add8"
+        ],
+        [
+          0.65,
+          "#8b949e"
+        ],
+        [
+          0.29,
+          "#a0a8b8"
+        ],
+        [
+          0.52,
+          "#8b949e"
+        ],
+        [
+          0.16,
+          "#00add8"
+        ],
+        [
+          0.16,
+          "#6e4c13"
+        ],
+        [
+          0.26,
+          "#8b949e"
+        ],
+        [
+          0.68,
+          "#e34c26"
+        ],
+        [
+          0.25,
+          "#00add8"
+        ],
+        [
+          0.25,
+          "#00add8"
+        ],
+        [
+          0.15,
+          "#00add8"
+        ],
+        [
+          0.5,
+          "#8b949e"
+        ],
+        [
+          0.28,
+          "#00add8"
+        ],
+        [
+          0.27,
+          "#00add8"
+        ],
+        [
+          0.4,
+          "#00add8"
+        ],
+        [
+          0.81,
+          "#00add8"
+        ],
+        [
+          0.49,
+          "#00add8"
+        ],
+        [
+          0.1,
+          "#8b949e"
+        ],
+        [
+          0.12,
+          "#00add8"
+        ],
+        [
+          0.15,
+          "#00add8"
+        ],
+        [
+          0.07,
+          "#00add8"
+        ]
+      ],
+      "headDate": "2026-12-09T17:08:35Z",
+      "snapshotDate": "2026-12-09T18:12:23.985Z",
+      "bytes": 1220641,
+      "category": "language",
+      "featured": true,
+      "pace": 332.1,
+      "plate": {
+        "head": "bdd926c75a45e2ddec82a0eb80c32fd3a75b970c"
+      }
+    },
+    {
+      "slug": "django__django",
+      "fullName": "django/django",
+      "description": "The Web framework for perfectionists with deadlines.",
+      "stars": 91293,
+      "files": 7105,
+      "lines": 1131243,
+      "roads": 8809,
+      "ci": "passing",
+      "languages": [
+        {
+          "name": "Python",
+          "share": 0.972,
+          "color": "#3572a5"
+        },
+        {
+          "name": "Jinja",
+          "share": 0.013,
+          "color": "#a52a22"
+        },
+        {
+          "name": "JavaScript",
+          "share": 0.01,
+          "color": "#f1e05a"
+        },
+        {
+          "name": "CSS",
+          "share": 0.005,
+          "color": "#563d7c"
+        }
+      ],
+      "skyline": [
+        [
+          0.28,
+          "#8b949e"
+        ],
+        [
+          0.33,
+          "#3572a5"
+        ],
+        [
+          0.23,
+          "#8b949e"
+        ],
+        [
+          0.92,
+          "#f1e05a"
+        ],
+        [
+          0.23,
+          "#3572a5"
+        ],
+        [
+          0.26,
+          "#3572a5"
+        ],
+        [
+          0.12,
+          "#3572a5"
+        ],
+        [
+          0.26,
+          "#3572a5"
+        ],
+        [
+          0.24,
+          "#3572a5"
+        ],
+        [
+          0.18,
+          "#3572a5"
+        ],
+        [
+          0.2,
+          "#3572a5"
+        ],
+        [
+          0.2,
+          "#3572a5"
+        ],
+        [
+          0.22,
+          "#3572a5"
+        ],
+        [
+          0.5,
+          "#3572a5"
+        ],
+        [
+          0.39,
+          "#3572a5"
+        ],
+        [
+          0.46,
+          "#a0a8b8"
+        ],
+        [
+          0.33,
+          "#a0a8b8"
+        ],
+        [
+          0.46,
+          "#3572a5"
+        ],
+        [
+          1,
+          "#3572a5"
+        ],
+        [
+          0.53,
+          "#3572a5"
+        ],
+        [
+          0.67,
+          "#3572a5"
+        ],
+        [
+          0.97,
+          "#a0a8b8"
+        ],
+        [
+          0.51,
+          "#3572a5"
+        ],
+        [
+          0.86,
+          "#3572a5"
+        ],
+        [
+          0.69,
+          "#3572a5"
+        ],
+        [
+          0.31,
+          "#3572a5"
+        ],
+        [
+          0.46,
+          "#3572a5"
+        ],
+        [
+          0.42,
+          "#3572a5"
+        ]
+      ],
+      "headDate": "2026-12-09T15:49:17Z",
+      "snapshotDate": "2026-12-09T18:14:16.460Z",
+      "bytes": 951327,
+      "category": "web",
+      "pace": 19.4,
+      "plate": {
+        "head": "f10b8bdb493e9dddea3cd3ac52ddf6a32cf35a1b"
+      }
+    },
+    {
+      "slug": "sveltejs__svelte",
+      "fullName": "sveltejs/svelte",
+      "description": "web development for the rest of us",
+      "stars": 90280,
+      "files": 10426,
+      "lines": 271397,
+      "roads": 3838,
+      "ci": "passing",
+      "languages": [
+        {
+          "name": "JavaScript",
+          "share": 0.691,
+          "color": "#f1e05a"
+        },
+        {
+          "name": "Svelte",
+          "share": 0.232,
+          "color": "#ff3e00"
+        },
+        {
+          "name": "TypeScript",
+          "share": 0.06,
+          "color": "#3178c6"
+        },
+        {
+          "name": "CSS",
+          "share": 0.01,
+          "color": "#563d7c"
+        }
+      ],
+      "skyline": [
+        [
+          1,
+          "#083fa1"
+        ],
+        [
+          0.68,
+          "#f1e05a"
+        ],
+        [
+          0.19,
+          "#3178c6"
+        ],
+        [
+          0.23,
+          "#f1e05a"
+        ],
+        [
+          0.28,
+          "#f1e05a"
+        ],
+        [
+          0.23,
+          "#292929"
+        ],
+        [
+          0.41,
+          "#292929"
+        ],
+        [
+          0.22,
+          "#3178c6"
+        ],
+        [
+          0.27,
+          "#f1e05a"
+        ],
+        [
+          0.16,
+          "#f1e05a"
+        ],
+        [
+          0.14,
+          "#f1e05a"
+        ],
+        [
+          0.16,
+          "#f1e05a"
+        ],
+        [
+          0.13,
+          "#f1e05a"
+        ],
+        [
+          0.13,
+          "#f1e05a"
+        ],
+        [
+          0.22,
+          "#f1e05a"
+        ],
+        [
+          0.38,
+          "#3178c6"
+        ],
+        [
+          0.19,
+          "#f1e05a"
+        ],
+        [
+          0.21,
+          "#f1e05a"
+        ],
+        [
+          0.19,
+          "#f1e05a"
+        ],
+        [
+          0.17,
+          "#f1e05a"
+        ],
+        [
+          0.13,
+          "#f1e05a"
+        ],
+        [
+          0.24,
+          "#f1e05a"
+        ],
+        [
+          0.26,
+          "#f1e05a"
+        ],
+        [
+          0.21,
+          "#f1e05a"
+        ],
+        [
+          0.24,
+          "#f1e05a"
+        ],
+        [
+          0.8,
+          "#3178c6"
+        ],
+        [
+          0.56,
+          "#292929"
+        ],
+        [
+          0.93,
+          "#3178c6"
+        ]
+      ],
+      "headDate": "2026-12-09T14:16:33Z",
+      "snapshotDate": "2026-12-09T18:19:01.357Z",
+      "bytes": 1248935,
+      "category": "ui",
+      "pace": 57.6,
+      "plate": {
+        "head": "101eb9d8f24012e9c8c9c6362ee25522177f5ce5"
       }
     },
     {
@@ -285,9 +750,10 @@
       "snapshotDate": "2026-12-09T11:11:32.136Z",
       "bytes": 25993,
       "plate": {
-        "tile": 1,
         "head": "eb4d4b52e5a0cf794e915ac2a62f0b0e3c631fa8"
-      }
+      },
+      "pace": 1.9,
+      "category": "web"
     },
     {
       "slug": "vitejs__vite",
@@ -438,9 +904,11 @@
       "snapshotDate": "2026-12-09T11:14:31.864Z",
       "bytes": 303525,
       "plate": {
-        "tile": 2,
         "head": "f6409546af8c321e4c70bd8dbe2fa5391a529981"
-      }
+      },
+      "pace": 26.1,
+      "category": "tooling",
+      "featured": true
     },
     {
       "slug": "redis__redis",
@@ -591,9 +1059,11 @@
       "snapshotDate": "2026-12-09T11:12:38.580Z",
       "bytes": 175122,
       "plate": {
-        "tile": 3,
         "head": "b5e642e03d7bc1206ebecdf1d911e8108cf58e3a"
-      }
+      },
+      "pace": 19,
+      "category": "data",
+      "featured": true
     },
     {
       "slug": "pallets__flask",
@@ -736,9 +1206,10 @@
       "snapshotDate": "2026-12-09T11:11:02.777Z",
       "bytes": 45563,
       "plate": {
-        "tile": 4,
         "head": "49943b5a94413a530761350f04e896f76e8d620e"
-      }
+      },
+      "pace": 1.7,
+      "category": "web"
     },
     {
       "slug": "expressjs__express",
@@ -870,8 +1341,456 @@
       "snapshotDate": "2026-12-09T11:10:33.138Z",
       "bytes": 39502,
       "plate": {
-        "tile": 5,
         "head": "43fca52d28a422c8be48fd489cbd4f2d6152bab6"
+      },
+      "pace": 1.8,
+      "category": "web"
+    },
+    {
+      "slug": "rails__rails",
+      "fullName": "rails/rails",
+      "description": "Ruby on Rails",
+      "stars": 59153,
+      "files": 5044,
+      "lines": 788385,
+      "roads": 63,
+      "ci": "running",
+      "languages": [
+        {
+          "name": "Ruby",
+          "share": 0.98,
+          "color": "#701516"
+        },
+        {
+          "name": "JavaScript",
+          "share": 0.012,
+          "color": "#f1e05a"
+        },
+        {
+          "name": "HTML",
+          "share": 0.004,
+          "color": "#e34c26"
+        },
+        {
+          "name": "SCSS",
+          "share": 0.002,
+          "color": "#c6538c"
+        }
+      ],
+      "skyline": [
+        [
+          0.19,
+          "#f1e05a"
+        ],
+        [
+          0.29,
+          "#701516"
+        ],
+        [
+          0.34,
+          "#701516"
+        ],
+        [
+          0.43,
+          "#701516"
+        ],
+        [
+          0.65,
+          "#701516"
+        ],
+        [
+          0.45,
+          "#8b949e"
+        ],
+        [
+          0.47,
+          "#701516"
+        ],
+        [
+          0.34,
+          "#701516"
+        ],
+        [
+          0.04,
+          "#cb171e"
+        ],
+        [
+          1,
+          "#701516"
+        ],
+        [
+          0.4,
+          "#701516"
+        ],
+        [
+          0.39,
+          "#701516"
+        ],
+        [
+          0.44,
+          "#701516"
+        ],
+        [
+          0.3,
+          "#701516"
+        ],
+        [
+          0.52,
+          "#701516"
+        ],
+        [
+          0.43,
+          "#701516"
+        ],
+        [
+          0.48,
+          "#701516"
+        ],
+        [
+          0.17,
+          "#701516"
+        ],
+        [
+          0.33,
+          "#701516"
+        ],
+        [
+          0.31,
+          "#f1e05a"
+        ],
+        [
+          0.29,
+          "#701516"
+        ],
+        [
+          0.23,
+          "#701516"
+        ],
+        [
+          0.34,
+          "#701516"
+        ],
+        [
+          0.84,
+          "#ff9900"
+        ],
+        [
+          0.52,
+          "#083fa1"
+        ],
+        [
+          0.23,
+          "#701516"
+        ],
+        [
+          0.64,
+          "#701516"
+        ],
+        [
+          0.38,
+          "#701516"
+        ]
+      ],
+      "headDate": "2026-12-09T18:07:00Z",
+      "snapshotDate": "2026-12-09T18:16:07.686Z",
+      "bytes": 693526,
+      "category": "web",
+      "pace": 239.4,
+      "plate": {
+        "head": "992a6c1165ef7c7757f6a88c9ae6447dc2dfde04"
+      }
+    },
+    {
+      "slug": "curl__curl",
+      "fullName": "curl/curl",
+      "description": "A command line tool and library for transferring data with URL syntax, supporting DICT, FILE, FTP, FTPS, GOPHER, GOPHERS, HTTP, HTTPS, IMAP, IMAPS, LDAP, LDAPS, MQTT, MQTTS, POP3, POP3S, RTSP, SCP, SFTP, SMTP, SMTPS, TELNET, TFTP, WS and WSS. libcurl offers a myriad of powerful features",
+      "stars": 43871,
+      "files": 4646,
+      "lines": 525754,
+      "roads": 3358,
+      "ci": "failing",
+      "languages": [
+        {
+          "name": "C",
+          "share": 0.754,
+          "color": "#555555"
+        },
+        {
+          "name": "Perl",
+          "share": 0.076,
+          "color": "#0298c3"
+        },
+        {
+          "name": "Python",
+          "share": 0.059,
+          "color": "#3572a5"
+        },
+        {
+          "name": "M4",
+          "share": 0.041,
+          "color": "#8b949e"
+        }
+      ],
+      "skyline": [
+        [
+          0.86,
+          "#8b949e"
+        ],
+        [
+          0.2,
+          "#427819"
+        ],
+        [
+          0.31,
+          "#555555"
+        ],
+        [
+          0.29,
+          "#555555"
+        ],
+        [
+          0.43,
+          "#083fa1"
+        ],
+        [
+          0.15,
+          "#083fa1"
+        ],
+        [
+          0.14,
+          "#083fa1"
+        ],
+        [
+          0.78,
+          "#555555"
+        ],
+        [
+          0.95,
+          "#555555"
+        ],
+        [
+          1,
+          "#555555"
+        ],
+        [
+          0.77,
+          "#8b949e"
+        ],
+        [
+          0.43,
+          "#427819"
+        ],
+        [
+          0.19,
+          "#8b949e"
+        ],
+        [
+          0.38,
+          "#8b949e"
+        ],
+        [
+          0.16,
+          "#8b949e"
+        ],
+        [
+          0.18,
+          "#8b949e"
+        ],
+        [
+          0.11,
+          "#8b949e"
+        ],
+        [
+          0.28,
+          "#8b949e"
+        ],
+        [
+          0.12,
+          "#8b949e"
+        ],
+        [
+          0.17,
+          "#8b949e"
+        ],
+        [
+          0.24,
+          "#8b949e"
+        ],
+        [
+          0.18,
+          "#8b949e"
+        ],
+        [
+          0.33,
+          "#8b949e"
+        ],
+        [
+          0.11,
+          "#8b949e"
+        ],
+        [
+          0.78,
+          "#0298c3"
+        ],
+        [
+          0.7,
+          "#555555"
+        ],
+        [
+          0.53,
+          "#0298c3"
+        ],
+        [
+          0.78,
+          "#0298c3"
+        ]
+      ],
+      "headDate": "2026-12-09T14:58:05Z",
+      "snapshotDate": "2026-12-09T18:20:20.639Z",
+      "bytes": 512199,
+      "category": "systems",
+      "pace": 84.1,
+      "plate": {
+        "head": "952f9a4467b1238e5cd519101320ca909dbc9b53"
+      }
+    },
+    {
+      "slug": "tokio-rs__tokio",
+      "fullName": "tokio-rs/tokio",
+      "description": "A runtime for writing reliable asynchronous applications with Rust. Provides I/O, networking, scheduling, timers, ...",
+      "stars": 34008,
+      "files": 892,
+      "lines": 201161,
+      "roads": 0,
+      "ci": "passing",
+      "languages": [
+        {
+          "name": "Rust",
+          "share": 1,
+          "color": "#dea584"
+        }
+      ],
+      "skyline": [
+        [
+          0.77,
+          "#cb171e"
+        ],
+        [
+          0.32,
+          "#dea584"
+        ],
+        [
+          0.3,
+          "#dea584"
+        ],
+        [
+          0.49,
+          "#dea584"
+        ],
+        [
+          0.61,
+          "#dea584"
+        ],
+        [
+          0.5,
+          "#dea584"
+        ],
+        [
+          0.44,
+          "#dea584"
+        ],
+        [
+          0.59,
+          "#dea584"
+        ],
+        [
+          0.65,
+          "#dea584"
+        ],
+        [
+          1,
+          "#083fa1"
+        ],
+        [
+          0.62,
+          "#dea584"
+        ],
+        [
+          0.68,
+          "#dea584"
+        ],
+        [
+          0.67,
+          "#dea584"
+        ],
+        [
+          0.69,
+          "#dea584"
+        ],
+        [
+          0.92,
+          "#dea584"
+        ],
+        [
+          0.84,
+          "#dea584"
+        ],
+        [
+          0.63,
+          "#dea584"
+        ],
+        [
+          0.69,
+          "#dea584"
+        ],
+        [
+          0.43,
+          "#dea584"
+        ],
+        [
+          0.78,
+          "#dea584"
+        ],
+        [
+          0.7,
+          "#dea584"
+        ],
+        [
+          0.56,
+          "#dea584"
+        ],
+        [
+          0.56,
+          "#dea584"
+        ],
+        [
+          0.32,
+          "#dea584"
+        ],
+        [
+          0.67,
+          "#dea584"
+        ],
+        [
+          0.55,
+          "#dea584"
+        ],
+        [
+          0.75,
+          "#dea584"
+        ],
+        [
+          0.49,
+          "#dea584"
+        ]
+      ],
+      "headDate": "2026-12-09T14:47:14Z",
+      "snapshotDate": "2026-12-09T18:17:06.482Z",
+      "bytes": 131759,
+      "category": "systems",
+      "pace": 14.2,
+      "plate": {
+        "head": "b1ad42971fd0ea99fbb189127131d7a38d7dd0d5"
       }
     }
   ]
