@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CommitSummary } from '../github/types.ts';
-import { compareWithProbe, NO_AGE, probeTime } from './age.ts';
+import { compareWithProbe, deletedSinceProbe, NO_AGE, probeTime } from './age.ts';
 
 const commit: CommitSummary = { sha: 'p', treeSha: 't', message: '', date: '', author: '' };
 
@@ -44,5 +44,22 @@ describe('compareWithProbe', () => {
 
   it('knows nothing without a probe (repository younger than a year)', () => {
     expect(compareWithProbe(head, null)).toBe(NO_AGE);
+  });
+});
+
+describe('deletedSinceProbe', () => {
+  it('returns files gone since the probe with their last size and no SHA', () => {
+    const probe = {
+      date: 0,
+      commit,
+      files: [
+        { path: 'kept.ts', size: 1, sha: 'k' },
+        { path: 'gone.ts', size: 7, sha: 'g' },
+      ],
+    };
+    expect(deletedSinceProbe([{ path: 'kept.ts', size: 2, sha: 'k2' }], probe)).toEqual([
+      { path: 'gone.ts', size: 7, sha: '' },
+    ]);
+    expect(deletedSinceProbe([], null)).toEqual([]);
   });
 });

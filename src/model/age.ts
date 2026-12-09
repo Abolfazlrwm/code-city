@@ -31,6 +31,20 @@ export function probeTime(time: number, months = PROBE_MONTHS): number {
   return Date.UTC(date.getUTCFullYear(), date.getUTCMonth() - months, 1);
 }
 
+/**
+ * Files that existed at the probe but not any more, with their last known
+ * size. They get no blob SHA (they are not at the head) and become ruins.
+ */
+export function deletedSinceProbe(
+  headFiles: readonly TreeFile[],
+  probe: AgeProbe | null,
+): TreeFile[] {
+  const headPaths = new Set(headFiles.map((file) => file.path));
+  return (probe?.files ?? [])
+    .filter((file) => !headPaths.has(file.path))
+    .map((file) => ({ ...file, sha: '' }));
+}
+
 /** Compare today's files with the probe by blob SHA. */
 export function compareWithProbe(headFiles: readonly TreeFile[], probe: AgeProbe | null): AgeInfo {
   if (!probe) {

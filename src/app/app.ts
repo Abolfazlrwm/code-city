@@ -11,7 +11,7 @@ import type { CityLayout } from '../layout/cityLayout.ts';
 import type { ActivityData } from '../model/activity.ts';
 import { NO_ACTIVITY } from '../model/activity.ts';
 import type { AgeInfo } from '../model/age.ts';
-import { compareWithProbe } from '../model/age.ts';
+import { compareWithProbe, deletedSinceProbe } from '../model/age.ts';
 import type { CityStats } from '../model/awards.ts';
 import { cityAwards, computeCityStats } from '../model/awards.ts';
 import type { CiState, CiStatus } from '../model/ci.ts';
@@ -405,10 +405,7 @@ export class App {
   /** Build the model (today's files plus ghosts of files deleted this year) and age data. */
   private prepareCity(data: RepoData): LoadedCity {
     // Files that existed a year ago but not any more get lots too: they become ruins.
-    const headPaths = new Set(data.tree.files.map((file) => file.path));
-    const ghosts = (data.probe?.files ?? [])
-      .filter((file) => !headPaths.has(file.path))
-      .map((file) => ({ ...file, sha: '' }));
+    const ghosts = deletedSinceProbe(data.tree.files, data.probe);
     const model = measure('codecity:model', () =>
       buildCityModel(data.ref, [...data.tree.files, ...ghosts], {
         maxBuildings: maxBuildingsForDevice(),
