@@ -56,6 +56,11 @@ describe('loadHistory', () => {
     head,
     recentCommits: recent,
     commitPages: 3,
+    tree: {
+      sha: 'tree-h',
+      truncated: false,
+      files: [{ path: 'README.md', size: 40, sha: 'head-blob' }],
+    },
   } as unknown as RepoData;
 
   function github() {
@@ -63,7 +68,7 @@ describe('loadHistory', () => {
     const fetch: FetchLike = (url) => {
       const path = decodeURIComponent(url.replace('https://api.github.com/repos/o/r', ''));
       requested.push(path);
-      if (path === '/commits?sha=main&per_page=100&page=3') {
+      if (path === '/commits?sha=h&per_page=100&page=3') {
         return Promise.resolve(
           new Response(
             JSON.stringify([
@@ -73,8 +78,8 @@ describe('loadHistory', () => {
           ),
         );
       }
-      if (path.startsWith('/commits?sha=main&until=')) {
-        const until = path.slice('/commits?sha=main&until='.length, path.indexOf('&per_page'));
+      if (path.startsWith('/commits?sha=h&until=')) {
+        const until = path.slice('/commits?sha=h&until='.length, path.indexOf('&per_page'));
         // A quiet period: everything before 2023 maps to the same commit.
         const answer =
           until < '2023'
@@ -113,7 +118,9 @@ describe('loadHistory', () => {
     // Three inner moments are older than the recent page; two of them hit the same commit.
     expect(requested.filter((path) => path.includes('until='))).toHaveLength(3);
     expect(shas).toEqual(['first', 'mid-2022', 'mid-2024', 'h']);
-    expect(result.apiRequests).toBe(1 + 3 + 4);
+    expect(result.apiRequests).toBe(1 + 3 + 3);
+    expect(requested).not.toContain('/git/trees/tree-h?recursive=1');
+    expect(result.snapshots.at(-1)?.files).toBe(data.tree.files);
     expect(result.snapshots.map((s) => s.date)).toEqual(
       [...result.snapshots.map((s) => s.date)].sort((a, b) => a - b),
     );

@@ -36,8 +36,9 @@ of thousands of commits), and the layout must not jump around while history play
   second replay of the same repository is almost free thanks to the SHA-addressed cache.
 - Changes between two sampled moments are interpolated, not exact: a file created and deleted
   between samples never appears. More samples (a token) means a more faithful replay.
-- After time travel, the present-day city keeps the union layout, leaving lots for deleted files —
-  which is where ruins are drawn.
+- History lookups are pinned to the head SHA the visitor loaded. During playback, deleted files
+  leave ruins in the union layout. **Back to now** restores the original head model, so files
+  that shrank do not inherit their largest historical size in today's skyline.
 
 ## Alternatives considered
 

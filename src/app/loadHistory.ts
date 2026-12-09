@@ -72,6 +72,7 @@ export async function loadHistory(
   options: { signal?: AbortSignal; onProgress?: (done: number, total: number) => void } = {},
 ): Promise<HistoryResult> {
   const { signal, onProgress } = options;
+  signal?.throwIfAborted();
   const before = client.networkRequests;
   const recent = data.recentCommits;
   let partial = false;
@@ -79,7 +80,7 @@ export async function loadHistory(
   let oldest = recent[recent.length - 1] ?? data.head;
   if (data.commitPages > 1) {
     try {
-      const page = await fetchCommitPage(client, repo, data.info.defaultBranch, {
+      const page = await fetchCommitPage(client, repo, data.head.sha, {
         page: data.commitPages,
         ttlMs: Number.POSITIVE_INFINITY,
         signal,
@@ -96,6 +97,7 @@ export async function loadHistory(
   let done = 0;
   const total = times.length * 2;
   for (const [i, time] of times.entries()) {
+    signal?.throwIfAborted();
     let commit: CommitSummary | null = null;
     if (i === 0) {
       commit = oldest;
@@ -109,7 +111,7 @@ export async function loadHistory(
         commit = await fetchCommitAt(
           client,
           repo,
-          data.info.defaultBranch,
+          data.head.sha,
           new Date(time).toISOString(),
           signal,
         );
@@ -127,8 +129,13 @@ export async function loadHistory(
   const treeTotal = times.length + commits.length;
   const snapshots: HistorySnapshot[] = [];
   for (const commit of commits) {
+    signal?.throwIfAborted();
     try {
-      const tree = await fetchTree(client, repo, commit.treeSha, signal);
+      const tree =
+        commit.sha === data.head.sha
+          ? data.tree
+          : await fetchTree(client, repo, commit.treeSha, signal);
+      partial ||= tree.truncated;
       snapshots.push({ date: commitTime(commit), commit, files: tree.files });
     } catch {
       partial = true;

@@ -152,6 +152,7 @@ export class App {
   private readonly recordingBar = new RecordingBar();
   private readonly help = new ShortcutsDialog();
   private pendingHistory: LoadedCity | null = null;
+  private headModel: CityModel | null = null;
   private readonly gallery = new GalleryLoader(import.meta.env.BASE_URL);
   private readonly galleryPage: GalleryPage;
   private readonly welcome = new WelcomeCard();
@@ -562,7 +563,7 @@ export class App {
     this.currentLoad?.abort();
     this.currentLoad = null;
     this.currentRoute = null;
-    this.exitTimeTravel();
+    this.exitTimeTravel(false);
     if (this.cities.length > 0) {
       this.cities = [];
       this.scene.showPlaceholder();
@@ -604,7 +605,7 @@ export class App {
   /** Open a precomputed city from the gallery: no GitHub API requests at all. */
   private async loadGalleryCity(ref: RepoRef): Promise<void> {
     this.currentLoad?.abort();
-    this.exitTimeTravel();
+    this.exitTimeTravel(false);
     const controller = new AbortController();
     const { signal } = controller;
     const cancelled = (): boolean => signal.aborted;
@@ -776,7 +777,7 @@ export class App {
   /** Load one city, or two side by side, and enrich them in the background. */
   private async loadCities(refs: readonly RepoRef[]): Promise<void> {
     this.currentLoad?.abort();
-    this.exitTimeTravel();
+    this.exitTimeTravel(false);
     const controller = new AbortController();
     const { signal } = controller;
     // A function call is not narrowed by TypeScript, so checks after each await stay honest.
@@ -1374,6 +1375,7 @@ export class App {
         (await loadHistory(this.client, city.data.ref, city.data, samples, {
           ...(signal ? { signal } : {}),
           onProgress: (done, total) => {
+            if (signal?.aborted || !this.cities.includes(city)) return;
             this.showProgress(t('time.loading', { done, total }));
           },
         }));
@@ -1389,6 +1391,7 @@ export class App {
       }
 
       // Lay out every file that ever existed so nothing moves while history plays.
+      this.headModel = city.model;
       city.model = buildCityModel(city.data.ref, unionFiles(history.snapshots), {
         maxBuildings: maxBuildingsForDevice(),
       });
@@ -1426,6 +1429,7 @@ export class App {
       ];
       this.refreshNotes(city);
     } catch (error) {
+      if (signal?.aborted || !this.cities.includes(city)) return;
       this.showStatusError(() => {
         this.status.showError(describeError(error, this.errorContext()));
       });
@@ -1438,7 +1442,7 @@ export class App {
   }
 
   /** Leave time travel and show the city as it is today. */
-  private exitTimeTravel(): void {
+  private exitTimeTravel(restoreScene = true): void {
     if (!this.timeTravel) {
       return;
     }
@@ -1450,8 +1454,12 @@ export class App {
     city?.instance?.setTimeTravelActive(false);
     if (city) {
       city.notes.time = null;
-      this.refreshNotes(city);
+      if (this.headModel) city.model = this.headModel;
+      // The union uses historic maximum sizes for stable lots during replay.
+      // Today's city must use today's sizes, including files that shrank.
+      if (restoreScene) this.presentCity(city);
     }
+    this.headModel = null;
     this.scene.refresh();
   }
 
