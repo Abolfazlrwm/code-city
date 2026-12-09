@@ -1,0 +1,152 @@
+import {
+  Color,
+  DirectionalLight,
+  Fog,
+  HemisphereLight,
+  Mesh,
+  MeshStandardMaterial,
+  PerspectiveCamera,
+  PlaneGeometry,
+  Scene,
+  WebGLRenderer,
+} from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+/**
+ * Called once per animation frame. Return `true` while the callback is still
+ * animating so the stage keeps rendering; return `false`/nothing when idle.
+ */
+export type FrameCallback = (deltaSeconds: number, elapsedSeconds: number) => boolean | undefined;
+
+export interface StageOptions {
+  background?: number;
+  /** Upper bound for devicePixelRatio, keeps fill-rate sane on 4K/mobile screens. */
+  maxPixelRatio?: number;
+}
+
+/**
+ * Owns the renderer, camera, controls and the render loop. Renders on demand:
+ * a frame is drawn only when the camera moves, something requested a render,
+ * or a frame callback reports that it is animating.
+ */
+export class Stage {
+  readonly renderer: WebGLRenderer;
+  readonly scene: Scene;
+  readonly camera: PerspectiveCamera;
+  readonly controls: OrbitControls;
+  readonly hemiLight: HemisphereLight;
+  readonly sunLight: DirectionalLight;
+  readonly ground: Mesh<PlaneGeometry, MeshStandardMaterial>;
+
+  private readonly container: HTMLElement;
+  private readonly frameCallbacks = new Set<FrameCallback>();
+  private readonly resizeObserver: ResizeObserver;
+  private dirty = true;
+  private lastTime = -1;
+  private elapsed = 0;
+
+  constructor(container: HTMLElement, options: StageOptions = {}) {
+    this.container = container;
+    const background = options.background ?? 0x0b1020;
+
+    this.renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, options.maxPixelRatio ?? 2));
+    this.renderer.domElement.classList.add('stage-canvas');
+    container.appendChild(this.renderer.domElement);
+
+    this.scene = new Scene();
+    this.scene.background = new Color(background);
+    this.scene.fog = new Fog(background, 600, 2400);
+
+    this.camera = new PerspectiveCamera(50, 1, 0.5, 6000);
+    this.camera.position.set(160, 140, 200);
+
+    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+    this.controls.enableDamping = true;
+    this.controls.dampingFactor = 0.08;
+    this.controls.maxPolarAngle = Math.PI * 0.48;
+    this.controls.minDistance = 4;
+    this.controls.maxDistance = 4000;
+    this.controls.screenSpacePanning = false;
+
+    this.hemiLight = new HemisphereLight(0xbcd2ff, 0x202436, 1.4);
+    this.scene.add(this.hemiLight);
+    this.sunLight = new DirectionalLight(0xffe0b8, 2.2);
+    this.sunLight.position.set(-0.6, 1, 0.45).multiplyScalar(500);
+    this.scene.add(this.sunLight);
+
+    this.ground = new Mesh(
+      new PlaneGeometry(20000, 20000),
+      new MeshStandardMaterial({ color: 0x141a2c, roughness: 1, metalness: 0 }),
+    );
+    this.ground.rotation.x = -Math.PI / 2;
+    this.ground.position.y = -0.05;
+    this.scene.add(this.ground);
+
+    this.resizeObserver = new ResizeObserver(() => {
+      this.resize();
+    });
+    this.resizeObserver.observe(container);
+    this.resize();
+
+    this.renderer.setAnimationLoop((time: number) => {
+      this.tick(time);
+    });
+  }
+
+  /** Ask for a single frame to be rendered on the next animation frame. */
+  requestRender(): void {
+    this.dirty = true;
+  }
+
+  /** Register a per-frame callback. Returns an unsubscribe function. */
+  onFrame(callback: FrameCallback): () => void {
+    this.frameCallbacks.add(callback);
+    this.dirty = true;
+    return () => {
+      this.frameCallbacks.delete(callback);
+    };
+  }
+
+  resize(): void {
+    const width = Math.max(1, this.container.clientWidth);
+    const height = Math.max(1, this.container.clientHeight);
+    this.renderer.setSize(width, height, false);
+    this.camera.aspect = width / height;
+    this.camera.updateProjectionMatrix();
+    this.dirty = true;
+  }
+
+  /** Render immediately (used before reading pixels for exports). */
+  renderNow(): void {
+    this.renderer.render(this.scene, this.camera);
+    this.dirty = false;
+  }
+
+  dispose(): void {
+    this.renderer.setAnimationLoop(null);
+    this.resizeObserver.disconnect();
+    this.controls.dispose();
+    this.ground.geometry.dispose();
+    this.ground.material.dispose();
+    this.renderer.dispose();
+    this.renderer.domElement.remove();
+  }
+
+  private tick(time: number): void {
+    const deltaSeconds = this.lastTime < 0 ? 0 : Math.min(0.1, (time - this.lastTime) / 1000);
+    this.lastTime = time;
+    this.elapsed += deltaSeconds;
+
+    let animating = this.controls.update(deltaSeconds);
+    for (const callback of this.frameCallbacks) {
+      if (callback(deltaSeconds, this.elapsed) === true) {
+        animating = true;
+      }
+    }
+    if (this.dirty || animating) {
+      this.renderer.render(this.scene, this.camera);
+      this.dirty = false;
+    }
+  }
+}
