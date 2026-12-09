@@ -17,7 +17,7 @@ export interface ActivityBudget {
 }
 
 const ANONYMOUS_MAX: ActivityBudget = { detailed: 6, fixes: 3, window: true };
-const TOKEN_MAX: ActivityBudget = { detailed: 40, fixes: 30, window: true };
+const TOKEN_MAX: ActivityBudget = { detailed: 20, fixes: 15, window: true };
 
 /**
  * Decide how many requests the activity sample may use. Anonymous visitors

@@ -34,8 +34,8 @@ describe('planActivityBudget', () => {
 
   it('samples much more with a token', () => {
     expect(planActivityBudget(rate(4000, 5000), true)).toEqual({
-      detailed: 40,
-      fixes: 30,
+      detailed: 20,
+      fixes: 15,
       window: true,
     });
   });
