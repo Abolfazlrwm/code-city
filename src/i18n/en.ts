@@ -245,6 +245,7 @@ export const en = {
   'time.hintGallery':
     'Replay the city from its first commit (stored in the snapshot — no API requests)',
 
+  'list.separator': ' · ',
   'locale.other': 'فارسی',
   'locale.otherCode': 'fa',
   'locale.switch': 'Switch the interface to Persian',

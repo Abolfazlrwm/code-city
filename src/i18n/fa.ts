@@ -163,17 +163,17 @@ export const fa: StringTable = {
   'stat.ci': 'آب‌وهوا (CI)',
 
   'award.tallest': 'بلندترین برج',
-  'award.tallest.value': '{subject} · {value} خط',
+  'award.tallest.value': '{value} خط در {subject}',
   'award.district': 'بزرگ‌ترین محله',
-  'award.district.value': '{subject} · {value} فایل',
+  'award.district.value': '{value} فایل در {subject}',
   'award.ghost': 'امتیاز شهر ارواح',
   'award.ghost.value': '{value}٪ از فایل‌ها یک سال است دست نخورده‌اند',
   'award.fire': 'داغ‌ترین نقطه',
-  'award.fire.value': '{subject} · {value} کامیت رفع باگ',
+  'award.fire.value': '{value} کامیت رفع باگ در {subject}',
   'award.crossroads': 'شلوغ‌ترین چهارراه',
-  'award.crossroads.value': '{subject} · وارد‌شده در {value} فایل',
+  'award.crossroads.value': '{value} فایل {subject} را وارد می‌کنند',
   'award.lively': 'پرجنب‌وجوش‌ترین ساختمان',
-  'award.lively.value': '{subject} · {value} کامیت نمونه',
+  'award.lively.value': '{value} کامیت نمونه در {subject}',
   'award.polyglot': 'چندزبانه',
   'award.polyglot.value': '{value} زبان، بیشتر {subject}',
   'card.files': '{count} فایل',
@@ -206,7 +206,7 @@ export const fa: StringTable = {
   'life.toggle': 'آب‌وهوا و آتش',
   'life.legend':
     'آب‌وهوا از آخرین اجرای CI پیروی می‌کند. آتش روی فایل‌هایی شعله می‌کشد که بارها کامیت رفع باگ خورده‌اند؛ ساختمان‌های ترک‌خورده و خاک‌گرفته بیش از یک سال تغییر نکرده‌اند؛ آوار جای فایل‌های حذف‌شده است.',
-  'age.summary': '{abandoned} ساختمان متروک · {ruins} ویرانهٔ فایل حذف‌شده · {fires} آتش‌سوزی',
+  'age.summary': '{abandoned} ساختمان متروک، {ruins} ویرانهٔ فایل حذف‌شده، {fires} آتش‌سوزی',
 
   'info.status': 'وضعیت',
   'info.abandoned': 'متروک — بدون تغییر از {date}',
@@ -254,6 +254,7 @@ export const fa: StringTable = {
 
   'time.hintGallery': 'بازپخش شهر از نخستین کامیت (ذخیره‌شده در نسخهٔ گالری — بدون درخواست API)',
 
+  'list.separator': '، ',
   'locale.other': 'English',
   'locale.otherCode': 'en',
   'locale.switch': 'تغییر زبان رابط به انگلیسی',

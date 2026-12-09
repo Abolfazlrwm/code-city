@@ -6,6 +6,7 @@ import {
   formatDate,
   formatNumber,
   formatRelativeTime,
+  joinList,
   setLocale,
   t,
   textDirection,
@@ -64,6 +65,19 @@ describe('Persian', () => {
     expect(formatRelativeTime(NOW - 3 * 24 * 3600_000, NOW)).toBe('۳ روز پیش');
     // Dates use the Solar Hijri calendar: 1 January 2026 is 11 Dey 1404.
     expect(formatDate(NOW)).toContain('۱۴۰۴');
+  });
+
+  it('isolates text parameters so paths keep their direction', () => {
+    setLocale('fa');
+    expect(t('award.tallest.value', { subject: 'src/a.ts', value: 12 })).toBe(
+      '۱۲ خط در \u2068src/a.ts\u2069',
+    );
+    expect(joinList(['a', '', 'b'])).toBe('a، b');
+    setLocale('en');
+    expect(t('award.tallest.value', { subject: 'src/a.ts', value: 12 })).toBe(
+      'src/a.ts · 12 lines',
+    );
+    expect(joinList(['a', 'b'])).toBe('a · b');
   });
 
   it('switches back to English formats', () => {

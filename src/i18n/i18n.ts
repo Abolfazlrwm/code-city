@@ -11,6 +11,10 @@ const tables: Record<Locale, StringTable> = { en, fa };
 const directions: Record<Locale, 'ltr' | 'rtl'> = { en: 'ltr', fa: 'rtl' };
 let current: Locale = 'en';
 
+export function isStringKey(value: string): value is StringKey {
+  return Object.hasOwn(en, value);
+}
+
 export function isLocale(value: unknown): value is Locale {
   return LOCALES.some((locale) => locale === value);
 }
@@ -58,7 +62,26 @@ export function setLocale(locale: Locale): void {
   current = locale;
 }
 
-/** Translate `key` in the current locale, substituting `{param}` placeholders. */
+/**
+ * Wrap text whose direction is unknown (paths, repository names, commit
+ * messages) in Unicode first-strong isolates, so an English path inside a
+ * Persian sentence keeps its own order and does not reorder its neighbours.
+ * Left-to-right locales need no isolation.
+ */
+export function isolate(text: string): string {
+  return directions[current] === 'rtl' && text !== '' ? `\u2068${text}\u2069` : text;
+}
+
+/** Join short phrases with the locale's list separator (" · " or "، "). */
+export function joinList(parts: readonly string[]): string {
+  return parts.filter((part) => part !== '').join(t('list.separator'));
+}
+
+/**
+ * Translate `key` in the current locale, substituting `{param}` placeholders.
+ * Numbers are formatted for the locale; text is isolated in right-to-left
+ * locales (see isolate).
+ */
 export function t(key: StringKey, params: Params = {}): string {
   const template = tables[current][key];
   return template.replace(/\{(\w+)\}/g, (match, name: string) => {
@@ -66,7 +89,7 @@ export function t(key: StringKey, params: Params = {}): string {
     if (value === undefined) {
       return match;
     }
-    return typeof value === 'number' ? formatNumber(value) : value;
+    return typeof value === 'number' ? formatNumber(value) : isolate(value);
   });
 }
 
