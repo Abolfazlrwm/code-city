@@ -1,5 +1,6 @@
 import { Fog, MathUtils, Spherical, Vector3 } from 'three';
 import type { Box3Like } from './cityView.ts';
+import { reducedMotion } from './motion.ts';
 import type { Stage } from './stage.ts';
 
 export interface CameraBookmark {
@@ -25,7 +26,7 @@ function easeInOutCubic(t: number): number {
 export class CameraRig {
   private readonly stage: Stage;
   private flight: Flight | null = null;
-  private reducedMotion = false;
+  private speed = 1;
 
   constructor(stage: Stage) {
     this.stage = stage;
@@ -34,11 +35,11 @@ export class CameraRig {
     stage.controls.addEventListener('start', () => {
       this.flight = null;
     });
-    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
-    this.reducedMotion = media.matches;
-    media.addEventListener('change', () => {
-      this.reducedMotion = media.matches;
-    });
+  }
+
+  /** Visitor's camera speed (0.5–2): scales flights and keyboard steps. */
+  setSpeed(speed: number): void {
+    this.speed = Math.min(2, Math.max(0.5, speed));
   }
 
   bookmark(): CameraBookmark {
@@ -106,14 +107,14 @@ export class CameraRig {
     this.stage.stopInertia();
     const offset = camera.position.clone().sub(controls.target);
     const spherical = new Spherical().setFromVector3(offset);
-    spherical.theta += azimuth;
+    spherical.theta += azimuth * this.speed;
     spherical.phi = MathUtils.clamp(
-      spherical.phi + polar,
+      spherical.phi + polar * this.speed,
       Math.max(0.05, controls.minPolarAngle),
       Math.min(Math.PI - 0.05, controls.maxPolarAngle),
     );
     spherical.radius = MathUtils.clamp(
-      spherical.radius * zoom,
+      spherical.radius * zoom ** this.speed,
       controls.minDistance,
       controls.maxDistance,
     );
@@ -133,7 +134,7 @@ export class CameraRig {
     const { camera, controls } = this.stage;
     // Leftover orbit inertia would fight the scripted move.
     this.stage.stopInertia();
-    if (duration <= 0 || this.reducedMotion) {
+    if (duration <= 0 || reducedMotion()) {
       camera.position.copy(position);
       controls.target.copy(target);
       controls.update();
@@ -146,7 +147,7 @@ export class CameraRig {
       toPosition: position,
       fromTarget: controls.target.clone(),
       toTarget: target,
-      duration,
+      duration: duration / this.speed,
       clearance,
       elapsed: 0,
     };

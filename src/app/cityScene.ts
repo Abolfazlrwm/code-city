@@ -8,6 +8,7 @@ import { joinList, t } from '../i18n/i18n.ts';
 import { CameraRig } from '../render/cameraRig.ts';
 import type { PickTarget } from '../render/cityView.ts';
 import { createPlaceholderSkyline } from '../render/placeholder.ts';
+import { onMotionChange, reducedMotion } from '../render/motion.ts';
 import { Stage } from '../render/stage.ts';
 import { WeatherSystem } from '../render/weather.ts';
 import type { InfoRow } from '../ui/buildingInfo.ts';
@@ -73,7 +74,7 @@ export class CityScene {
   private roadsVisible = true;
   private lifeEffects = true;
   private clock = 0;
-  private reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  private reducedMotion = reducedMotion();
 
   constructor(container: HTMLElement) {
     this.stage = new Stage(container);
@@ -89,10 +90,10 @@ export class CityScene {
     this.labelLayer.appendChild(this.beacon);
     container.appendChild(this.labelLayer);
     document.body.appendChild(this.tooltip.element);
-    window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', (event) => {
-      this.reducedMotion = event.matches;
+    onMotionChange((reduced) => {
+      this.reducedMotion = reduced;
       if (this.placeholder) {
-        this.stage.controls.autoRotate = !event.matches;
+        this.stage.controls.autoRotate = !reduced;
         this.stage.stopInertia();
       }
       this.stage.requestRender();

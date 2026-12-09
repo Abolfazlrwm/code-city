@@ -57,6 +57,7 @@ import { TimeBar } from '../ui/timeBar.ts';
 import { TokenDialog } from '../ui/tokenDialog.ts';
 import { WelcomeCard } from '../ui/welcomeCard.ts';
 import type { CityInstance } from './cityInstance.ts';
+import { reducedMotion } from '../render/motion.ts';
 import { CityScene } from './cityScene.ts';
 import { loadActivity, planActivityBudget } from './loadActivity.ts';
 import { loadAnalysis } from './loadAnalysis.ts';
@@ -1626,7 +1627,7 @@ export class App {
       this.timeBar.show();
       // Leave playback at the first moment for reduced-motion visitors. The
       // same controls are available; the visitor decides when to start it.
-      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) this.timeTravel.play();
+      if (!reducedMotion()) this.timeTravel.play();
       const from = history.snapshots[0]?.date ?? 0;
       const to = history.snapshots[history.snapshots.length - 1]?.date ?? 0;
       const count = history.snapshots.length;

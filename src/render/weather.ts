@@ -19,6 +19,7 @@ import {
 } from 'three';
 import type { Weather } from '../model/ci.ts';
 import { createRandom } from '../util/random.ts';
+import { onMotionChange, reducedMotion } from './motion.ts';
 import type { Stage } from './stage.ts';
 
 interface Preset {
@@ -224,6 +225,7 @@ export class WeatherSystem {
   private readonly clouds: Sprite[] = [];
   private readonly stars: Points<BufferGeometry, PointsMaterial>;
   private readonly stopFrames: () => void;
+  private readonly stopMotion: () => void;
   private mix: Mix;
   private current: Weather = 'clear';
   private effects = true;
@@ -238,11 +240,11 @@ export class WeatherSystem {
 
   constructor(stage: Stage) {
     this.stage = stage;
-    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
-    this.reducedMotion = media.matches;
-    media.addEventListener('change', () => {
-      this.reducedMotion = media.matches;
+    this.reducedMotion = reducedMotion();
+    this.stopMotion = onMotionChange((reduced) => {
+      this.reducedMotion = reduced;
       this.applyVisibility();
+      this.stage.requestRender();
     });
 
     this.sky = new Mesh(
@@ -327,6 +329,7 @@ export class WeatherSystem {
 
   dispose(): void {
     this.stopFrames();
+    this.stopMotion();
     this.sky.geometry.dispose();
     this.sky.material.dispose();
     this.rain.geometry.dispose();
