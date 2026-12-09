@@ -4,16 +4,24 @@ import type { RepoRef } from '../github/repoRef.ts';
 import { formatRepo, parseRepoInput, sameRepo } from '../github/repoRef.ts';
 import type { StringKey } from '../i18n/en.ts';
 import { t, tn } from '../i18n/i18n.ts';
-import { createPlaceholderSkyline } from '../render/placeholder.ts';
-import { Stage } from '../render/stage.ts';
+import { DEFAULT_LAYOUT, layoutCity } from '../layout/cityLayout.ts';
+import type { Building, CityModel } from '../model/cityModel.ts';
+import { buildCityModel, DEFAULT_MAX_BUILDINGS } from '../model/cityModel.ts';
+import type { HeightScale } from '../model/metrics.ts';
+import { buildingRows, fileUrl } from '../ui/buildingInfo.ts';
 import { h } from '../ui/dom.ts';
 import type { ErrorContext } from '../ui/errorMessages.ts';
 import { describeError, InvalidInputError } from '../ui/errorMessages.ts';
 import { RateIndicator } from '../ui/rateIndicator.ts';
+import { SelectionCard } from '../ui/selectionCard.ts';
 import { StatusCard } from '../ui/statusCard.ts';
+import { SummaryCard } from '../ui/summaryCard.ts';
 import { TokenDialog } from '../ui/tokenDialog.ts';
-import type { LoadStep } from './loadRepository.ts';
+import { CityScene } from './cityScene.ts';
+import { loadActivity, planActivityBudget } from './loadActivity.ts';
+import type { LoadStep, RepoData } from './loadRepository.ts';
 import { loadRepository } from './loadRepository.ts';
+import { loadPreferences, savePreferences } from './preferences.ts';
 import { formatRoute, parseRoute } from './router.ts';
 
 const STEP_MESSAGES: Record<LoadStep, StringKey> = {
@@ -23,16 +31,30 @@ const STEP_MESSAGES: Record<LoadStep, StringKey> = {
   languages: 'load.languages',
 };
 
-/** Top-level controller: owns the GitHub client, the 3D stage and the UI chrome. */
+/** Coarse pointers usually mean phones/tablets: keep the building count lower there. */
+function maxBuildingsForDevice(): number {
+  return window.matchMedia('(pointer: coarse)').matches ? 12_000 : DEFAULT_MAX_BUILDINGS;
+}
+
+interface LoadedCity {
+  readonly data: RepoData;
+  readonly model: CityModel;
+}
+
+/** Top-level controller: owns the GitHub client, the 3D scene and the UI chrome. */
 export class App {
   private readonly client: GitHubClient;
-  private readonly stage: Stage;
+  private readonly scene: CityScene;
   private readonly status = new StatusCard();
+  private readonly summary = new SummaryCard();
+  private readonly selection = new SelectionCard();
   private readonly rate = new RateIndicator();
   private readonly tokenDialog: TokenDialog;
   private readonly input: HTMLInputElement;
+  private readonly preferences = loadPreferences();
   private currentLoad: AbortController | null = null;
   private currentRepo: RepoRef | null = null;
+  private city: LoadedCity | null = null;
 
   constructor(root: HTMLElement) {
     this.client = new GitHubClient({ cache: new TieredCache({ storage: browserStorage() }) });
@@ -118,14 +140,20 @@ export class App {
         ),
       ),
       viewport,
-      h('aside', { class: 'side-panel' }, this.status.element),
+      h(
+        'aside',
+        { class: 'side-panel' },
+        this.status.element,
+        this.summary.element,
+        this.selection.element,
+      ),
       this.tokenDialog.element,
     );
 
-    this.stage = new Stage(viewport);
-    this.stage.scene.add(createPlaceholderSkyline());
-    this.stage.controls.autoRotate = true;
-    this.stage.controls.autoRotateSpeed = 0.4;
+    this.scene = new CityScene(viewport);
+    this.scene.onSelect = (building) => {
+      this.showSelection(building);
+    };
   }
 
   start(): void {
@@ -134,6 +162,11 @@ export class App {
     });
     window.addEventListener('hashchange', () => {
       this.applyRoute();
+    });
+    window.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !this.tokenDialog.element.open) {
+        this.scene.select(null);
+      }
     });
     void this.refreshQuota();
     this.applyRoute();
@@ -183,37 +216,119 @@ export class App {
     }
   }
 
+  private setHeightScale(scale: HeightScale): void {
+    this.preferences.heightScale = scale;
+    savePreferences(this.preferences);
+    this.scene.setHeightScale(scale);
+  }
+
   private async load(ref: RepoRef): Promise<void> {
     this.currentLoad?.abort();
     const controller = new AbortController();
+    const { signal } = controller;
+    // A function call is not narrowed by TypeScript, so checks after each await stay honest.
+    const cancelled = (): boolean => signal.aborted;
     this.currentLoad = controller;
     this.currentRepo = ref;
+    this.selection.hide();
     try {
       const data = await loadRepository(this.client, ref, {
-        signal: controller.signal,
+        signal,
         onStep: (step) => {
           this.status.showProgress(t(STEP_MESSAGES[step]));
         },
       });
-      if (controller.signal.aborted) {
+      if (cancelled()) {
         return;
       }
-      const notes = [
-        data.apiRequests === 0 ? t('load.cached') : tn('summary.requests', data.apiRequests),
-      ];
-      if (data.tree.truncated) {
-        notes.push(t('load.truncated'));
-      }
-      this.status.showSummary(data, notes);
+      const model = buildCityModel(data.ref, data.tree.files, {
+        maxBuildings: maxBuildingsForDevice(),
+      });
+      const layout = layoutCity(model.tree, model.buildings.length, {
+        ...DEFAULT_LAYOUT,
+        footprint: (index) => model.buildings[index]?.footprint ?? 1,
+      });
+      this.city = { data, model };
+      this.scene.showCity(model, layout, this.preferences.heightScale);
+      this.status.hide();
+      this.summary.show({
+        data,
+        model,
+        heightScale: this.preferences.heightScale,
+        onHeightScale: (scale) => {
+          this.setHeightScale(scale);
+        },
+      });
       document.title = `${data.info.fullName} · ${t('app.name')}`;
-    } catch (error) {
-      if (controller.signal.aborted) {
+
+      const baseNotes: string[] = [];
+      if (data.tree.truncated) {
+        baseNotes.push(t('load.truncated'));
+      }
+      if (model.aggregatedFiles > 0) {
+        baseNotes.push(t('city.blocks', { count: model.aggregatedFiles }));
+      }
+      this.summary.setNotes([...baseNotes, t('load.activity')]);
+
+      const activity = await loadActivity(
+        this.client,
+        data.ref,
+        data.recentCommits,
+        planActivityBudget(this.client.rateLimit, this.client.hasToken),
+        signal,
+      );
+      if (cancelled()) {
         return;
       }
-      this.currentRepo = null;
+      this.scene.setActivity(activity.data);
+      const requests = data.apiRequests + activity.apiRequests;
+      this.summary.setNotes([
+        ...baseNotes,
+        t(activity.truncated ? 'load.activityPartial' : 'load.activityDone', {
+          count: activity.data.sampledCommits,
+        }),
+        requests === 0 ? t('load.cached') : tn('summary.requests', requests),
+      ]);
+    } catch (error) {
+      if (cancelled()) {
+        return;
+      }
+      if (!this.city || !sameRepo(this.city.data.ref, ref)) {
+        this.currentRepo = null;
+        this.summary.hide();
+      }
       this.status.showError(describeError(error, this.errorContext()), () => {
+        this.currentRepo = null;
         void this.load(ref);
       });
     }
+  }
+
+  private showSelection(building: Building | null): void {
+    const city = this.city;
+    if (!building || !city) {
+      this.selection.hide();
+      return;
+    }
+    const { owner, name } = city.data.ref;
+    const activity = this.scene.activityData;
+    this.selection.show(
+      {
+        title: building.fileCount > 1 ? tn('summary.files', building.fileCount) : building.name,
+        subtitle: building.fileCount > 1 ? `${building.dir}/` : building.path,
+        rows: buildingRows(building, {
+          activity: activity.byPath.get(building.path),
+          windowStart: activity.windowStart,
+          now: Date.now(),
+        }),
+        url:
+          building.fileCount > 1
+            ? `https://github.com/${owner}/${name}/tree/${city.data.head.sha}/${building.dir}`
+            : fileUrl(owner, name, city.data.head.sha, building.path),
+      },
+      () => {
+        this.scene.select(null);
+      },
+    );
   }
 }
