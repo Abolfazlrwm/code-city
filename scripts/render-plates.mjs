@@ -105,7 +105,7 @@ try {
         await img.decode();
         ctx.drawImage(img, (i % columns) * width, Math.floor(i / columns) * height, width, height);
       }
-      return sheet.toDataURL('image/webp', 0.80);
+      return sheet.toDataURL('image/webp', 0.8);
     },
     { captures, columns, rows, width, height },
   );
