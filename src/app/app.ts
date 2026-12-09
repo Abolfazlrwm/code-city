@@ -336,7 +336,7 @@ export class App {
     window.addEventListener('keydown', (event) => {
       this.handleKey(event);
     });
-    void this.refreshQuota();
+    // Home and gallery stay entirely on this origin. Live responses carry quota headers.
     this.gallery.loadIndex().then(
       (index) => {
         this.welcome.setGallery(index.repos);
@@ -1252,6 +1252,11 @@ export class App {
       ? 0
       : planHistorySamples(this.client.rateLimit, this.client.hasToken);
     const signal = this.currentLoad?.signal;
+    if (city.snapshotDate !== null && !city.history) {
+      city.notes.time = [() => t('time.tooShort')];
+      this.refreshNotes(city);
+      return;
+    }
     if (!city.history && samples === 0) {
       const resetAt = this.client.rateLimit?.resetAt ?? Date.now() + 3600_000;
       this.showStatusError(() => {

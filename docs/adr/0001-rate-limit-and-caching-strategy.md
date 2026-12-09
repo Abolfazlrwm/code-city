@@ -41,7 +41,7 @@ and later commit activity, history samples and CI status. Naively that is hundre
    (cleared on reload, never logged, never in the URL). Private repositories are refused, and the
    refusal happens before any of their data could be written to storage.
 5. **Know the quota, then respect it.** Every response updates the known rate limit from its
-   headers; the free `/rate_limit` endpoint is queried on start-up and when a token is set. Once
+   headers; the free `/rate_limit` endpoint is queried when a token is set or cleared. The home screen and gallery never need it. Once
    the quota is known to be exhausted, requests fail fast (no wasted round trip) and expired cache
    entries are served instead when available (stale-while-error).
 6. **Be gentle.** At most 4 concurrent API requests; identical in-flight requests are shared.
