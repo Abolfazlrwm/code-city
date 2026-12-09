@@ -1,15 +1,19 @@
 import { Raycaster, Vector2, Vector3 } from 'three';
 import type { InstancedMesh } from 'three';
+import type { DependencyGraph } from '../analysis/dependencyGraph.ts';
+import { EMPTY_GRAPH } from '../analysis/dependencyGraph.ts';
 import type { CityLayout } from '../layout/cityLayout.ts';
 import type { ActivityData } from '../model/activity.ts';
 import { NO_ACTIVITY } from '../model/activity.ts';
 import type { Building, CityModel } from '../model/cityModel.ts';
+import { glowLevel } from '../model/glow.ts';
 import type { HeightScale } from '../model/metrics.ts';
 import { t } from '../i18n/i18n.ts';
 import { CameraRig } from '../render/cameraRig.ts';
 import type { PickTarget } from '../render/cityView.ts';
 import { CityView } from '../render/cityView.ts';
 import { createPlaceholderSkyline } from '../render/placeholder.ts';
+import { RoadsView } from '../render/roadsView.ts';
 import { Stage } from '../render/stage.ts';
 import type { InfoRow } from '../ui/buildingInfo.ts';
 import { buildingRows, districtRows } from '../ui/buildingInfo.ts';
@@ -41,6 +45,11 @@ export class CityScene {
   private readonly raycaster = new Raycaster();
   private readonly ndc = new Vector2();
   private view: CityView | null = null;
+  private roads: RoadsView | null = null;
+  private graph: DependencyGraph = EMPTY_GRAPH;
+  private roadsVisible = true;
+  private stopRoadResize: (() => void) | null = null;
+  private selectedId: number | null = null;
   private placeholder: InstancedMesh | null;
   private activity: ActivityData = NO_ACTIVITY;
   private pointer: { x: number; y: number } | null = null;
@@ -111,6 +120,14 @@ export class CityScene {
     this.stage.scene.add(view.group);
     this.view = view;
     this.activity = NO_ACTIVITY;
+    this.graph = EMPTY_GRAPH;
+    const roads = new RoadsView();
+    roads.setVisible(this.roadsVisible);
+    this.roads = roads;
+    this.stopRoadResize = this.stage.onResize((width, height) => {
+      roads.setResolution(width, height);
+    });
+    this.stage.scene.add(roads.group);
     this.rig.frame(new Vector3(0, 0, 0), view.radius);
     this.stage.requestRender();
     return view;
@@ -119,6 +136,11 @@ export class CityScene {
   clearCity(): void {
     this.view?.dispose();
     this.view = null;
+    this.roads?.dispose();
+    this.roads = null;
+    this.stopRoadResize?.();
+    this.stopRoadResize = null;
+    this.selectedId = null;
     this.tooltip.hide();
     this.onSelect?.(null);
     this.stage.requestRender();
@@ -127,17 +149,57 @@ export class CityScene {
   setActivity(activity: ActivityData): void {
     this.activity = activity;
     this.pointerDirty = true;
+    const view = this.view;
+    if (!view) {
+      return;
+    }
+    // A block glows as brightly as its most active member file.
+    const now = Date.now();
+    const levels = new Map<number, number>();
+    for (const [path, fileActivity] of activity.byPath) {
+      const building = view.model.buildingForFile.get(path);
+      if (building) {
+        levels.set(
+          building.id,
+          Math.max(levels.get(building.id) ?? 0, glowLevel(fileActivity, now)),
+        );
+      }
+    }
+    view.setGlow((building) => levels.get(building.id) ?? glowLevel(undefined, now));
+    this.stage.requestRender();
+  }
+
+  /** Show dependency roads for this graph. */
+  setDependencies(graph: DependencyGraph): void {
+    this.graph = graph;
+    this.rebuildRoads();
+  }
+
+  get dependencies(): DependencyGraph {
+    return this.graph;
+  }
+
+  /** The selected building, if any. */
+  get selectedBuilding(): Building | null {
+    const id = this.selectedId;
+    return id === null ? null : (this.view?.model.buildings[id] ?? null);
+  }
+
+  setRoadsVisible(visible: boolean): void {
+    this.roadsVisible = visible;
+    this.roads?.setVisible(visible);
+    this.stage.requestRender();
   }
 
   setHeightScale(scale: HeightScale): void {
     this.view?.setHeightScale(scale);
-    this.stage.requestRender();
+    this.rebuildRoads();
   }
 
   /** Re-read line counts (after exact counts arrived) and redraw. */
   refreshHeights(): void {
     this.view?.refreshHeights();
-    this.stage.requestRender();
+    this.rebuildRoads();
   }
 
   /** Select a building programmatically and fly to it. */
@@ -147,6 +209,8 @@ export class CityScene {
       return;
     }
     view.setSelected(building ? building.id : null);
+    this.selectedId = building ? building.id : null;
+    this.roads?.setFocus(this.selectedId, view.layout, (id) => view.heightOf(id));
     if (building) {
       const box = view.buildingBox(building.id);
       if (box) {
@@ -162,6 +226,17 @@ export class CityScene {
     if (this.view) {
       this.rig.frame(new Vector3(0, 0, 0), this.view.radius);
     }
+  }
+
+  private rebuildRoads(): void {
+    const view = this.view;
+    const roads = this.roads;
+    if (view && roads) {
+      const heightOf = (id: number) => view.heightOf(id);
+      roads.build(view.layout, heightOf, this.graph);
+      roads.setFocus(this.selectedId, view.layout, heightOf);
+    }
+    this.stage.requestRender();
   }
 
   activityFor(path: string) {
