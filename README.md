@@ -45,7 +45,11 @@ Code City is being built in public, phase by phase (see the [roadmap](#roadmap))
       lightning = failing, clouds = running, starry night = no CI); fires burn on files touched by
       repeated bug-fix commits; buildings unchanged for over a year look abandoned and cracked;
       deleted files leave ruins
-- [ ] Compare mode, City card PNG and WebM export
+- [x] Compare mode: two repositories side by side on one stage (same height scale, a river
+      between them) with a comparison table — shareable as `#/compare/owner/repo/owner/repo`
+- [x] City card: a 1200×630 PNG with stats and awards (tallest tower, biggest district, ghost-town
+      score, hottest spot, busiest crossroads…), downloadable or copyable
+- [x] Video export: record one turn around the city as WebM (MP4 on Safari) with MediaRecorder
 - [ ] Gallery of precomputed famous repositories
 - [ ] Persian + English UI, mobile layout, keyboard shortcuts
 
@@ -81,7 +85,8 @@ src/
   github/   REST client, tiered cache, typed errors, rate-limit parsing, response mappers
   analysis/ regex import extraction, import resolution, dependency graph
   model/    file tree, city model (buildings, metrics, aggregation), languages, activity, glow
-  layout/   squarified treemap and the nested city layout (districts, streets, lots)
+  layout/   squarified treemap, nested city layout (districts, streets, lots), road routing
+  export/   City card (2D canvas) and video recording (MediaRecorder)
   render/   Three.js stage, instanced city view, camera rig, grid-accelerated picking
   ui/       DOM helper and widgets (cards, tooltip, token dialog, quota pill, error messages)
   i18n/     string tables, plural rules and Intl formatting
@@ -127,6 +132,10 @@ where it stands, and the view only draws. Design decisions are recorded in [`doc
   wrong one). Repositories with more than 600 eligible source files get roads for a sample.
 - Time travel samples 8 moments of history anonymously (24 with a token) and interpolates in
   between, so short-lived files that came and went between two samples never appear.
+- Compare mode samples half the usual commit activity per city so both fit the quota; time travel
+  is available for single cities only.
+- Recorded WebM files carry no duration metadata (a MediaRecorder limitation), so some players
+  cannot seek in them; Safari records MP4 instead.
 - City life is approximate by design: "abandoned" means identical to the tree from the first day
   of the month a year ago; ruins cover files deleted since then (or during time travel); fires
   need two sampled bug-fix commits ("fix"/"bug" in the message); the weather reflects the head
