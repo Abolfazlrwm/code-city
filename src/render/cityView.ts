@@ -12,15 +12,18 @@ import {
   MeshStandardMaterial,
   Vector3,
 } from 'three';
-import type { Ray } from 'three';
+import type { Ray, BufferGeometry, MeshDepthMaterial } from 'three';
 import type { CityLayout } from '../layout/cityLayout.ts';
 import type { Building, CityModel } from '../model/cityModel.ts';
 import type { HeightScale } from '../model/metrics.ts';
 import { DORMANT_GLOW } from '../model/glow.ts';
 import { buildingHeight } from '../model/metrics.ts';
 import { hashString } from '../util/random.ts';
+import type { DistrictKind } from '../model/districtKinds.ts';
+import { classifyDistricts } from '../model/districtKinds.ts';
 import type { BuildingUniforms } from './buildingMaterial.ts';
-import { createBuildingMaterial } from './buildingMaterial.ts';
+import { createBuildingMaterial, PALETTE_INDEX, towerGeometry } from './buildingMaterial.ts';
+import type { Palette } from './look.ts';
 import { buildingColor, districtColor } from './colors.ts';
 import { RuinsLayer } from './ruins.ts';
 import { BoxPicker } from './picking.ts';
@@ -52,7 +55,7 @@ export class CityView {
   readonly model: CityModel;
   readonly layout: CityLayout;
 
-  private readonly buildingMesh: InstancedMesh<BoxGeometry, MeshStandardMaterial>;
+  private readonly buildingMesh: InstancedMesh<BufferGeometry, MeshStandardMaterial>;
   private readonly districtMesh: InstancedMesh<BoxGeometry, MeshStandardMaterial>;
   private readonly picker: BoxPicker;
   private readonly baseColors: Float32Array;
@@ -63,6 +66,9 @@ export class CityView {
   private readonly decay: InstancedBufferAttribute;
   private readonly fire: InstancedBufferAttribute;
   private readonly uniforms: BuildingUniforms;
+  private readonly depthMaterial: MeshDepthMaterial;
+  /** Park, plaza or ordinary block per district. */
+  readonly kinds: readonly DistrictKind[];
   private readonly ruins: RuinsLayer;
   private heightScale: HeightScale;
   private timeState: {
@@ -82,7 +88,7 @@ export class CityView {
     const districts = layout.districts;
 
     const unitBox = new BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
-    const buildingGeometry = unitBox.clone();
+    const buildingGeometry = towerGeometry();
     const glow = new Float32Array(Math.max(1, buildings.length));
     const seeds = new Float32Array(Math.max(1, buildings.length));
     for (const building of buildings) {
@@ -97,8 +103,9 @@ export class CityView {
     buildingGeometry.setAttribute('aSeed', new InstancedBufferAttribute(seeds, 1));
     buildingGeometry.setAttribute('aDecay', this.decay);
     buildingGeometry.setAttribute('aFire', this.fire);
-    const { material, uniforms } = createBuildingMaterial();
+    const { material, depthMaterial, uniforms } = createBuildingMaterial();
     this.uniforms = uniforms;
+    this.depthMaterial = depthMaterial;
     this.buildingMesh = new InstancedMesh(
       buildingGeometry,
       material,
@@ -110,6 +117,9 @@ export class CityView {
     // that is nearly always in view, so per-frame culling bounds are not worth it.
     this.buildingMesh.frustumCulled = false;
     this.buildingMesh.name = 'buildings';
+    this.buildingMesh.customDepthMaterial = depthMaterial;
+    this.buildingMesh.castShadow = true;
+    this.buildingMesh.receiveShadow = true;
 
     this.districtMesh = new InstancedMesh(
       unitBox,
@@ -118,6 +128,8 @@ export class CityView {
     );
     this.districtMesh.count = districts.length;
     this.districtMesh.name = 'districts';
+    this.districtMesh.receiveShadow = true;
+    this.kinds = classifyDistricts(model, layout);
 
     // Pick boxes: buildings first, then districts.
     const boxes = new Float32Array((buildings.length + districts.length) * 6);
@@ -134,7 +146,7 @@ export class CityView {
       matrix.makeScale(district.w, district.topY - district.baseY, district.d);
       matrix.setPosition(district.x + district.w / 2, district.baseY, district.z + district.d / 2);
       this.districtMesh.setMatrixAt(index, matrix);
-      this.districtMesh.setColorAt(index, districtColor(district.depth, color));
+      this.districtMesh.setColorAt(index, districtColor(district.depth, color, this.kinds[index]));
       boxes.set(
         [
           district.x,
@@ -204,6 +216,25 @@ export class CityView {
   /** Overall window brightness (weather and time of day dim or boost it). */
   setWindowIntensity(intensity: number): void {
     this.uniforms.uWindowIntensity.value = intensity;
+  }
+
+  /** Visual style: shader branch, platform paving and shadow casting. */
+  setPalette(palette: Palette): void {
+    this.uniforms.uPalette.value = PALETTE_INDEX[palette];
+    this.layout.districts.forEach((district, index) => {
+      this.districtMesh.setColorAt(
+        index,
+        districtColor(district.depth, color, this.kinds[index], palette),
+      );
+    });
+    if (this.districtMesh.instanceColor) this.districtMesh.instanceColor.needsUpdate = true;
+    // Edges-only towers would cast solid shadows.
+    this.buildingMesh.castShadow = palette !== 'wireframe';
+  }
+
+  /** 0 by day, 1 at night (neon outlines and glass follow it). */
+  setNight(night: number): void {
+    this.uniforms.uNight.value = night;
   }
 
   /** Abandoned look per building (0 = cared for, 1 = untouched for a long time). */
@@ -306,6 +337,7 @@ export class CityView {
   dispose(): void {
     this.buildingMesh.geometry.dispose();
     this.buildingMesh.material.dispose();
+    this.depthMaterial.dispose();
     this.buildingMesh.dispose();
     this.districtMesh.geometry.dispose();
     this.districtMesh.material.dispose();

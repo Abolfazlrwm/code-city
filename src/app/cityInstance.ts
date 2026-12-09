@@ -10,6 +10,7 @@ import type { Building, CityModel } from '../model/cityModel.ts';
 import { fireLevel, glowLevel } from '../model/glow.ts';
 import type { HeightScale } from '../model/metrics.ts';
 import { CityView } from '../render/cityView.ts';
+import type { Palette } from '../render/look.ts';
 import type { FireSite } from '../render/fire.ts';
 import { FireLayer } from '../render/fire.ts';
 import { RoadsView } from '../render/roadsView.ts';
@@ -83,6 +84,16 @@ export class CityInstance {
   setDependencies(graph: DependencyGraph): void {
     this.graph = graph;
     this.rebuildRoads();
+  }
+
+  /** Visual style of the buildings and platforms. */
+  setPalette(palette: Palette): void {
+    this.view.setPalette(palette);
+  }
+
+  /** 0 by day, 1 at night: lamps and beacons follow the sky. */
+  setNight(night: number): void {
+    this.view.setNight(night);
   }
 
   setRoadsVisible(visible: boolean): void {

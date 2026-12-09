@@ -8,7 +8,10 @@ import { joinList, t } from '../i18n/i18n.ts';
 import { CameraRig } from '../render/cameraRig.ts';
 import type { PickTarget } from '../render/cityView.ts';
 import { createPlaceholderSkyline } from '../render/placeholder.ts';
+import type { Look } from '../render/look.ts';
+import { DEFAULT_LOOK } from '../render/look.ts';
 import { onMotionChange, reducedMotion } from '../render/motion.ts';
+import type { Light } from '../render/sky.ts';
 import { Stage } from '../render/stage.ts';
 import { WeatherSystem } from '../render/weather.ts';
 import type { InfoRow } from '../ui/buildingInfo.ts';
@@ -75,14 +78,16 @@ export class CityScene {
   private lifeEffects = true;
   private clock = 0;
   private reducedMotion = reducedMotion();
+  private look: Look = DEFAULT_LOOK;
+  private ciWeather: Weather = 'clear';
 
   constructor(container: HTMLElement) {
     this.stage = new Stage(container);
     this.rig = new CameraRig(this.stage);
     this.weather = new WeatherSystem(this.stage);
-    this.weather.onWindowIntensity = (intensity) => {
+    this.weather.onLight = (light) => {
       for (const city of this.cities) {
-        city.view.setWindowIntensity(intensity);
+        this.lightCity(city, light);
       }
     };
     this.labelLayer = h('div', { class: 'city-labels', attrs: { 'aria-hidden': 'true' } });
@@ -198,8 +203,9 @@ export class CityScene {
       cursor += size + gap;
       city.setRoadsVisible(this.roadsVisible);
       city.setLifeEffects(this.lifeEffects);
+      city.setPalette(this.look.palette);
       city.setRoadResolution(this.stage.width, this.stage.height);
-      city.view.setWindowIntensity(this.weather.windowIntensity);
+      this.lightCity(city, this.weather.light);
       this.stage.scene.add(city.group);
       return city;
     });
@@ -269,8 +275,45 @@ export class CityScene {
     }
   }
 
+  /** Weather derived from CI; the visitor's look may override it. */
   setWeather(weather: Weather): void {
-    this.weather.setWeather(weather);
+    this.ciWeather = weather;
+    this.weather.setWeather(this.effectiveWeather());
+  }
+
+  /** Apply every visual setting that does not need a new city model. */
+  setLook(look: Look): void {
+    this.look = look;
+    this.weather.setTimeOfDay(look.timeOfDay);
+    this.weather.setPalette(look.palette);
+    this.weather.setWeather(this.effectiveWeather());
+    this.rig.setSpeed(look.cameraSpeed);
+    const controls = this.stage.controls;
+    controls.rotateSpeed = look.cameraSpeed;
+    controls.zoomSpeed = look.cameraSpeed;
+    controls.panSpeed = look.cameraSpeed;
+    for (const city of this.cities) {
+      city.setPalette(look.palette);
+      this.lightCity(city, this.weather.light);
+    }
+    this.stage.requestRender();
+  }
+
+  get currentLook(): Look {
+    return this.look;
+  }
+
+  private effectiveWeather(): Weather {
+    const mode = this.look.weather;
+    return mode === 'ci' ? this.ciWeather : mode === 'rain' ? 'storm' : 'clear';
+  }
+
+  private lightCity(city: CityInstance, light: Light): void {
+    const mode = this.look.windows;
+    const windows =
+      mode === 'off' ? 0 : mode === 'on' ? Math.max(light.windows, 1.3) : light.windows;
+    city.view.setWindowIntensity(windows);
+    city.setNight(light.night);
   }
 
   /** Weather particles, clouds, lightning and fire on or off. */

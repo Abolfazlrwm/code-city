@@ -31,9 +31,14 @@ export interface StageOptions {
 
 /** Anti-aliased survey lines on the existing ground plane. Fade an axis out
  * when its cells are subpixel so the horizon stays quiet while orbiting. */
+const groundUniforms = {
+  uGridColor: { value: new Color(0.018, 0.047, 0.061) },
+};
+
 function atlasGround(): MeshStandardMaterial {
   const material = new MeshStandardMaterial({ color: 0x111b29, roughness: 1, metalness: 0 });
   material.onBeforeCompile = (shader) => {
+    shader.uniforms.uGridColor = groundUniforms.uGridColor;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec2 surveyXZ;')
       .replace(
@@ -47,6 +52,7 @@ function atlasGround(): MeshStandardMaterial {
         '#include <common>',
         `#include <common>
         varying vec2 surveyXZ;
+        uniform vec3 uGridColor;
         float surveyLine(vec2 cell) {
           vec2 pixel = max(fwidth(cell), vec2(0.0001));
           vec2 dist = abs(fract(cell + 0.5) - 0.5);
@@ -61,7 +67,7 @@ function atlasGround(): MeshStandardMaterial {
         `#include <emissivemap_fragment>
         float minor = surveyLine(surveyXZ / 12.0);
         float major = surveyLine(surveyXZ / 60.0);
-        totalEmissiveRadiance += vec3(0.018, 0.047, 0.061) * (minor * 0.45 + major * 0.85);
+        totalEmissiveRadiance += uGridColor * (minor * 0.45 + major * 0.85);
       `,
       );
   };
@@ -167,6 +173,13 @@ export class Stage {
       this.renderer.setAnimationLoop((time) => {
         this.tick(time);
       });
+  }
+
+  /** Ground tone and survey-grid ink (time of day and visual style decide). */
+  setGround(color: Color, grid: Color): void {
+    this.ground.material.color.copy(color);
+    groundUniforms.uGridColor.value.copy(grid);
+    this.dirty = true;
   }
 
   /** Ask for a single frame to be rendered on the next animation frame. */

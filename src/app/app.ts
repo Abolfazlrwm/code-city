@@ -57,7 +57,7 @@ import { TimeBar } from '../ui/timeBar.ts';
 import { TokenDialog } from '../ui/tokenDialog.ts';
 import { WelcomeCard } from '../ui/welcomeCard.ts';
 import type { CityInstance } from './cityInstance.ts';
-import { reducedMotion } from '../render/motion.ts';
+import { reducedMotion, setMotionMode } from '../render/motion.ts';
 import { CityScene } from './cityScene.ts';
 import { loadActivity, planActivityBudget } from './loadActivity.ts';
 import { loadAnalysis } from './loadAnalysis.ts';
@@ -398,6 +398,8 @@ export class App {
     };
     this.scene.setRoadsVisible(this.preferences.roads);
     this.scene.setLifeEffects(this.preferences.life);
+    setMotionMode(this.preferences.look.motion);
+    this.scene.setLook(this.preferences.look);
   }
 
   start(): void {

@@ -18,99 +18,12 @@ import {
   Vector3,
 } from 'three';
 import type { Weather } from '../model/ci.ts';
+import type { Palette, TimeOfDay } from './look.ts';
+import type { Light } from './sky.ts';
+import { composeLight, groundFor, mixLight, phaseOf, timeAtPhase } from './sky.ts';
 import { createRandom } from '../util/random.ts';
 import { onMotionChange, reducedMotion } from './motion.ts';
 import type { Stage } from './stage.ts';
-
-interface Preset {
-  readonly skyTop: number;
-  readonly skyHorizon: number;
-  readonly skyBottom: number;
-  readonly hemiSky: number;
-  readonly hemiGround: number;
-  readonly hemiIntensity: number;
-  readonly sunColor: number;
-  readonly sunIntensity: number;
-  /** Sun elevation above the horizon, radians. */
-  readonly sunElevation: number;
-  readonly windows: number;
-  readonly rain: number;
-  readonly clouds: number;
-  readonly cloudColor: number;
-  readonly stars: number;
-  readonly lightning: boolean;
-}
-
-export const WEATHER_PRESETS: Record<Weather, Preset> = {
-  sunny: {
-    skyTop: 0x2f6fcf,
-    skyHorizon: 0xf3c08a,
-    skyBottom: 0x1d2438,
-    hemiSky: 0xfff3e0,
-    hemiGround: 0x3a3f55,
-    hemiIntensity: 1.7,
-    sunColor: 0xffd6a0,
-    sunIntensity: 2.9,
-    sunElevation: 0.45,
-    windows: 0.55,
-    rain: 0,
-    clouds: 0.25,
-    cloudColor: 0xffffff,
-    stars: 0,
-    lightning: false,
-  },
-  cloudy: {
-    skyTop: 0x4a5568,
-    skyHorizon: 0x8b95a7,
-    skyBottom: 0x1f242e,
-    hemiSky: 0xdde3ee,
-    hemiGround: 0x2a2e38,
-    hemiIntensity: 1.35,
-    sunColor: 0xdfe6f0,
-    sunIntensity: 1.0,
-    sunElevation: 0.7,
-    windows: 0.9,
-    rain: 0,
-    clouds: 0.75,
-    cloudColor: 0xc4cad6,
-    stars: 0,
-    lightning: false,
-  },
-  storm: {
-    skyTop: 0x0b0e16,
-    skyHorizon: 0x2a3140,
-    skyBottom: 0x06080c,
-    hemiSky: 0x93a3c4,
-    hemiGround: 0x14161c,
-    hemiIntensity: 0.75,
-    sunColor: 0x8a98b8,
-    sunIntensity: 0.45,
-    sunElevation: 0.9,
-    windows: 1.25,
-    rain: 1,
-    clouds: 1,
-    cloudColor: 0x3a404c,
-    stars: 0,
-    lightning: true,
-  },
-  clear: {
-    skyTop: 0x060a18,
-    skyHorizon: 0x1b2442,
-    skyBottom: 0x05070d,
-    hemiSky: 0xbcd2ff,
-    hemiGround: 0x202436,
-    hemiIntensity: 1.25,
-    sunColor: 0xaebfff,
-    sunIntensity: 1.4,
-    sunElevation: 0.6,
-    windows: 1.1,
-    rain: 0,
-    clouds: 0,
-    cloudColor: 0xffffff,
-    stars: 1,
-    lightning: false,
-  },
-};
 
 const SKY_VERTEX = /* glsl */ `
 varying vec3 vDirection;
@@ -192,21 +105,16 @@ function cloudTexture(): CanvasTexture {
 }
 
 interface Mix {
-  from: Preset;
-  to: Preset;
+  from: Light;
+  to: Light;
   t: number;
 }
 
 const colorA = new Color();
-const colorB = new Color();
-
-function mixColor(a: number, b: number, t: number, target: Color): Color {
-  return target.setHex(a).lerp(colorB.setHex(b), t);
-}
-
-function mixNumber(a: number, b: number, t: number): number {
-  return a + (b - a) * t;
-}
+const groundColor = new Color();
+const gridColor = new Color();
+/** Seconds for one automatic day (noon → sunset → night → dawn). */
+const DAY_SECONDS = 240;
 
 /**
  * Sky, light and weather effects driven by CI status: sunny for passing
@@ -216,8 +124,8 @@ function mixNumber(a: number, b: number, t: number): number {
  */
 export class WeatherSystem {
   readonly group = new Group();
-  /** Called with the window brightness that suits the current light. */
-  onWindowIntensity: ((intensity: number) => void) | null = null;
+  /** Called whenever the light changes (windows, street lights, beacons follow it). */
+  onLight: ((light: Light) => void) | null = null;
 
   private readonly stage: Stage;
   private readonly sky: Mesh<SphereGeometry, ShaderMaterial>;
@@ -228,6 +136,11 @@ export class WeatherSystem {
   private readonly stopMotion: () => void;
   private mix: Mix;
   private current: Weather = 'clear';
+  private timeMode: TimeOfDay = 'auto';
+  private palette: Palette = 'standard';
+  private phase = phaseOf('sunset');
+  private sinceCycleStep = 0;
+  private cloudsAllowed = true;
   private effects = true;
   private reducedMotion: boolean;
   private time = 0;
@@ -290,7 +203,8 @@ export class WeatherSystem {
 
     this.group.add(this.sky, this.rain, this.stars);
     stage.scene.add(this.group);
-    this.mix = { from: WEATHER_PRESETS.clear, to: WEATHER_PRESETS.clear, t: 1 };
+    const initial = this.target();
+    this.mix = { from: initial, to: initial, t: 1 };
     this.apply();
     this.stopFrames = stage.onFrame((delta) => this.tick(delta));
   }
@@ -299,9 +213,9 @@ export class WeatherSystem {
     return this.current;
   }
 
-  /** Window brightness that suits the current light. */
-  get windowIntensity(): number {
-    return this.blended().windows;
+  /** The light being shown (mid-transition values included). */
+  get light(): Light {
+    return this.blended();
   }
 
   /** Fit rain and clouds to the city size. */
@@ -313,9 +227,47 @@ export class WeatherSystem {
   }
 
   setWeather(weather: Weather, animate = true): void {
-    const target = WEATHER_PRESETS[weather];
     this.current = weather;
-    this.mix = { from: this.blended(), to: target, t: animate && !this.reducedMotion ? 0 : 1 };
+    this.retarget(animate);
+  }
+
+  /** 'auto' runs a slow day/night cycle (paused for reduced motion). */
+  setTimeOfDay(mode: TimeOfDay, animate = true): void {
+    if (mode === this.timeMode) return;
+    this.timeMode = mode;
+    if (mode !== 'auto') this.phase = phaseOf(mode);
+    this.retarget(animate);
+  }
+
+  setPalette(palette: Palette, animate = true): void {
+    if (palette === this.palette) return;
+    this.palette = palette;
+    this.retarget(animate);
+  }
+
+  /** Clouds cost fill rate: low quality hides them. */
+  setCloudsAllowed(allowed: boolean): void {
+    this.cloudsAllowed = allowed;
+    this.applyVisibility();
+    this.stage.requestRender();
+  }
+
+  /** Jump the automatic cycle (e.g. to show a city at dusk on the start screen). */
+  setPhase(phase: number): void {
+    this.phase = ((phase % 1) + 1) % 1;
+    this.retarget(false);
+  }
+
+  private target(): Light {
+    return composeLight(timeAtPhase(this.phase), this.current, this.palette);
+  }
+
+  private retarget(animate: boolean): void {
+    this.mix = {
+      from: this.blended(),
+      to: this.target(),
+      t: animate && !this.reducedMotion ? 0 : 1,
+    };
     this.applyVisibility();
     this.apply();
   }
@@ -429,28 +381,9 @@ export class WeatherSystem {
     }
   }
 
-  private blended(): Preset {
+  private blended(): Light {
     const { from, to, t } = this.mix;
-    if (t >= 1) {
-      return to;
-    }
-    return {
-      skyTop: mixColor(from.skyTop, to.skyTop, t, colorA).getHex(),
-      skyHorizon: mixColor(from.skyHorizon, to.skyHorizon, t, colorA).getHex(),
-      skyBottom: mixColor(from.skyBottom, to.skyBottom, t, colorA).getHex(),
-      hemiSky: mixColor(from.hemiSky, to.hemiSky, t, colorA).getHex(),
-      hemiGround: mixColor(from.hemiGround, to.hemiGround, t, colorA).getHex(),
-      hemiIntensity: mixNumber(from.hemiIntensity, to.hemiIntensity, t),
-      sunColor: mixColor(from.sunColor, to.sunColor, t, colorA).getHex(),
-      sunIntensity: mixNumber(from.sunIntensity, to.sunIntensity, t),
-      sunElevation: mixNumber(from.sunElevation, to.sunElevation, t),
-      windows: mixNumber(from.windows, to.windows, t),
-      rain: mixNumber(from.rain, to.rain, t),
-      clouds: mixNumber(from.clouds, to.clouds, t),
-      cloudColor: mixColor(from.cloudColor, to.cloudColor, t, colorA).getHex(),
-      stars: mixNumber(from.stars, to.stars, t),
-      lightning: to.lightning,
-    };
+    return mixLight(from, to, t);
   }
 
   private applyVisibility(): void {
@@ -458,7 +391,8 @@ export class WeatherSystem {
     const moving = this.effects && !this.reducedMotion;
     this.rain.visible = moving && (target.rain > 0 || this.mix.from.rain > 0);
     for (const cloud of this.clouds) {
-      cloud.visible = this.effects && (target.clouds > 0 || this.mix.from.clouds > 0);
+      cloud.visible =
+        this.effects && this.cloudsAllowed && (target.clouds > 0 || this.mix.from.clouds > 0);
     }
   }
 
@@ -475,20 +409,23 @@ export class WeatherSystem {
     const { scene, hemiLight, sunLight } = this.stage;
     scene.background = null;
     if (scene.fog instanceof Fog) {
-      scene.fog.color.setHex(preset.skyHorizon).lerp(colorA.setHex(preset.skyBottom), 0.35);
+      scene.fog.color.setHex(preset.fogColor).lerp(colorA.setHex(preset.skyHorizon), 0.35);
     }
+    groundFor(this.palette, preset.night, groundColor, gridColor);
+    this.stage.setGround(groundColor, gridColor);
     hemiLight.color.setHex(preset.hemiSky);
     hemiLight.groundColor.setHex(preset.hemiGround);
     hemiLight.intensity = preset.hemiIntensity + this.flash * 2.2;
     sunLight.color.setHex(preset.sunColor);
     sunLight.intensity = preset.sunIntensity;
     const elevation = preset.sunElevation;
+    const azimuth = preset.sunAzimuth;
     sunLight.position.set(
-      -Math.cos(elevation) * 0.8,
+      Math.cos(azimuth) * Math.cos(elevation),
       Math.sin(elevation),
-      Math.cos(elevation) * 0.6,
+      Math.sin(azimuth) * Math.cos(elevation),
     );
-    sunLight.position.multiplyScalar(500);
+    sunLight.position.multiplyScalar(Math.max(500, this.cityRadius * 2.5));
 
     const rainUniforms = this.rain.material.uniforms as Record<string, { value: unknown }>;
     if (rainUniforms.uOpacity) {
@@ -500,12 +437,24 @@ export class WeatherSystem {
       cloud.material.color.setHex(preset.cloudColor);
       cloud.material.opacity = 0.75 * preset.clouds;
     }
-    this.onWindowIntensity?.(preset.windows);
+    this.onLight?.(preset);
     this.stage.requestRender();
   }
 
   private tick(delta: number): boolean {
     let animating = false;
+    // The day advances in small steps a few times per second: the scene only
+    // re-renders on those steps instead of every frame.
+    if (this.timeMode === 'auto' && !this.reducedMotion) {
+      this.phase = (this.phase + delta / DAY_SECONDS) % 1;
+      this.sinceCycleStep += delta;
+      if (this.sinceCycleStep >= 0.25 && this.mix.t >= 1) {
+        this.sinceCycleStep = 0;
+        const next = this.target();
+        this.mix = { from: next, to: next, t: 1 };
+        animating = true;
+      }
+    }
     if (this.mix.t < 1) {
       this.mix.t = Math.min(1, this.mix.t + delta / 1.5);
       animating = true;
