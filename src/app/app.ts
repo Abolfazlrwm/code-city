@@ -1242,6 +1242,7 @@ export class App {
       return;
     }
     const seconds = 10;
+    const recordedCities = this.cities;
     const controller = new AbortController();
     this.recording = controller;
     this.selection.hide();
@@ -1257,7 +1258,8 @@ export class App {
           this.recordingBar.update(fraction, seconds);
         },
       });
-      const titles = this.cities.map((city) => city.data.info.fullName);
+      if (recordedCities !== this.cities || this.galleryPage.visible) return;
+      const titles = recordedCities.map((city) => city.data.info.fullName);
       this.cardDialog.openVideo(blob, exportFileName(titles, format.extension), format.extension);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);

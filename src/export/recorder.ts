@@ -43,75 +43,77 @@ export interface RecordOptions {
  * Manual camera control is paused meanwhile; the recording stops early (and
  * still resolves with what was captured) when the signal aborts.
  */
-export function recordOrbit(
+export async function recordOrbit(
   stage: Stage,
   format: VideoFormat,
   options: RecordOptions,
 ): Promise<Blob> {
+  options.signal?.throwIfAborted();
   const { camera, controls } = stage;
-  const canvas = stage.renderer.domElement;
-  const stream = canvas.captureStream(options.fps);
-  const recorder = new MediaRecorder(stream, {
-    mimeType: format.mimeType,
-    videoBitsPerSecond: 8_000_000,
-  });
-  const chunks: Blob[] = [];
-  recorder.addEventListener('dataavailable', (event) => {
-    if (event.data.size > 0) {
-      chunks.push(event.data);
-    }
-  });
-
   const target = controls.target.clone();
-  const offset = camera.position.clone().sub(target);
+  const position = camera.position.clone();
+  const offset = position.clone().sub(target);
   const radius = Math.hypot(offset.x, offset.z);
-  const startAngle = Math.atan2(offset.z, offset.x);
+  const angleAtStart = Math.atan2(offset.z, offset.x);
   const wasEnabled = controls.enabled;
-  controls.enabled = false;
-  stage.stopInertia();
+  const stream = stage.renderer.domElement.captureStream(options.fps);
+  let stopFrames: (() => void) | undefined;
+  let stopRecording: (() => void) | undefined;
+  let deadline: ReturnType<typeof setTimeout> | undefined;
 
-  return new Promise<Blob>((resolve, reject) => {
-    let elapsed = 0;
-    let finished = false;
-    const finish = (): void => {
-      if (finished) {
-        return;
-      }
-      finished = true;
-      stopFrames();
-      controls.enabled = wasEnabled;
-      if (recorder.state !== 'inactive') {
-        recorder.stop();
-      }
-      for (const track of stream.getTracks()) {
-        track.stop();
-      }
+  try {
+    const recorder = new MediaRecorder(stream, {
+      mimeType: format.mimeType,
+      videoBitsPerSecond: 8_000_000,
+    });
+    const chunks: Blob[] = [];
+    recorder.addEventListener('dataavailable', (event) => {
+      if (event.data.size > 0) chunks.push(event.data);
+    });
+    const completion = new Promise<Blob>((resolve, reject) => {
+      recorder.addEventListener('stop', () => {
+        const clip = new Blob(chunks, { type: format.mimeType });
+        if (clip.size > 0) resolve(clip);
+        else reject(new Error('No video frames were recorded'));
+      });
+      recorder.addEventListener('error', () => {
+        reject(new Error('Recording failed'));
+      });
+    });
+    stopRecording = () => {
+      if (recorder.state !== 'inactive') recorder.stop();
     };
-    recorder.addEventListener('stop', () => {
-      resolve(new Blob(chunks, { type: format.mimeType }));
-    });
-    recorder.addEventListener('error', () => {
-      finish();
-      reject(new Error('Recording failed'));
-    });
-    options.signal?.addEventListener('abort', finish);
-
-    const stopFrames = stage.onFrame((delta) => {
-      elapsed += delta;
-      const fraction = Math.min(1, elapsed / options.seconds);
-      const angle = startAngle + fraction * Math.PI * 2;
+    controls.enabled = false;
+    stage.stopInertia();
+    recorder.start(250);
+    const start = performance.now();
+    const duration = options.seconds * 1000;
+    // Real time, not the simulation's capped delta: a slow GPU still makes a ten-second clip.
+    stopFrames = stage.onFrame(() => {
+      const fraction = Math.min(1, (performance.now() - start) / duration);
+      const angle = angleAtStart + fraction * Math.PI * 2;
       camera.position.set(
         target.x + Math.cos(angle) * radius,
-        target.y + offset.y,
+        position.y,
         target.z + Math.sin(angle) * radius,
       );
       camera.lookAt(target);
       options.onProgress?.(fraction);
-      if (fraction >= 1) {
-        finish();
-      }
       return true;
     });
-    recorder.start(250);
-  });
+    options.signal?.addEventListener('abort', stopRecording, { once: true });
+    deadline = setTimeout(stopRecording, duration);
+    stage.requestRender();
+    return await completion;
+  } finally {
+    if (deadline !== undefined) clearTimeout(deadline);
+    if (stopRecording) options.signal?.removeEventListener('abort', stopRecording);
+    stopFrames?.();
+    for (const track of stream.getTracks()) track.stop();
+    controls.enabled = wasEnabled;
+    controls.target.copy(target);
+    camera.position.copy(position);
+    controls.update();
+    stage.requestRender();
+  }
 }
