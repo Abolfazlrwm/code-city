@@ -791,6 +791,7 @@ export class App {
         const data = await loadRepository(this.client, ref, {
           signal,
           onStep: (step) => {
+            if (cancelled()) return;
             const message = t(STEP_MESSAGES[step]);
             this.showProgress(
               compare
@@ -869,6 +870,7 @@ export class App {
       }),
     );
     const base: Note[] = [];
+    if (data.stale) base.push(() => t('load.stale'));
     if (data.tree.truncated) {
       base.push(() => t('load.truncated'));
     }

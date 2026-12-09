@@ -143,6 +143,7 @@ describe('GitHubClient.request', () => {
     time += 10_000;
     const result = await client.request('/r', { ttlMs: 1_000 });
     expect(result).toMatchObject({ data: { v: 'old' }, fromCache: true, stale: true });
+    expect(client.staleHits).toBe(1);
   });
 
   it('does not hide hard errors such as 404 behind stale data', async () => {
@@ -169,6 +170,26 @@ describe('GitHubClient.request', () => {
     ]);
     expect(a.data).toEqual(b.data);
     expect(calls).toHaveLength(1);
+  });
+
+  it('lets a new navigation retry an in-flight request independently', async () => {
+    const old = new AbortController();
+    const fresh = new AbortController();
+    const fetch: FetchLike = (_url, init) =>
+      init?.signal === old.signal
+        ? new Promise((_resolve, reject) => {
+            old.signal.addEventListener('abort', () => {
+              reject(new DOMException('cancelled', 'AbortError'));
+            });
+          })
+        : Promise.resolve(jsonResponse('new'));
+    const client = makeClient(fetch);
+    const original = client.request('/same', { ttlMs: 0, signal: old.signal });
+    await Promise.resolve();
+    const next = client.request('/same', { ttlMs: 0, signal: fresh.signal });
+    old.abort();
+    await expect(original).rejects.toMatchObject({ kind: 'aborted' });
+    await expect(next).resolves.toMatchObject({ data: 'new' });
   });
 
   it('caps concurrent API requests', async () => {

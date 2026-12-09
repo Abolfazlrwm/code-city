@@ -27,6 +27,8 @@ export interface RepoData {
   readonly probe: AgeProbe | null;
   /** api.github.com requests that actually hit the network for this load. */
   readonly apiRequests: number;
+  /** At least one stale response was used because refreshing failed. */
+  readonly stale?: boolean;
 }
 
 export type LoadStep = 'repo' | 'commits' | 'tree' | 'languages';
@@ -76,6 +78,7 @@ export async function loadRepository(
 ): Promise<RepoData> {
   const { signal, onStep } = options;
   const before = client.networkRequests;
+  const staleBefore = client.staleHits;
 
   onStep?.('repo');
   const info = await fetchRepoInfo(client, ref, signal);
@@ -88,11 +91,17 @@ export async function loadRepository(
   }
 
   onStep?.('tree');
-  const languagesPromise = fetchLanguages(client, ref, signal);
-  const probePromise = loadAgeProbe(client, ref, info.defaultBranch, head, signal);
-  const tree = await fetchTree(client, ref, head.treeSha, signal);
-  onStep?.('languages');
-  const [languages, probe] = await Promise.all([languagesPromise, probePromise]);
+  // Attach rejection handlers immediately; a failed language fetch must not
+  // become an unhandled rejection while a large tree is still downloading.
+  const treePromise = fetchTree(client, ref, head.treeSha, signal).then((tree) => {
+    if (!signal?.aborted) onStep?.('languages');
+    return tree;
+  });
+  const [tree, languages, probe] = await Promise.all([
+    treePromise,
+    fetchLanguages(client, ref, signal),
+    loadAgeProbe(client, ref, info.defaultBranch, head, signal),
+  ]);
 
   return {
     ref: { owner: info.owner || ref.owner, name: info.name || ref.name },
@@ -104,5 +113,6 @@ export async function loadRepository(
     languages,
     probe,
     apiRequests: client.networkRequests - before,
+    stale: client.staleHits > staleBefore,
   };
 }

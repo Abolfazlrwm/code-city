@@ -97,6 +97,13 @@ export class GitHubClient {
   private readonly apiPool: Semaphore;
   private readonly rawPool: Semaphore;
   private readonly inflight = new Map<string, Promise<ApiResult<unknown>>>();
+  // Independent navigations must not inherit an earlier visitor action's cancellation.
+  private readonly scopedInflight = new WeakMap<
+    AbortSignal,
+    Map<string, Promise<ApiResult<unknown>>>
+  >();
+  private authGeneration = 0;
+  private staleResponses = 0;
   private readonly listeners = new Set<RateLimitListener>();
   private token: string | null = null;
   private latestRateLimit: RateLimitInfo | null = null;
@@ -116,6 +123,7 @@ export class GitHubClient {
   setToken(token: string | null): void {
     const normalized = token?.trim() ?? '';
     this.token = normalized === '' ? null : normalized;
+    this.authGeneration++;
     // Authenticated and anonymous requests use different quota buckets.
     this.updateRateLimit(null);
   }
@@ -133,6 +141,11 @@ export class GitHubClient {
     return this.apiRequestCount;
   }
 
+  /** Expired cache entries served as a fallback during this session. */
+  get staleHits(): number {
+    return this.staleResponses;
+  }
+
   onRateLimitChange(listener: RateLimitListener): () => void {
     this.listeners.add(listener);
     return () => {
@@ -142,21 +155,29 @@ export class GitHubClient {
 
   /** GET an API path (e.g. `/repos/o/n`) through the cache. */
   async request<T>(path: string, options: RequestOptions<T>): Promise<ApiResult<T>> {
+    options.signal?.throwIfAborted();
     const key = `api:${path}`;
     const cached = this.cache.get<CachedPayload<T>>(key);
     if (cached && this.now() - cached.storedAt < options.ttlMs) {
       return { ...cached.value, fromCache: true, stale: false };
     }
-    const pending = this.inflight.get(key);
+    const signal = options.signal;
+    let inflight = this.inflight;
+    if (signal) {
+      inflight = this.scopedInflight.get(signal) ?? new Map<string, Promise<ApiResult<unknown>>>();
+      this.scopedInflight.set(signal, inflight);
+    }
+    const pendingKey = `${this.authGeneration}:${key}`;
+    const pending = inflight.get(pendingKey);
     if (pending) {
       return pending as Promise<ApiResult<T>>;
     }
     const promise = this.fetchAndCache(path, key, cached?.value, cached?.etag, options).finally(
       () => {
-        this.inflight.delete(key);
+        inflight.delete(pendingKey);
       },
     );
-    this.inflight.set(key, promise);
+    inflight.set(pendingKey, promise);
     return promise;
   }
 
@@ -230,6 +251,7 @@ export class GitHubClient {
     const allowStale = options.allowStale !== false;
     if (known && known.remaining <= 0 && known.resetAt > this.now()) {
       if (cached && allowStale) {
+        this.staleResponses++;
         return { ...cached, fromCache: true, stale: true };
       }
       throw new GitHubError('rate-limited', 'GitHub API rate limit exhausted', {
@@ -239,6 +261,7 @@ export class GitHubClient {
 
     try {
       const response = await this.apiPool.run(() => {
+        options.signal?.throwIfAborted();
         this.apiRequestCount++;
         return this.fetchImpl(`${this.apiBase}${path}`, {
           headers: this.apiHeaders(cached ? etag : undefined),
@@ -278,6 +301,7 @@ export class GitHubClient {
       const recoverable =
         wrapped.isRateLimit || wrapped.kind === 'network' || wrapped.kind === 'server';
       if (cached && recoverable && allowStale) {
+        this.staleResponses++;
         return { ...cached, fromCache: true, stale: true };
       }
       throw wrapped;
