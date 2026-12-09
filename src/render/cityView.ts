@@ -4,6 +4,7 @@ import {
   DynamicDrawUsage,
   EdgesGeometry,
   Group,
+  InstancedBufferAttribute,
   InstancedMesh,
   LineBasicMaterial,
   LineSegments,
@@ -15,7 +16,11 @@ import type { Ray } from 'three';
 import type { CityLayout } from '../layout/cityLayout.ts';
 import type { Building, CityModel } from '../model/cityModel.ts';
 import type { HeightScale } from '../model/metrics.ts';
+import { DORMANT_GLOW } from '../model/glow.ts';
 import { buildingHeight } from '../model/metrics.ts';
+import { hashString } from '../util/random.ts';
+import type { WindowUniforms } from './buildingMaterial.ts';
+import { createBuildingMaterial } from './buildingMaterial.ts';
 import { buildingColor, districtColor } from './colors.ts';
 import { BoxPicker } from './picking.ts';
 
@@ -53,6 +58,8 @@ export class CityView {
   private readonly heights: Float32Array;
   private readonly hoverOutline: LineSegments<EdgesGeometry, LineBasicMaterial>;
   private readonly selectOutline: LineSegments<EdgesGeometry, LineBasicMaterial>;
+  private readonly glow: InstancedBufferAttribute;
+  private readonly windowUniforms: WindowUniforms;
   private heightScale: HeightScale;
   private hovered = -1;
   private selected = -1;
@@ -65,9 +72,22 @@ export class CityView {
     const districts = layout.districts;
 
     const unitBox = new BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+    const buildingGeometry = unitBox.clone();
+    const glow = new Float32Array(Math.max(1, buildings.length));
+    const seeds = new Float32Array(Math.max(1, buildings.length));
+    for (const building of buildings) {
+      // Binary files are warehouses: no windows at all.
+      glow[building.id] = building.language.category === 'binary' ? -1 : DORMANT_GLOW;
+      seeds[building.id] = (hashString(building.path) % 4096) / 4096;
+    }
+    this.glow = new InstancedBufferAttribute(glow, 1);
+    buildingGeometry.setAttribute('aGlow', this.glow);
+    buildingGeometry.setAttribute('aSeed', new InstancedBufferAttribute(seeds, 1));
+    const { material, uniforms } = createBuildingMaterial();
+    this.windowUniforms = uniforms;
     this.buildingMesh = new InstancedMesh(
-      unitBox,
-      new MeshStandardMaterial({ roughness: 0.72, metalness: 0.08 }),
+      buildingGeometry,
+      material,
       Math.max(1, buildings.length),
     );
     this.buildingMesh.count = buildings.length;
@@ -75,7 +95,7 @@ export class CityView {
     this.buildingMesh.name = 'buildings';
 
     this.districtMesh = new InstancedMesh(
-      unitBox.clone(),
+      unitBox,
       new MeshStandardMaterial({ roughness: 0.95, metalness: 0 }),
       Math.max(1, districts.length),
     );
@@ -141,6 +161,25 @@ export class CityView {
 
   get currentHeightScale(): HeightScale {
     return this.heightScale;
+  }
+
+  /** Current height of a building in world units. */
+  heightOf(id: number): number {
+    return this.heights[id] ?? 0;
+  }
+
+  /** Share of lit windows per building (negative = no windows). */
+  setGlow(levelFor: (building: Building) => number): void {
+    const array = this.glow.array as Float32Array;
+    for (const building of this.model.buildings) {
+      array[building.id] = building.language.category === 'binary' ? -1 : levelFor(building);
+    }
+    this.glow.needsUpdate = true;
+  }
+
+  /** Overall window brightness (weather and time of day dim or boost it). */
+  setWindowIntensity(intensity: number): void {
+    this.windowUniforms.uWindowIntensity.value = intensity;
   }
 
   setHeightScale(scale: HeightScale): void {
