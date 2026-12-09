@@ -45,9 +45,9 @@ export const ARCHITECTURE_RULES = {
   unusualMinChurn: 200,
   /** Dependency chains shorter than this are not worth a finding. */
   chainMinLength: 4,
-  /** Most findings of one kind, and most files listed per finding. */
+  /** Most findings of one kind, and most files kept per finding (counts stay exact). */
   maxFindingsPerKind: 6,
-  maxFiles: 40,
+  maxFiles: 500,
 } as const;
 
 export type FindingKind =
@@ -594,8 +594,12 @@ export function analyzeArchitecture(input: ArchitectureInput): ArchitectureRepor
     const involved = [...new Set(examples.flat())];
     // Go forbids cycles between packages: between folders they mean nested packages.
     const goOnly = involved.length > 0 && involved.every((path) => path.endsWith('.go'));
+    // A package and its own sub-folders are often one component split for tidiness.
+    const nested = ids.every((id) =>
+      ids.some((other) => other === id || id.startsWith(`${other}/`) || other.startsWith(`${id}/`)),
+    );
     return finding('module-cycle', loop.join(' → '), {
-      severity: goOnly ? 'low' : ids.length >= 3 ? 'high' : 'medium',
+      severity: goOnly ? 'low' : ids.length >= 3 && !nested ? 'high' : 'medium',
       basis: 'measured',
       modules: ids,
       chain: loop,

@@ -44,7 +44,7 @@ export const DEFAULT_GRAPH: GraphOptions = {
   minWidth: 520,
   rowGap: 92,
   columnGap: 74,
-  margin: 44,
+  margin: 64,
   maxNodes: 48,
 };
 

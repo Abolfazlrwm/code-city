@@ -70,6 +70,8 @@ import { reducedMotion, setMotionMode } from '../render/motion.ts';
 import type { SettingsState } from '../ui/settingsDialog.ts';
 import { SettingsDialog } from '../ui/settingsDialog.ts';
 import { CityScene } from './cityScene.ts';
+import type { ExplorerTarget } from './explorerControl.ts';
+import { ExplorerControl } from './explorerControl.ts';
 import { loadActivity, planActivityBudget } from './loadActivity.ts';
 import { loadAnalysis } from './loadAnalysis.ts';
 import { loadCiStatus } from './loadCi.ts';
@@ -150,6 +152,8 @@ interface LoadedCity {
   readonly age: AgeInfo;
   /** When the gallery snapshot was taken (null for cities loaded live). */
   readonly snapshotDate: string | null;
+  /** When this city's data was loaded into the page (epoch ms). */
+  readonly loadedAt: number;
   /** Files deleted since the age probe; they stand as ruins. */
   readonly ghosts: readonly TreeFile[];
   readonly notes: {
@@ -196,6 +200,7 @@ export class App {
   private readonly welcome: WelcomeCard;
   private readonly insights: InsightsPanel;
   private insightsOpen = false;
+  private readonly explorer: ExplorerControl;
   private readonly insightsCache = new WeakMap<
     LoadedCity,
     { deps: readonly unknown[]; value: CityInsights }
@@ -477,6 +482,24 @@ export class App {
     if (header) chrome.observe(header);
     chrome.observe(this.timeBar.element);
     this.scene = new CityScene(viewport);
+    this.explorer = new ExplorerControl({
+      mount: (element) => {
+        root.append(element);
+      },
+      scene: this.scene,
+      target: () => this.explorerTarget(),
+      onToggle: (open, restoreFocus) => {
+        this.summary.setActionExpanded('architecture', open, this.explorer.elementId);
+        if (open) {
+          if (this.tour) this.endTour(false);
+          this.closeInsights();
+          if (compactLayout()) this.setPanelOpen(false);
+        } else if (restoreFocus) {
+          this.summary.focusAction('architecture');
+        }
+      },
+      compact: compactLayout,
+    });
     this.scene.stage.controls.addEventListener('start', () => {
       this.pauseTour();
     });
@@ -486,6 +509,7 @@ export class App {
     this.scene.onSelect = (instance, building) => {
       if (this.tour) this.endTour(false, false);
       this.showSelection(this.cityOf(instance), building);
+      this.explorer.reveal(building?.fileCount === 1 ? building.path : null);
     };
     this.scene.stage.onContextChange((available) => {
       if (available) {
@@ -578,7 +602,8 @@ export class App {
       )
     )
       this.pauseTour();
-    if (this.tour && ['reset', 'time', 'find'].includes(action)) this.endTour(false);
+    if (this.tour && ['reset', 'time', 'find', 'architecture'].includes(action))
+      this.endTour(false);
     const [city] = this.cities;
     switch (action) {
       case 'search':
@@ -608,6 +633,10 @@ export class App {
       case 'insights':
         if (!city) return;
         this.toggleInsights();
+        break;
+      case 'architecture':
+        if (!city) return;
+        this.explorer.toggle();
         break;
       case 'settings':
         this.openSettings();
@@ -801,6 +830,7 @@ export class App {
     }
     this.summary.hide();
     this.closeInsights();
+    this.explorer.close();
     this.onboarding.stop();
     this.compareCard.hide();
     this.selection.hide();
@@ -860,6 +890,7 @@ export class App {
   private openGallery(): void {
     this.panel.hidden = true;
     this.closeInsights();
+    this.explorer.close();
     this.onboarding.stop();
     this.scene.setCovered(true);
     this.welcome.hide();
@@ -1023,6 +1054,7 @@ export class App {
     if (selected) {
       this.showSelection(selected, selected.instance?.selectedBuilding ?? null);
     }
+    this.explorer.refresh();
     this.updateTitle();
   }
 
@@ -1179,6 +1211,7 @@ export class App {
       instance: null,
       age: frozen?.age ?? compareWithProbe(data.tree.files, data.probe),
       snapshotDate: frozen?.snapshotDate ?? null,
+      loadedAt: Date.now(),
       notes: {
         base,
         activity: () => t('load.activity'),
@@ -1221,6 +1254,7 @@ export class App {
 
   /** Single-city mode: one city with the full summary card. */
   private presentCity(city: LoadedCity): void {
+    this.explorer.close();
     this.setPanelOpen(false);
     this.compareCard.hide();
     const layout = this.layoutOf(city.model);
@@ -1280,6 +1314,14 @@ export class App {
           },
         },
         {
+          id: 'architecture',
+          label: t('arch.button'),
+          title: t('arch.buttonTitle'),
+          onClick: () => {
+            this.explorer.toggle();
+          },
+        },
+        {
           id: 'compare',
           label: t('compare.button'),
           title: t('compare.title'),
@@ -1309,6 +1351,7 @@ export class App {
     });
     this.summary.setCi(city.ci);
     this.summary.setActionExpanded('insights', this.insightsOpen, this.insights.element.id);
+    this.summary.setActionExpanded('architecture', this.explorer.open, this.explorer.elementId);
     this.refreshNotes(city);
     this.refreshInsights();
   }
@@ -1331,6 +1374,11 @@ export class App {
     return [
       { target: () => null, title: 'coach.city.title', body: 'coach.city.body' },
       { target: action('insights'), title: 'coach.insights.title', body: 'coach.insights.body' },
+      {
+        target: action('architecture'),
+        title: 'coach.architecture.title',
+        body: 'coach.architecture.body',
+      },
       { target: action('tour'), title: 'coach.tour.title', body: 'coach.tour.body' },
       { target: action('card'), title: 'coach.share.title', body: 'coach.share.body' },
       {
@@ -1339,6 +1387,26 @@ export class App {
         body: 'coach.settings.body',
       },
     ];
+  }
+
+  /** The architecture explorer describes a single city as it is today. */
+  private explorerTarget(): ExplorerTarget | null {
+    const city = this.insightsCity();
+    if (!city?.instance) return null;
+    const snapshot = city.snapshotDate === null ? Number.NaN : Date.parse(city.snapshotDate);
+    return {
+      instance: city.instance,
+      city: {
+        repo: city.data.info.fullName,
+        date: Number.isFinite(snapshot) ? snapshot : city.loadedAt,
+        snapshot: city.snapshotDate !== null,
+        model: city.model,
+        layout: city.instance.layout,
+        files: city.data.tree.files,
+        analysis: city.analysis && !city.analysis.failed ? city.analysis : null,
+        activity: city.activity,
+      },
+    };
   }
 
   /** The insights panel belongs to a single city shown as it is today. */
@@ -1357,6 +1425,7 @@ export class App {
     if (this.timeTravel) this.exitTimeTravel();
     const city = this.insightsCity();
     if (!city) return;
+    this.explorer.close();
     this.insightsOpen = true;
     this.renderInsights(city);
     this.summary.setActionExpanded('insights', true, this.insights.element.id);
@@ -1424,6 +1493,7 @@ export class App {
 
   /** Compare mode: two cities side by side on one stage, with a comparison table. */
   private presentCompare(): void {
+    this.explorer.close();
     this.setPanelOpen(false);
     this.summary.hide();
     this.closeInsights();
@@ -1533,6 +1603,7 @@ export class App {
       // A building selected while data was loading gets the new details.
       this.showSelection(city, city.instance?.selectedBuilding ?? null);
       this.refreshInsights();
+      this.explorer.refresh();
     }
   }
 
@@ -1652,6 +1723,7 @@ export class App {
     this.onboarding.stop();
     this.selection.hide();
     this.closeInsights();
+    this.explorer.close();
     this.panel.hidden = true;
     this.tour = {
       stops,
@@ -2038,6 +2110,7 @@ export class App {
     }
     this.pendingHistory = city;
     this.closeInsights();
+    this.explorer.close();
     this.onboarding.stop();
     this.summary.setActionBusy('time', true);
     try {
