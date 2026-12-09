@@ -41,6 +41,10 @@ describe('buildCityModel', () => {
     );
     // Big files are never merged.
     expect(model.buildingByPath.get('big/one.ts')?.fileCount).toBe(1);
+    // Every original path maps to the building that represents it.
+    expect(model.buildingForFile.get('small/f0.ts')).toBe(block);
+    expect(model.buildingForFile.get('big/two.ts')?.path).toBe('big/two.ts');
+    expect(model.buildingForFile.size).toBe(files.length);
   });
 
   it('keeps sizes intact when merging', () => {

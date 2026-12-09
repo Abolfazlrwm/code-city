@@ -38,6 +38,8 @@ export interface CityModel {
   /** Folder hierarchy over building paths (single-child chains collapsed). */
   readonly tree: DirNode;
   readonly buildingByPath: ReadonlyMap<string, Building>;
+  /** Building for every original file path, including files merged into blocks. */
+  readonly buildingForFile: ReadonlyMap<string, Building>;
   /** Files in the repository before any aggregation. */
   readonly totalFiles: number;
   /** Files merged into blocks because of the building cap. */
@@ -148,6 +150,7 @@ export function buildCityModel(
     });
   });
 
+  const buildingForFile = new Map<string, Building>(buildings.map((b) => [b.path, b]));
   for (const [dir, list] of aggregation) {
     const members = list.map((index) => files[index]).filter((file) => file !== undefined);
     const size = members.reduce((sum, file) => sum + file.size, 0);
@@ -164,7 +167,7 @@ export function buildCityModel(
     }
     const dominant = [...languages.values()].sort((a, b) => b.count - a.count)[0];
     const path = dir === '' ? '…' : `${dir}/…`;
-    buildings.push({
+    const block: Building = {
       id: buildings.length,
       path,
       name: '…',
@@ -177,7 +180,11 @@ export function buildCityModel(
       // A block is as tall as an average member, not the sum of them.
       lines: Math.round(lines / Math.max(1, members.length)),
       linesExact: false,
-    });
+    };
+    buildings.push(block);
+    for (const file of members) {
+      buildingForFile.set(file.path, block);
+    }
   }
 
   const tree = collapseSingleChildChains(buildFileTree(buildings.map((b) => b.path)));
@@ -186,6 +193,7 @@ export function buildCityModel(
     buildings,
     tree,
     buildingByPath: new Map(buildings.map((b) => [b.path, b])),
+    buildingForFile,
     totalFiles: files.length,
     aggregatedFiles: merged.size,
   };
