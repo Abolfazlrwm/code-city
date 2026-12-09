@@ -81,6 +81,27 @@ describe('GitHubClient.request', () => {
     expect(client.networkRequests).toBe(1);
   });
 
+  it('revalidates expiring entries on demand, but never SHA-addressed ones', async () => {
+    let time = NOW;
+    const { fetch, calls } = fakeFetch(() => jsonResponse({ ok: 1 }, { headers: rateHeaders(59) }));
+    const client = makeClient(fetch, { now: () => time });
+    await client.request('/repos/a/b', { ttlMs: 60_000 });
+    await client.request('/repos/a/b/git/trees/abc', { ttlMs: Number.POSITIVE_INFINITY });
+    time += 1000;
+    client.revalidate();
+    time += 1;
+    await client.request('/repos/a/b', { ttlMs: 60_000 });
+    await client.request('/repos/a/b/git/trees/abc', { ttlMs: Number.POSITIVE_INFINITY });
+    expect(calls.map((call) => call.url.replace('https://api.github.com', ''))).toEqual([
+      '/repos/a/b',
+      '/repos/a/b/git/trees/abc',
+      '/repos/a/b',
+    ]);
+    // What was just fetched again is fresh.
+    await client.request('/repos/a/b', { ttlMs: 60_000 });
+    expect(calls).toHaveLength(3);
+  });
+
   it('sends only CORS-simple headers without a token', async () => {
     const { fetch, calls } = fakeFetch(() => jsonResponse({}));
     await makeClient(fetch).request('/repos/a/b', { ttlMs: 0 });

@@ -108,6 +108,8 @@ export class GitHubClient {
   private token: string | null = null;
   private latestRateLimit: RateLimitInfo | null = null;
   private apiRequestCount = 0;
+  /** Entries with a lifetime stored before this moment must be revalidated (see revalidate). */
+  private revalidateBefore = Number.NEGATIVE_INFINITY;
 
   constructor(options: GitHubClientOptions) {
     this.cache = options.cache;
@@ -153,12 +155,25 @@ export class GitHubClient {
     };
   }
 
+  /**
+   * Treat everything cached until now with a limited lifetime as stale: the
+   * next requests revalidate it (repository metadata, commit lists). Data
+   * addressed by SHA never changes and stays cached.
+   */
+  revalidate(): void {
+    this.revalidateBefore = this.now();
+  }
+
   /** GET an API path (e.g. `/repos/o/n`) through the cache. */
   async request<T>(path: string, options: RequestOptions<T>): Promise<ApiResult<T>> {
     options.signal?.throwIfAborted();
     const key = `api:${path}`;
     const cached = this.cache.get<CachedPayload<T>>(key);
-    if (cached && this.now() - cached.storedAt < options.ttlMs) {
+    const fresh =
+      cached !== undefined &&
+      (options.ttlMs === Number.POSITIVE_INFINITY ||
+        (this.now() - cached.storedAt < options.ttlMs && cached.storedAt > this.revalidateBefore));
+    if (cached && fresh) {
       return { ...cached.value, fromCache: true, stale: false };
     }
     const signal = options.signal;
