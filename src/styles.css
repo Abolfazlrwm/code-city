@@ -462,6 +462,42 @@ a:focus-visible {
   overflow-wrap: anywhere;
 }
 
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.toggle::before {
+  content: '';
+  width: 26px;
+  height: 14px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 18%)
+    radial-gradient(circle at 7px 50%, #fff 0 5px, transparent 5.5px);
+  transition: background 0.15s;
+}
+
+.toggle[aria-pressed='true'] {
+  color: var(--text);
+}
+
+.toggle[aria-pressed='true']::before {
+  background: var(--accent) radial-gradient(circle at 19px 50%, #1a1405 0 5px, transparent 5.5px);
+}
+
+.toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 /* ---------- Tooltip ---------- */
 
 .tooltip {

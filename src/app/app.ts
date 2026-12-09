@@ -1,3 +1,5 @@
+import { buildDependencyGraph } from '../analysis/dependencyGraph.ts';
+import { ImportResolver } from '../analysis/resolve.ts';
 import { browserStorage, TieredCache } from '../github/cache.ts';
 import { GitHubClient } from '../github/client.ts';
 import type { RepoRef } from '../github/repoRef.ts';
@@ -5,6 +7,7 @@ import { formatRepo, parseRepoInput, sameRepo } from '../github/repoRef.ts';
 import type { StringKey } from '../i18n/en.ts';
 import { t, tn } from '../i18n/i18n.ts';
 import { DEFAULT_LAYOUT, layoutCity } from '../layout/cityLayout.ts';
+import { NO_ACTIVITY } from '../model/activity.ts';
 import type { Building, CityModel } from '../model/cityModel.ts';
 import { buildCityModel, DEFAULT_MAX_BUILDINGS } from '../model/cityModel.ts';
 import type { HeightScale } from '../model/metrics.ts';
@@ -19,6 +22,8 @@ import { SummaryCard } from '../ui/summaryCard.ts';
 import { TokenDialog } from '../ui/tokenDialog.ts';
 import { CityScene } from './cityScene.ts';
 import { loadActivity, planActivityBudget } from './loadActivity.ts';
+import type { AnalysisResult } from './loadAnalysis.ts';
+import { loadAnalysis } from './loadAnalysis.ts';
 import type { LoadStep, RepoData } from './loadRepository.ts';
 import { loadRepository } from './loadRepository.ts';
 import { loadPreferences, savePreferences } from './preferences.ts';
@@ -53,6 +58,7 @@ interface LoadedCity {
 
 /** Top-level controller: owns the GitHub client, the 3D scene and the UI chrome. */
 export class App {
+  private readonly cache = new TieredCache({ storage: browserStorage() });
   private readonly client: GitHubClient;
   /** Exposed for debugging and tests. */
   readonly scene: CityScene;
@@ -68,7 +74,7 @@ export class App {
   private city: LoadedCity | null = null;
 
   constructor(root: HTMLElement) {
-    this.client = new GitHubClient({ cache: new TieredCache({ storage: browserStorage() }) });
+    this.client = new GitHubClient({ cache: this.cache });
 
     this.input = h('input', {
       class: 'text-input repo-input',
@@ -165,6 +171,7 @@ export class App {
     this.scene.onSelect = (building) => {
       this.showSelection(building);
     };
+    this.scene.setRoadsVisible(this.preferences.roads);
   }
 
   start(): void {
@@ -273,6 +280,12 @@ export class App {
         onHeightScale: (scale) => {
           this.setHeightScale(scale);
         },
+        roadsVisible: this.preferences.roads,
+        onRoadsVisible: (visible) => {
+          this.preferences.roads = visible;
+          savePreferences(this.preferences);
+          this.scene.setRoadsVisible(visible);
+        },
       });
       document.title = `${data.info.fullName} · ${t('app.name')}`;
 
@@ -283,27 +296,63 @@ export class App {
       if (model.aggregatedFiles > 0) {
         baseNotes.push(t('city.blocks', { count: model.aggregatedFiles }));
       }
-      this.summary.setNotes([...baseNotes, t('load.activity')]);
+      // Commit activity (API) and source analysis (raw downloads) run side by side.
+      let activityNote = t('load.activity');
+      let analysisNote = t('load.analysis', { done: 0, total: '…' });
+      let requestsNote = '';
+      const refreshNotes = () => {
+        this.summary.setNotes(
+          [...baseNotes, activityNote, analysisNote, requestsNote].filter((note) => note !== ''),
+        );
+      };
+      refreshNotes();
 
-      const activity = await loadActivity(
+      const activityTask = loadActivity(
         this.client,
         data.ref,
         data.recentCommits,
         planActivityBudget(this.client.rateLimit, this.client.hasToken),
         signal,
-      );
-      if (cancelled()) {
-        return;
-      }
-      this.scene.setActivity(activity.data);
-      const requests = data.apiRequests + activity.apiRequests;
-      this.summary.setNotes([
-        ...baseNotes,
-        t(activity.truncated ? 'load.activityPartial' : 'load.activityDone', {
+      ).then((activity) => {
+        if (cancelled()) {
+          return;
+        }
+        this.scene.setActivity(activity.data);
+        // A building selected while activity was loading gets its "last change" now.
+        this.showSelection(this.scene.selectedBuilding);
+        const requests = data.apiRequests + activity.apiRequests;
+        activityNote = t(activity.truncated ? 'load.activityPartial' : 'load.activityDone', {
           count: activity.data.sampledCommits,
-        }),
-        requests === 0 ? t('load.cached') : tn('summary.requests', requests),
-      ]);
+        });
+        requestsNote = requests === 0 ? t('load.cached') : tn('summary.requests', requests);
+        refreshNotes();
+      });
+
+      const analysisTask = loadAnalysis({
+        client: this.client,
+        cache: this.cache,
+        repo: data.ref,
+        commitSha: data.head.sha,
+        files: data.tree.files,
+        model,
+        activity: NO_ACTIVITY,
+        signal,
+        onProgress: (done, total) => {
+          if (!cancelled()) {
+            analysisNote = t('load.analysis', { done, total });
+            refreshNotes();
+          }
+        },
+      }).then((analysis) => {
+        if (cancelled()) {
+          return;
+        }
+        analysisNote = this.applyAnalysis(data, model, analysis);
+        this.showSelection(this.scene.selectedBuilding);
+        refreshNotes();
+      });
+
+      await Promise.all([activityTask, analysisTask]);
     } catch (error) {
       if (cancelled()) {
         return;
@@ -317,6 +366,31 @@ export class App {
         void this.load(ref);
       });
     }
+  }
+
+  /** Use exact line counts and build the dependency roads; returns a summary note. */
+  private applyAnalysis(data: RepoData, model: CityModel, analysis: AnalysisResult): string {
+    if (analysis.analyses.size === 0 && analysis.failed > 0) {
+      return t('load.analysisFailed');
+    }
+    for (const [path, fileAnalysis] of analysis.analyses) {
+      const building = model.buildingByPath.get(path);
+      if (building?.fileCount === 1) {
+        building.lines = fileAnalysis.lines;
+        building.linesExact = true;
+      }
+    }
+    const resolver = new ImportResolver({
+      paths: data.tree.files.map((file) => file.path),
+      goModules: analysis.goModules,
+      jsPackages: analysis.jsPackages,
+    });
+    const graph = buildDependencyGraph(model, analysis.analyses, resolver);
+    this.scene.refreshHeights();
+    this.scene.setDependencies(graph);
+    return graph.edges.length === 0
+      ? t('roads.none')
+      : t('roads.summary', { edges: graph.edges.length, files: analysis.analyses.size });
   }
 
   private showSelection(building: Building | null): void {

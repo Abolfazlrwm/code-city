@@ -13,6 +13,8 @@ export interface SummaryOptions {
   readonly model: CityModel;
   readonly heightScale: HeightScale;
   readonly onHeightScale: (scale: HeightScale) => void;
+  readonly roadsVisible: boolean;
+  readonly onRoadsVisible: (visible: boolean) => void;
 }
 
 const HEIGHT_LABELS: Record<HeightScale, StringKey> = {
@@ -113,6 +115,24 @@ export class SummaryCard {
         { class: 'control-row' },
         h('span', { class: 'control-label', text: t('height.label') }),
         heightGroup,
+      ),
+      h(
+        'div',
+        { class: 'control-row' },
+        h('button', {
+          class: 'toggle',
+          text: t('roads.toggle'),
+          title: t('roads.legend'),
+          attrs: { type: 'button', 'aria-pressed': String(options.roadsVisible) },
+          on: {
+            click: (event) => {
+              const button = event.currentTarget as HTMLButtonElement;
+              const visible = button.getAttribute('aria-pressed') !== 'true';
+              button.setAttribute('aria-pressed', String(visible));
+              options.onRoadsVisible(visible);
+            },
+          },
+        }),
       ),
       this.notes,
     );

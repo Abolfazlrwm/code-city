@@ -6,10 +6,11 @@ import { HEIGHT_SCALES } from '../model/metrics.ts';
 /** Non-sensitive UI preferences remembered between visits. */
 export interface Preferences {
   heightScale: HeightScale;
+  roads: boolean;
 }
 
 const KEY = 'codecity:prefs';
-const DEFAULTS: Preferences = { heightScale: 'sqrt' };
+const DEFAULTS: Preferences = { heightScale: 'sqrt', roads: true };
 
 export function loadPreferences(storage: KeyValueStorage | null = browserStorage()): Preferences {
   try {
@@ -17,10 +18,12 @@ export function loadPreferences(storage: KeyValueStorage | null = browserStorage
     if (!raw) {
       return { ...DEFAULTS };
     }
-    const scale = (JSON.parse(raw) as Partial<Preferences>).heightScale;
+    const parsed = JSON.parse(raw) as Partial<Preferences>;
+    const scale = parsed.heightScale;
     return {
       heightScale:
         scale !== undefined && HEIGHT_SCALES.includes(scale) ? scale : DEFAULTS.heightScale,
+      roads: typeof parsed.roads === 'boolean' ? parsed.roads : DEFAULTS.roads,
     };
   } catch {
     return { ...DEFAULTS };

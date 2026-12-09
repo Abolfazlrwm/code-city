@@ -111,6 +111,13 @@ export const en = {
   'load.activity': 'Reading recent commit activity…',
   'load.activityDone': 'Activity from {count} sampled commits',
   'load.activityPartial': 'Activity is partial: the API quota ran low',
+  'load.analysis': 'Reading source files for exact lines and imports… {done}/{total}',
+  'load.analysisFailed':
+    'Source files could not be downloaded from raw.githubusercontent.com, so heights are estimated from file sizes.',
+  'roads.toggle': 'Dependency roads',
+  'roads.summary': '{edges} dependency roads from {files} analyzed files',
+  'roads.none': 'No imports between files of this repository were found in the analyzed files.',
+  'roads.legend': 'Roads run from the importing file (cyan) to the imported one (amber).',
 } as const;
 
 export type StringKey = keyof typeof en;
