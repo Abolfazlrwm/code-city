@@ -81,12 +81,7 @@ export function parseSession(hash: string): SessionLink | null {
   const id = params.get('session') ?? '';
   if (!/^[a-z0-9]{6,64}$/.test(id)) return null;
   const relay = params.get('relay');
-  let url: URL | null = null;
-  try {
-    url = relay === null ? null : new URL(relay);
-  } catch {
-    url = null;
-  }
+  const url = relay === null || !URL.canParse(relay) ? null : new URL(relay);
   return {
     id,
     relay: url && (url.protocol === 'wss:' || url.protocol === 'ws:') ? url.href : null,
