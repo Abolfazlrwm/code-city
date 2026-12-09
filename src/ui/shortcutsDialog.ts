@@ -9,6 +9,7 @@ const SHORTCUTS: readonly (readonly [keys: readonly string[], action: StringKey]
   [['I'], 'shortcuts.insights'],
   [['A'], 'shortcuts.architecture'],
   [['Q'], 'shortcuts.quests'],
+  [['C'], 'shortcuts.timeline'],
   [['S'], 'shortcuts.settings'],
   [['J'], 'tour.keys'],
   [['Esc'], 'shortcuts.escape'],

@@ -10,7 +10,10 @@ export interface TimelineCommit {
   readonly fix: boolean;
   /** Files it touched; null when its file list was not fetched (to save API requests). */
   readonly files: readonly CommitFile[] | null;
-  /** Position on the time axis, 0 (oldest) to 1 (newest). */
+  /**
+   * Position on the axis, 0 (oldest) to 1 (newest): mostly by order, so busy
+   * days do not pile up, with a quarter by time, so quiet weeks still show.
+   */
   readonly at: number;
 }
 
@@ -63,10 +66,11 @@ export function buildTimeline(
   const start = ordered[0]?.date ?? 0;
   const end = ordered[ordered.length - 1]?.date ?? 0;
   const span = Math.max(1, end - start);
+  const last = Math.max(1, ordered.length - 1);
   return {
-    commits: ordered.map((commit) => ({
+    commits: ordered.map((commit, index) => ({
       ...commit,
-      at: ordered.length === 1 ? 1 : (commit.date - start) / span,
+      at: ordered.length === 1 ? 1 : 0.75 * (index / last) + 0.25 * ((commit.date - start) / span),
     })),
     start,
     end,

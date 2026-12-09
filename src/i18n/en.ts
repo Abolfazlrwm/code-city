@@ -926,6 +926,36 @@ export const en = {
   'quest.chain.done':
     'You followed {steps} files of a chain {length} files long. A change in {last} can ripple all the way up to {first}.',
   'shortcuts.quests': 'City quests',
+  'timeline.button': 'Commits',
+  'timeline.buttonTitle': 'Commit timeline: replay recent commits on the city (C)',
+  'timeline.eyebrow': 'Commit timeline',
+  'timeline.close': 'Close the commit timeline',
+  'timeline.summary': '{sampled} of {total} recent commits with file lists · {from} – {to}',
+  'timeline.none': 'No commit history has been loaded for this city yet.',
+  'timeline.noneSnapshot':
+    'This gallery snapshot was made before commits were kept. Build the city live to see them.',
+  'timeline.play': 'Replay',
+  'timeline.pause': 'Pause',
+  'timeline.recent': 'All recent changes',
+  'timeline.recentTitle': 'Light up every file changed in the sampled commits',
+  'timeline.recentNote.one': '{count} file changed in the sampled commits is lit.',
+  'timeline.recentNote.other': '{count} files changed in the sampled commits are lit.',
+  'timeline.files.one': '{count} file',
+  'timeline.files.other': '{count} files',
+  'timeline.lines': '{count} lines changed',
+  'timeline.unsampled':
+    'File list not fetched: Code City samples commit details to save API requests.',
+  'timeline.fix': 'Bug fix',
+  'timeline.status.added': 'added',
+  'timeline.status.removed': 'removed',
+  'timeline.status.renamed': 'renamed',
+  'timeline.more': '+{count} more',
+  'timeline.label': 'Recent commits, oldest to newest',
+  'timeline.by': 'by {author}',
+  'timeline.lit.one': '{count} of its files stands in the city and is lit.',
+  'timeline.lit.other': '{count} of its files stand in the city and are lit.',
+  'timeline.pick': 'Select a commit to light up the files it changed.',
+  'shortcuts.timeline': 'Commit timeline',
 } as const;
 
 export type StringKey = keyof typeof en;

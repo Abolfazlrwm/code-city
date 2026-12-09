@@ -74,6 +74,8 @@ import type { ExplorerTarget } from './explorerControl.ts';
 import { ExplorerControl } from './explorerControl.ts';
 import type { QuestTarget } from './questControl.ts';
 import { QuestControl } from './questControl.ts';
+import type { TimelineTarget } from './timelineControl.ts';
+import { TimelineControl } from './timelineControl.ts';
 import { loadActivity, planActivityBudget } from './loadActivity.ts';
 import { loadAnalysis } from './loadAnalysis.ts';
 import { loadCiStatus } from './loadCi.ts';
@@ -204,6 +206,7 @@ export class App {
   private insightsOpen = false;
   private readonly explorer: ExplorerControl;
   private readonly quests: QuestControl;
+  private readonly timeline: TimelineControl;
   private readonly insightsCache = new WeakMap<
     LoadedCity,
     { deps: readonly unknown[]; value: CityInsights }
@@ -516,6 +519,7 @@ export class App {
         this.summary.setActionExpanded('quests', open, this.quests.elementId);
         if (open) {
           if (this.tour) this.endTour(false);
+          this.timeline.close();
           if (compactLayout()) {
             this.setPanelOpen(false);
             this.closeInsights();
@@ -523,6 +527,28 @@ export class App {
           }
         } else if (restoreFocus) {
           this.summary.focusAction('quests');
+        }
+      },
+    });
+    this.timeline = new TimelineControl({
+      mount: (element) => {
+        root.append(element);
+      },
+      scene: this.scene,
+      target: () => this.timelineTarget(),
+      onToggle: (open, restoreFocus) => {
+        this.summary.setActionExpanded('timeline', open, this.timeline.elementId);
+        if (open) {
+          if (this.tour) this.endTour(false);
+          // Both live along the bottom edge.
+          this.quests.close();
+          if (compactLayout()) {
+            this.setPanelOpen(false);
+            this.closeInsights();
+            this.explorer.close();
+          }
+        } else if (restoreFocus) {
+          this.summary.focusAction('timeline');
         }
       },
     });
@@ -629,7 +655,10 @@ export class App {
       )
     )
       this.pauseTour();
-    if (this.tour && ['reset', 'time', 'find', 'architecture', 'quests'].includes(action))
+    if (
+      this.tour &&
+      ['reset', 'time', 'find', 'architecture', 'quests', 'timeline'].includes(action)
+    )
       this.endTour(false);
     const [city] = this.cities;
     switch (action) {
@@ -668,6 +697,10 @@ export class App {
       case 'quests':
         if (!city) return;
         this.quests.toggle();
+        break;
+      case 'timeline':
+        if (!city) return;
+        this.timeline.toggle();
         break;
       case 'settings':
         this.openSettings();
@@ -863,6 +896,7 @@ export class App {
     this.closeInsights();
     this.explorer.close();
     this.quests.close();
+    this.timeline.close();
     this.onboarding.stop();
     this.compareCard.hide();
     this.selection.hide();
@@ -924,6 +958,7 @@ export class App {
     this.closeInsights();
     this.explorer.close();
     this.quests.close();
+    this.timeline.close();
     this.onboarding.stop();
     this.scene.setCovered(true);
     this.welcome.hide();
@@ -1089,6 +1124,7 @@ export class App {
     }
     this.explorer.refresh();
     this.quests.refresh();
+    this.timeline.refresh();
     this.updateTitle();
   }
 
@@ -1290,6 +1326,7 @@ export class App {
   private presentCity(city: LoadedCity): void {
     this.explorer.close();
     this.quests.close();
+    this.timeline.close();
     this.setPanelOpen(false);
     this.compareCard.hide();
     const layout = this.layoutOf(city.model);
@@ -1365,6 +1402,14 @@ export class App {
           },
         },
         {
+          id: 'timeline',
+          label: t('timeline.button'),
+          title: t('timeline.buttonTitle'),
+          onClick: () => {
+            this.timeline.toggle();
+          },
+        },
+        {
           id: 'compare',
           label: t('compare.button'),
           title: t('compare.title'),
@@ -1396,6 +1441,7 @@ export class App {
     this.summary.setActionExpanded('insights', this.insightsOpen, this.insights.element.id);
     this.summary.setActionExpanded('architecture', this.explorer.open, this.explorer.elementId);
     this.summary.setActionExpanded('quests', this.quests.open, this.quests.elementId);
+    this.summary.setActionExpanded('timeline', this.timeline.open, this.timeline.elementId);
     this.refreshNotes(city);
     this.refreshInsights();
   }
@@ -1459,6 +1505,23 @@ export class App {
     if (!target) return null;
     const { repo, model, files, analysis, activity } = target.city;
     return { instance: target.instance, city: { repo, model, files, analysis, activity } };
+  }
+
+  /** The commit timeline lights up today's city. */
+  private timelineTarget(): TimelineTarget | null {
+    const city = this.insightsCity();
+    const instance = city?.instance;
+    if (!city || !instance) return null;
+    return {
+      instance,
+      city: {
+        repo: city.data.info.fullName,
+        snapshot: city.snapshotDate !== null,
+        activity: city.activity,
+        recent: city.data.recentCommits,
+        exists: (path) => instance.model.buildingByPath.get(path)?.atHead === true,
+      },
+    };
   }
 
   /** The insights panel belongs to a single city shown as it is today. */
@@ -1547,6 +1610,7 @@ export class App {
   private presentCompare(): void {
     this.explorer.close();
     this.quests.close();
+    this.timeline.close();
     this.setPanelOpen(false);
     this.summary.hide();
     this.closeInsights();
@@ -1658,6 +1722,7 @@ export class App {
       this.refreshInsights();
       this.explorer.refresh();
       this.quests.refresh();
+      this.timeline.refresh();
     }
   }
 
@@ -1779,6 +1844,7 @@ export class App {
     this.closeInsights();
     this.explorer.close();
     this.quests.close();
+    this.timeline.close();
     this.panel.hidden = true;
     this.tour = {
       stops,
@@ -2167,6 +2233,7 @@ export class App {
     this.closeInsights();
     this.explorer.close();
     this.quests.close();
+    this.timeline.close();
     this.onboarding.stop();
     this.summary.setActionBusy('time', true);
     try {

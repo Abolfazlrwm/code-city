@@ -5,6 +5,7 @@ export type ShortcutAction =
   | 'insights'
   | 'architecture'
   | 'quests'
+  | 'timeline'
   | 'settings'
   | 'tour'
   | 'gallery'
@@ -79,6 +80,7 @@ const BY_KEY: Readonly<Record<string, ShortcutAction>> = {
   i: 'insights',
   a: 'architecture',
   q: 'quests',
+  c: 'timeline',
   s: 'settings',
   j: 'tour',
   g: 'gallery',

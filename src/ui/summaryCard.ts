@@ -27,6 +27,9 @@ const ACTION_ICONS: Record<string, IconName> = {
   compare: 'compare',
   live: 'arrow',
   insights: 'chart',
+  architecture: 'network',
+  quests: 'spark',
+  timeline: 'commit',
 };
 
 const LAUNCH_CLASSES: Record<string, string> = {

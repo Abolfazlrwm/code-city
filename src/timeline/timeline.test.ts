@@ -70,8 +70,25 @@ describe('buildTimeline', () => {
     expect(timeline.commits.find((commit) => commit.sha === 'c4')?.files).toHaveLength(2);
   });
 
-  it('places commits on a 0–1 axis', () => {
-    expect(timeline.commits.map((commit) => commit.at)).toEqual([0, 1 / 3, 2 / 3, 1]);
+  it('places commits on a 0–1 axis, mostly by order', () => {
+    const at = timeline.commits.map((commit) => commit.at);
+    expect(at[0]).toBe(0);
+    expect(at[3]).toBe(1);
+    // Evenly spaced days: order and time agree.
+    expect(at[1]).toBeCloseTo(1 / 3);
+    const bunched = buildTimeline(null, [
+      { sha: 'a', treeSha: '', message: 'a', date: new Date(T0).toISOString(), author: '' },
+      { sha: 'b', treeSha: '', message: 'b', date: new Date(T0 + 1000).toISOString(), author: '' },
+      {
+        sha: 'c',
+        treeSha: '',
+        message: 'c',
+        date: new Date(T0 + 30 * DAY).toISOString(),
+        author: '',
+      },
+    ]);
+    // Two commits a second apart still stand well apart.
+    expect((bunched.commits[1]?.at ?? 0) - (bunched.commits[0]?.at ?? 0)).toBeGreaterThan(0.3);
   });
 
   it('handles cities without activity', () => {
