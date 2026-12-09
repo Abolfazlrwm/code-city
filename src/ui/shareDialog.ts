@@ -1,5 +1,5 @@
 import type { SnippetFormat } from '../export/badge.ts';
-import { embedSnippet } from '../export/badge.ts';
+import { embedSnippet, iframeSnippet } from '../export/badge.ts';
 import { t } from '../i18n/i18n.ts';
 import { h, icon, replaceChildren } from './dom.ts';
 
@@ -20,6 +20,15 @@ export interface ShareContent {
   readonly url: string;
   /** Null for comparisons: a badge describes one repository. */
   readonly badge: ShareBadge | null;
+  /** The interactive city for other websites. */
+  readonly embed: {
+    /** The city in embed mode (`?embed`). */
+    readonly url: string;
+    /** The iframe's accessible title. */
+    readonly title: string;
+    /** Live data: every visitor's browser asks GitHub for it. */
+    readonly live: boolean;
+  };
 }
 
 export interface ShareActions {
@@ -55,6 +64,16 @@ export class ShareDialog {
     attrs: { type: 'text', readonly: true, dir: 'ltr', spellcheck: 'false' },
   });
   private readonly badgeSection = h('section', { class: 'share-section' });
+  private readonly embedCode = h('textarea', {
+    class: 'text-input share-code',
+    id: 'share-embed',
+    attrs: { readonly: true, rows: 3, dir: 'ltr', spellcheck: 'false' },
+  });
+  private readonly embedPreview = h('a', {
+    class: 'button ghost',
+    attrs: { target: '_blank', rel: 'noopener' },
+  });
+  private readonly embedLive = h('p', { class: 'dialog-text', i18n: 'share.embedLive' });
   private readonly status = h('p', { class: 'dialog-status', attrs: { role: 'status' } });
   private content: ShareContent | null = null;
   private actions: ShareActions | null = null;
@@ -134,6 +153,37 @@ export class ShareDialog {
             icon('link', 15),
             h('span', { i18n: 'share.copyLink' }),
           ),
+        ),
+      ),
+      h(
+        'section',
+        { class: 'share-section' },
+        h(
+          'h3',
+          { class: 'card-subtitle' },
+          h('label', { attrs: { for: 'share-embed' }, i18n: 'share.embedSite' }),
+        ),
+        h('p', { class: 'dialog-text', i18n: 'share.embedSiteHint' }),
+        this.embedLive,
+        this.embedCode,
+        h(
+          'div',
+          { class: 'action-row' },
+          h(
+            'button',
+            {
+              class: 'button',
+              attrs: { type: 'button' },
+              on: {
+                click: () => {
+                  void this.copy(this.embedCode.value, this.embedCode);
+                },
+              },
+            },
+            icon('link', 15),
+            h('span', { i18n: 'share.copyEmbed' }),
+          ),
+          this.embedPreview,
         ),
       ),
       this.badgeSection,
@@ -218,6 +268,14 @@ export class ShareDialog {
     this.copyImage.hidden = typeof ClipboardItem === 'undefined';
     this.nativeShare.hidden = !('share' in navigator);
     this.link.value = content.url;
+    this.embedCode.value = iframeSnippet(content.embed.url, content.embed.title);
+    this.embedPreview.href = content.embed.url;
+    replaceChildren(
+      this.embedPreview,
+      icon('arrow', 15),
+      h('span', { text: t('share.previewEmbed') }),
+    );
+    this.embedLive.hidden = !content.embed.live;
     this.status.textContent = '';
     this.renderBadge();
     if (!this.element.open) this.element.showModal();

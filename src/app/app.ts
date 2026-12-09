@@ -47,7 +47,7 @@ import { CompareCard } from '../ui/compareCard.ts';
 import type { CompareSide } from '../ui/compareCard.ts';
 import { CompareDialog } from '../ui/compareDialog.ts';
 import { GalleryPage } from '../ui/galleryPage.ts';
-import { h, icon, relabel } from '../ui/dom.ts';
+import { h, icon, relabel, replaceChildren } from '../ui/dom.ts';
 import type { ErrorContext } from '../ui/errorMessages.ts';
 import { describeError, InvalidInputError } from '../ui/errorMessages.ts';
 import { RateIndicator } from '../ui/rateIndicator.ts';
@@ -97,7 +97,7 @@ import { loadRepository } from './loadRepository.ts';
 import { loadPreferences, savePreferences } from './preferences.ts';
 import type { Route } from './router.ts';
 import type { CameraView } from './router.ts';
-import { formatRoute, parseRoute, parseView } from './router.ts';
+import { formatRoute, isEmbed, parseRoute, parseView } from './router.ts';
 import { TimeTravel } from './timeTravel.ts';
 
 const STEP_MESSAGES: Record<LoadStep, StringKey> = {
@@ -224,6 +224,11 @@ export class App {
   private readonly timeline: TimelineControl;
   private readonly photo: PhotoControl;
   private readonly session: SessionControl;
+  /** Embed mode (`?embed`): only the city, with a badge naming it and its data date. */
+  private embed = false;
+  /** The visitor took the camera in an embedded city: it stops turning by itself. */
+  private embedTouched = false;
+  private readonly embedBadge: HTMLAnchorElement;
   /** A camera view from a shared link, applied once the city stands. */
   private pendingView: CameraView | null = null;
   /** A refresh is checking GitHub or rebuilding the city. */
@@ -364,6 +369,11 @@ export class App {
       this.closeGallery();
     });
 
+    this.embedBadge = h('a', {
+      class: 'embed-badge',
+      attrs: { target: '_blank', rel: 'noopener' },
+    });
+    this.embedBadge.hidden = true;
     const viewport = h('main', { class: 'viewport', id: 'viewport' });
     this.panelToggle = h('button', {
       class: 'sheet-handle',
@@ -502,6 +512,7 @@ export class App {
       this.help.element,
       this.settings.element,
       this.finder.element,
+      this.embedBadge,
     );
 
     // Measure wrapped chrome instead of guessing its height (language, zoom, safe areas).
@@ -628,6 +639,10 @@ export class App {
     });
     this.scene.stage.controls.addEventListener('start', () => {
       this.pauseTour();
+      if (this.embed) {
+        this.embedTouched = true;
+        this.scene.stage.controls.autoRotate = false;
+      }
     });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.pauseTour();
@@ -711,6 +726,21 @@ export class App {
       dialogOpen: document.querySelector('dialog[open]') !== null,
     });
     if (!action) return;
+    // An embedded city only answers camera keys.
+    if (
+      this.embed &&
+      ![
+        'orbit-left',
+        'orbit-right',
+        'tilt-up',
+        'tilt-down',
+        'zoom-in',
+        'zoom-out',
+        'reset',
+        'escape',
+      ].includes(action)
+    )
+      return;
     if (this.recording) {
       if (action === 'escape') this.recording.abort();
       return;
@@ -885,9 +915,15 @@ export class App {
   }
 
   private applyRoute(): void {
-    // A shared session stays in the address wherever the explorer goes.
-    this.session.routeChanged();
     const route = parseRoute(window.location.hash);
+    this.setEmbed(
+      isEmbed(window.location.hash) &&
+        (route.kind === 'repo' ||
+          route.kind === 'compare' ||
+          (route.kind === 'gallery' && route.repo !== null)),
+    );
+    // A shared session stays in the address wherever the explorer goes (embeds have none).
+    if (!this.embed) this.session.routeChanged();
     if (this.tour) this.endTour(false);
     if (route.kind === 'gallery' && route.repo === null) {
       this.openGallery();
@@ -928,7 +964,7 @@ export class App {
       case 'gallery':
         if (route.repo) {
           this.input.value = formatRepo(route.repo);
-          void this.loadGalleryCity(route.repo, route.tour);
+          void this.loadGalleryCity(route.repo, route.tour === true && !this.embed);
         }
         break;
     }
@@ -1228,6 +1264,7 @@ export class App {
     this.quests.refresh();
     this.timeline.refresh();
     this.session.refresh();
+    this.updateEmbedBadge();
     this.updateTitle();
   }
 
@@ -1451,6 +1488,7 @@ export class App {
       this.scene.rig.goTo(new Vector3(...view.position), new Vector3(...view.target), false);
     }
     this.session.cityChanged();
+    this.updateEmbedBadge();
   }
 
   /** The summary card of a single city (redrawn when the language changes). */
@@ -1592,7 +1630,13 @@ export class App {
 
   /** The interface, explained once: on the first city, or again from the help dialog. */
   private startOnboarding(replay: boolean): void {
-    if (this.cities.length !== 1 || this.tour || this.timeTravel || this.galleryPage.visible)
+    if (
+      this.embed ||
+      this.cities.length !== 1 ||
+      this.tour ||
+      this.timeTravel ||
+      this.galleryPage.visible
+    )
       return;
     if (!replay && onboardingDone(browserStorage())) return;
     window.setTimeout(() => {
@@ -1621,6 +1665,55 @@ export class App {
         body: 'coach.settings.body',
       },
     ];
+  }
+
+  private setEmbed(on: boolean): void {
+    if (on === this.embed) return;
+    this.embed = on;
+    if (on) this.root.dataset.embed = 'on';
+    else delete this.root.dataset.embed;
+    this.embedBadge.hidden = !on;
+  }
+
+  /** Name the embedded city and the date of its data; link to the full app. */
+  private updateEmbedBadge(): void {
+    const cities = this.cities;
+    if (!this.embed || cities.length === 0) return;
+    const repo = cities.map((city) => city.data.info.fullName).join(' vs ');
+    const date = formatDate(Math.min(...cities.map(dataDate)));
+    const snapshot = cities.every((city) => city.snapshotDate !== null);
+    this.embedBadge.href = `${window.location.origin}${window.location.pathname}${this.shareHash()}`;
+    this.embedBadge.setAttribute('aria-label', t('embed.openLabel', { repo }));
+    replaceChildren(
+      this.embedBadge,
+      h('span', { class: 'embed-badge-mark', attrs: { 'aria-hidden': 'true' } }, icon('atlas', 18)),
+      h(
+        'span',
+        { class: 'embed-badge-text' },
+        h('span', { class: 'embed-badge-repo', text: repo, attrs: { dir: 'ltr' } }),
+        h('span', {
+          class: 'embed-badge-date',
+          text: t(snapshot ? 'embed.snapshot' : 'embed.live', { date }),
+        }),
+      ),
+      h('span', { class: 'embed-badge-open', text: t('embed.open') }),
+    );
+    this.startEmbedDrift();
+  }
+
+  /** An embedded city turns slowly once it has been framed, until the visitor takes over. */
+  private startEmbedDrift(): void {
+    if (this.embedTouched || reducedMotion()) return;
+    const { stage, rig } = this.scene;
+    const stop = stage.onFrame(() => {
+      if (rig.isFlying) return true;
+      stop();
+      if (this.embed && !this.embedTouched && !reducedMotion()) {
+        stage.controls.autoRotate = true;
+        stage.controls.autoRotateSpeed = 0.45;
+      }
+      return false;
+    });
   }
 
   /**
@@ -1887,6 +1980,7 @@ export class App {
     this.updateWeather();
     this.refreshCompareCard();
     this.session.cityChanged();
+    this.updateEmbedBadge();
   }
 
   /** Activity, source analysis and CI, each applied as soon as it arrives. */
@@ -2395,6 +2489,11 @@ export class App {
         imageName: card.exportFileName(titles, 'png'),
         imageAlt: t('share.passportAlt', { repo: repoTitle }),
         url,
+        embed: {
+          url: `${url}?embed`,
+          title: t('share.embedTitle', { repo: repoTitle }),
+          live: cities.some((city) => city.snapshotDate === null),
+        },
         badge:
           single && insights
             ? {

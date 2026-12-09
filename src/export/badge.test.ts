@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { badgeMessage, badgeSvg, embedSnippet, textWidth } from './badge.ts';
+import { badgeMessage, badgeSvg, embedSnippet, iframeSnippet, textWidth } from './badge.ts';
 
 // Local mid-day: the badge shows the local calendar day, whatever zone the tests run in.
 const date = new Date(2026, 11, 9, 12, 0, 0).getTime();
@@ -53,6 +53,21 @@ describe('embedSnippet', () => {
     );
     expect(embedSnippet('html', 'code-city.png', url, 'vitejs/vite as a city', 600)).toBe(
       `<a href="${url}"><img src="code-city.png" alt="vitejs/vite as a city" width="600"></a>`,
+    );
+  });
+});
+
+describe('iframeSnippet', () => {
+  it('embeds the city with a title, lazily, and escapes what it quotes', () => {
+    const code = iframeSnippet(
+      'https://abolfazlrwm.github.io/code-city/#/gallery/redis/redis?embed',
+      'redis/redis as a 3D city "Code City"',
+    );
+    expect(code).toBe(
+      '<iframe src="https://abolfazlrwm.github.io/code-city/#/gallery/redis/redis?embed" ' +
+        'title="redis/redis as a 3D city &quot;Code City&quot;" width="800" height="450" ' +
+        'style="border:0;border-radius:12px;max-width:100%" loading="lazy" allow="fullscreen" ' +
+        'allowfullscreen></iframe>',
     );
   });
 });

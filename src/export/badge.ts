@@ -111,3 +111,15 @@ export function embedSnippet(
   const safeAlt = alt.replace(/[[\]]/g, '');
   return `[![${safeAlt}](${file})](${url})`;
 }
+
+/**
+ * Code to embed the interactive city in a web page: an iframe of the city in
+ * embed mode, lazily loaded, with an accessible title.
+ */
+export function iframeSnippet(url: string, title: string, width = 800, height = 450): string {
+  return (
+    `<iframe src="${escapeXml(url)}" title="${escapeXml(title)}" width="${String(width)}" ` +
+    `height="${String(height)}" style="border:0;border-radius:12px;max-width:100%" ` +
+    `loading="lazy" allow="fullscreen" allowfullscreen></iframe>`
+  );
+}

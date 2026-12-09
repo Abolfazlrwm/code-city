@@ -49,6 +49,12 @@ export function parseView(hash: string): CameraView | null {
   return { position: [x, y, z], target: [tx, ty, tz] };
 }
 
+/** Whether the hash asks for the embeddable view (`?embed`): the city and a badge, no interface. */
+export function isEmbed(hash: string): boolean {
+  const query = hash.indexOf('?');
+  return query >= 0 && new URLSearchParams(hash.slice(query + 1)).has('embed');
+}
+
 /** A hash with one query parameter set (or removed with null), keeping the others. */
 export function withParam(hash: string, key: string, value: string | null): string {
   const query = hash.indexOf('?');

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Route } from './router.ts';
 import {
   formatRoute,
+  isEmbed,
   parseRoute,
   parseSession,
   parseView,
@@ -106,5 +107,20 @@ describe('session links', () => {
     expect(parseSession('#/repo/a/b?session=room42x&relay=https://evil.example')?.relay).toBeNull();
     expect(parseSession('#/repo/a/b?session=no')).toBeNull();
     expect(parseSession('#/repo/a/b')).toBeNull();
+  });
+});
+
+describe('embed links', () => {
+  it('recognises ?embed next to other parameters, and only in the query', () => {
+    expect(isEmbed('#/gallery/redis/redis?embed')).toBe(true);
+    expect(isEmbed('#/gallery/redis/redis?view=1,2,3,4,5,6&embed')).toBe(true);
+    expect(isEmbed('#/repo/vitejs/vite?embed=1')).toBe(true);
+    expect(isEmbed('#/repo/embed/embed')).toBe(false);
+    expect(isEmbed('#/gallery/redis/redis')).toBe(false);
+    // The route itself is unaffected.
+    expect(parseRoute('#/gallery/redis/redis?embed')).toEqual({
+      kind: 'gallery',
+      repo: { owner: 'redis', name: 'redis' },
+    });
   });
 });

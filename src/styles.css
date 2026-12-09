@@ -3150,3 +3150,82 @@ a.button {
     display: none;
   }
 }
+
+/* ---------- Embed mode (?embed): the city, its status and a badge naming it ---------- */
+
+#app[data-embed='on'] > :not(.viewport, .side-panel, .embed-badge, dialog) {
+  display: none !important;
+}
+#app[data-embed='on'] .side-panel {
+  inset-block: 10px auto;
+  inset-inline: 10px auto;
+  width: min(340px, calc(100% - 20px));
+  max-height: calc(100% - 20px);
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+#app[data-embed='on'] .sheet-handle,
+#app[data-embed='on'] .panel-body > :not(.status-card) {
+  display: none !important;
+}
+#app[data-embed='on'] .side-panel .panel-body {
+  display: flex;
+}
+#app[data-embed='on'] .side-panel .card {
+  border: 1px solid var(--panel-border);
+  box-shadow: var(--shadow);
+}
+.embed-badge {
+  position: absolute;
+  z-index: 6;
+  inset-block-end: 10px;
+  inset-inline-start: 10px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  max-width: calc(100% - 20px);
+  padding: 7px 12px 7px 9px;
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  background: rgb(8 14 18 / 84%);
+  color: var(--text);
+  text-decoration: none;
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(6px);
+}
+.embed-badge[hidden] {
+  display: none;
+}
+.embed-badge:hover {
+  border-color: var(--accent);
+}
+.embed-badge:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.embed-badge-mark {
+  display: grid;
+  flex: none;
+  color: var(--mint);
+}
+.embed-badge-text {
+  display: grid;
+  min-width: 0;
+}
+.embed-badge-repo {
+  overflow: hidden;
+  font: 650 0.84rem var(--mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.embed-badge-date {
+  color: var(--muted);
+  font-size: 0.7rem;
+}
+.embed-badge-open {
+  flex: none;
+  color: var(--accent);
+  font-size: 0.74rem;
+  white-space: nowrap;
+}

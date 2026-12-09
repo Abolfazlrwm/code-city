@@ -548,7 +548,8 @@ export const fa: StringTable = {
   'class.megalopolis': 'ابرشهر',
   'share.button': 'گذرنامه و اشتراک',
   'share.title': 'اشتراک‌گذاری {repo}',
-  'share.intro': 'گذرنامهٔ شهر از همین نما، پیوند شهر زنده و نشانی برای README شما.',
+  'share.intro':
+    'گذرنامهٔ شهر از همین نما، پیوند شهر، کدی برای جاسازی آن در وب‌سایت و نشانی برای README شما.',
   'share.downloadPng': 'دریافت PNG',
   'share.copyImage': 'کپی تصویر',
   'share.native': 'اشتراک…',
@@ -1092,4 +1093,16 @@ export const fa: StringTable = {
   'session.followLost': '{name} جلسه را ترک کرد.',
   'session.guideStopped': '{name} راهنمایی را متوقف کرد.',
   'card.dataDate': 'داده‌های {date}',
+  'share.embedSite': 'جاسازی در وب‌سایت',
+  'share.embedSiteHint':
+    'شهری تعاملی برای مستندات، وبلاگ یا ارائه. آرام می‌چرخد تا بازدیدکننده دوربین را در دست بگیرد و همیشه نام مخزن و تاریخ داده‌هایش را نشان می‌دهد.',
+  'share.embedLive':
+    'این شهر زنده است: مرورگر هر بازدیدکننده آن را از گیت‌هاب بارگیری می‌کند (بدون توکن، ۶۰ درخواست در ساعت برای هر بازدیدکننده). شهرهای گالری به هیچ درخواستی نیاز ندارند.',
+  'share.copyEmbed': 'کپی کد جاسازی',
+  'share.previewEmbed': 'پیش‌نمایش',
+  'share.embedTitle': '{repo} به شکل شهری سه‌بعدی (شهر کد)',
+  'embed.open': 'باز کردن ↗',
+  'embed.openLabel': 'باز کردن {repo} در شهر کد (زبانهٔ تازه)',
+  'embed.snapshot': 'نسخهٔ {date}',
+  'embed.live': 'داده‌های زندهٔ {date}',
 };

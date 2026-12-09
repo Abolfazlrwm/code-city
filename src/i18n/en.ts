@@ -545,7 +545,7 @@ export const en = {
   'share.button': 'Passport & share',
   'share.title': 'Share {repo}',
   'share.intro':
-    'A City Passport of this view, a link to the live city and a badge for your README.',
+    'A City Passport of this view, a link to the city, code to embed it in a website and a badge for your README.',
   'share.downloadPng': 'Download PNG',
   'share.copyImage': 'Copy image',
   'share.native': 'Share…',
@@ -1091,6 +1091,18 @@ export const en = {
   'session.followLost': '{name} left the session.',
   'session.guideStopped': '{name} stopped guiding.',
   'card.dataDate': 'Data of {date}',
+  'share.embedSite': 'Embed on a website',
+  'share.embedSiteHint':
+    'An interactive city for docs, blogs or slides. It turns slowly until visitors take the camera, and always names the repository and the date of its data.',
+  'share.embedLive':
+    'This is a live city: every visitor’s browser loads it from GitHub (60 requests an hour per visitor without a token). Gallery cities need no requests.',
+  'share.copyEmbed': 'Copy embed code',
+  'share.previewEmbed': 'Preview',
+  'share.embedTitle': '{repo} as a 3D city (Code City)',
+  'embed.open': 'Open ↗',
+  'embed.openLabel': 'Open {repo} in Code City (new tab)',
+  'embed.snapshot': 'Snapshot of {date}',
+  'embed.live': 'Live data of {date}',
 } as const;
 
 export type StringKey = keyof typeof en;
