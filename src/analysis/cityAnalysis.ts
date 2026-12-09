@@ -12,6 +12,11 @@ import { ImportResolver } from './resolve.ts';
  */
 export interface CityAnalysis {
   readonly lines: ReadonlyMap<string, number>;
+  /**
+   * Approximate decision points per analyzed file (see `countBranches`).
+   * Absent in data saved before branches were counted.
+   */
+  readonly branches?: ReadonlyMap<string, number>;
   /** [importer path, imported path], without duplicates or self-references. */
   readonly edges: readonly (readonly [string, string])[];
   readonly analyzedFiles: number;
@@ -34,10 +39,14 @@ export function summarizeAnalysis(source: AnalysisSource, paths: readonly string
     jsPackages: source.jsPackages,
   });
   const lines = new Map<string, number>();
+  const branches = new Map<string, number>();
   const seen = new Set<string>();
   const edges: [string, string][] = [];
   for (const [path, analysis] of source.analyses) {
     lines.set(path, analysis.lines);
+    if (analysis.branches !== undefined) {
+      branches.set(path, analysis.branches);
+    }
     const family = detectLanguage(path).importFamily;
     if (family === null) {
       continue;
@@ -54,6 +63,7 @@ export function summarizeAnalysis(source: AnalysisSource, paths: readonly string
   }
   return {
     lines,
+    branches,
     edges,
     analyzedFiles: source.analyses.size,
     failed: source.analyses.size === 0 && source.failed > 0,

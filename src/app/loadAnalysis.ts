@@ -38,9 +38,13 @@ export interface AnalysisResult {
   readonly eligible: number;
 }
 
-/** What is persisted per repository, keyed by blob SHA so unchanged files are never refetched. */
+/**
+ * What is persisted per repository, keyed by blob SHA so unchanged files are
+ * never refetched: [lines, imports, branches (-1: no rules for the language)].
+ * Entries cached before branches were counted have two items and are refreshed.
+ */
 interface StoredAnalysis {
-  files: Record<string, [number, ImportRef[]] | null>;
+  files: Record<string, [number, ImportRef[], number] | [number, ImportRef[]] | null>;
   meta: Record<string, string>;
 }
 
@@ -223,12 +227,17 @@ export async function loadAnalysis(params: LoadAnalysisParams): Promise<Analysis
   const pending: Building[] = [];
   for (const building of selected) {
     const entry = stored.files[building.sha];
-    if (entry === undefined) {
+    if (entry === undefined || (entry !== null && entry.length < 3)) {
       pending.push(building);
     } else {
       cached++;
       if (entry !== null) {
-        analyses.set(building.path, { lines: entry[0], imports: entry[1] });
+        const branches = entry[2] ?? -1;
+        analyses.set(building.path, {
+          lines: entry[0],
+          imports: entry[1],
+          ...(branches >= 0 ? { branches } : {}),
+        });
       }
     }
   }
@@ -243,7 +252,9 @@ export async function loadAnalysis(params: LoadAnalysisParams): Promise<Analysis
     const text = await download(building.path);
     if (text !== null) {
       const analysis = analyzeFile(building.path, text);
-      stored.files[building.sha] = analysis ? [analysis.lines, [...analysis.imports]] : null;
+      stored.files[building.sha] = analysis
+        ? [analysis.lines, [...analysis.imports], analysis.branches ?? -1]
+        : null;
       if (analysis) {
         analyses.set(building.path, analysis);
       }

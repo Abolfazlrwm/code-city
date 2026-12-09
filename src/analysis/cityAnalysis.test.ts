@@ -18,6 +18,7 @@ describe('summarizeAnalysis', () => {
           {
             lines: 30,
             imports: [{ specifier: './util' }, { specifier: './util.ts' }, { specifier: 'react' }],
+            branches: 4,
           },
         ],
         [
@@ -40,6 +41,8 @@ describe('summarizeAnalysis', () => {
     ]);
     expect(summary.analyzedFiles).toBe(2);
     expect(summary.failed).toBe(false);
+    // Only files whose branches were counted appear (older cached analyses lack them).
+    expect(Object.fromEntries(summary.branches ?? [])).toEqual({ 'src/main.ts': 4 });
   });
 
   it('reports total failure when nothing could be downloaded', () => {

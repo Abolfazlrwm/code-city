@@ -53,6 +53,7 @@ const input: SnapshotInput = {
   ghosts: [{ path: 'old/gone.ts', size: 100, sha: '' }],
   analysis: {
     lines: new Map([['src/a.ts', 12]]),
+    branches: new Map([['src/a.ts', 3]]),
     edges: [['src/a.ts', 'src/b.ts']],
     analyzedFiles: 2,
     failed: false,
@@ -111,6 +112,7 @@ describe('createSnapshot', () => {
     expect(snapshot.sizes).toEqual([320, 640, 100, 50]);
     expect(snapshot.edges).toEqual([0, 1]);
     expect(snapshot.lines).toEqual([0, 12]);
+    expect(snapshot.branches).toEqual([0, 3]);
   });
 
   it('stores history as the changes between moments', () => {
@@ -197,6 +199,7 @@ describe('readSnapshot', () => {
   it('restores analysis, activity, age and CI', () => {
     expect(restored.analysis?.edges).toEqual([['src/a.ts', 'src/b.ts']]);
     expect(restored.analysis?.lines.get('src/a.ts')).toBe(12);
+    expect(restored.analysis?.branches?.get('src/a.ts')).toBe(3);
     expect(restored.activity?.byPath.get('src/a.ts')).toMatchObject({ fixes: 2, commits: 2 });
     expect(restored.activity?.removed[0]).toMatchObject({ path: 'old/gone.ts', exact: true });
     expect([...restored.age.abandoned]).toEqual(['src/b.ts']);
@@ -208,6 +211,14 @@ describe('readSnapshot', () => {
     const moments = restored.history?.snapshots ?? [];
     expect(moments.map((moment) => moment.commit.sha)).toEqual(['first', 'h1']);
     expect(moments[0]?.files.map((file) => file.path)).toEqual(['src/a.ts', 'ancient.ts']);
+  });
+
+  it('reads snapshots saved before branches were counted', () => {
+    const { branches: _branches, ...older } = snapshot;
+    const restoredOlder = readSnapshot(JSON.parse(JSON.stringify(older)));
+    expect(restoredOlder.analysis?.branches).toBeUndefined();
+    expect(restoredOlder.analysis?.lines.get('src/a.ts')).toBe(12);
+    expect(() => readSnapshot({ ...snapshot, branches: ['x'] })).toThrow(/branches must be/);
   });
 
   it('rejects malformed or future snapshots with a clear message', () => {

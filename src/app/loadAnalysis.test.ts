@@ -97,7 +97,10 @@ describe('loadAnalysis', () => {
     expect(result.analyses.get('main.go')).toEqual({
       lines: 5,
       imports: [{ specifier: 'github.com/acme/app/store' }],
+      branches: 0,
     });
+    // Markup has no branch rules.
+    expect(result.analyses.get('assets/logo.svg')).toEqual({ lines: 1, imports: [] });
     expect(result.analyses.get('web/src/index.ts')?.imports).toEqual([{ specifier: './api' }]);
     // Binary content is recognised and not analysed.
     expect(result.analyses.has('tools/blob.c')).toBe(false);
@@ -118,5 +121,31 @@ describe('loadAnalysis', () => {
     expect(again.downloaded).toBe(0);
     expect(again.cached).toBe(result.cached + result.downloaded - 2);
     expect(again.analyses.get('main.go')?.lines).toBe(5);
+    expect(again.analyses.get('main.go')?.branches).toBe(0);
+    expect(again.analyses.get('assets/logo.svg')?.branches).toBeUndefined();
+  });
+
+  it('refreshes analyses cached before branches were counted', async () => {
+    const storage = new MemoryStorage();
+    const cache = new TieredCache({ storage });
+    const mainSha = files.find((file) => file.path === 'main.go')?.sha ?? '';
+    // The two-item format of earlier versions: [lines, imports].
+    cache.set(
+      'analysis:acme/app',
+      { files: { [mainSha]: [5, [{ specifier: 'github.com/acme/app/store' }]] }, meta: {} },
+      { persist: true },
+    );
+    const { client, requested } = rawClient();
+    const result = await loadAnalysis({
+      client,
+      cache,
+      repo: REPO,
+      commitSha: 'c0ffee',
+      files,
+      model: buildCityModel(REPO, files),
+      activity: NO_ACTIVITY,
+    });
+    expect(requested).toContain('main.go');
+    expect(result.analyses.get('main.go')?.branches).toBe(0);
   });
 });

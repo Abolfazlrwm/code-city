@@ -7,6 +7,8 @@ import type { ImportResolver } from './resolve.ts';
 export interface FileAnalysis {
   readonly lines: number;
   readonly imports: readonly ImportRef[];
+  /** Approximate decision points (see `countBranches`); absent for languages without rules. */
+  readonly branches?: number;
 }
 
 /** Directed "imports" edges between buildings. */

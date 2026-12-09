@@ -53,6 +53,8 @@ export interface CitySnapshot {
   readonly ghosts: number[];
   /** Flattened [path, exact lines] pairs. */
   readonly lines: number[];
+  /** Flattened [path, approximate branches] pairs (absent in older snapshots). */
+  readonly branches?: number[];
   /** Flattened [importer, imported] path pairs. */
   readonly edges: number[];
   readonly analyzedFiles: number;
@@ -146,6 +148,10 @@ export function createSnapshot(input: SnapshotInput): CitySnapshot {
   for (const [path, count] of input.analysis?.lines ?? []) {
     lines.push(add(path), count);
   }
+  const branches: number[] = [];
+  for (const [path, count] of input.analysis?.branches ?? []) {
+    branches.push(add(path), count);
+  }
   const edges: number[] = [];
   for (const [from, to] of input.analysis?.edges ?? []) {
     edges.push(add(from), add(to));
@@ -186,6 +192,7 @@ export function createSnapshot(input: SnapshotInput): CitySnapshot {
     sizes,
     ghosts,
     lines,
+    ...(branches.length > 0 ? { branches } : {}),
     edges,
     analyzedFiles: input.analysis?.analyzedFiles ?? 0,
     activity: activity
@@ -283,6 +290,12 @@ export function readSnapshot(json: unknown): RestoredCity {
   for (let i = 0; i + 1 < lineValues.length; i += 2) {
     lines.set(pathAt(lineValues[i] ?? -1), lineValues[i + 1] ?? 0);
   }
+  const branchValues =
+    snapshot.branches === undefined ? [] : numbers(snapshot.branches, 'branches');
+  const branches = new Map<string, number>();
+  for (let i = 0; i + 1 < branchValues.length; i += 2) {
+    branches.set(pathAt(branchValues[i] ?? -1), branchValues[i + 1] ?? 0);
+  }
   const edgeValues = numbers(snapshot.edges, 'edges');
   const edges: [string, string][] = [];
   for (let i = 0; i + 1 < edgeValues.length; i += 2) {
@@ -378,6 +391,7 @@ export function readSnapshot(json: unknown): RestoredCity {
     ghosts,
     analysis: {
       lines,
+      ...(branches.size > 0 ? { branches } : {}),
       edges,
       analyzedFiles: snapshot.analyzedFiles,
       failed: false,
