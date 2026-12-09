@@ -1,8 +1,2 @@
-# Normalize line endings so Prettier checks pass on every OS.
-* text=auto eol=lf
-
-*.png binary
-*.jpg binary
-*.gif binary
-*.webm binary
-*.ico binary
+# Gallery snapshots are machine-written by `npm run snapshot`.
+public/gallery/*.json linguist-generated=true
