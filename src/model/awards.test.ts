@@ -3,7 +3,7 @@ import type { DependencyGraph } from '../analysis/dependencyGraph.ts';
 import type { ActivityData, FileActivity } from './activity.ts';
 import type { AgeInfo } from './age.ts';
 import { NO_AGE } from './age.ts';
-import { cityAwards, computeCityStats } from './awards.ts';
+import { cityAwards, cityLandmarks, computeCityStats } from './awards.ts';
 import { buildCityModel } from './cityModel.ts';
 
 const model = buildCityModel({ owner: 'o', name: 'r' }, [
@@ -140,5 +140,45 @@ describe('cityAwards', () => {
       'crossroads',
       'polyglot',
     ]);
+  });
+});
+
+describe('cityLandmarks', () => {
+  it('combines genuine wins at one path, keeping road hubs and districts separate', () => {
+    const stats = computeCityStats({
+      model,
+      graph,
+      age,
+      activity: activity([['src/a.ts', { fixes: 4, commits: 6 }]]),
+    });
+    const stops = cityLandmarks(model, stats);
+    expect(stops.map((s) => [s.target, s.path])).toEqual([
+      ['building', 'src/a.ts'],
+      ['building', 'src/b.ts'],
+      ['district', 'src'],
+    ]);
+    expect(stops[0]?.facts).toEqual([
+      { kind: 'tower', count: 100, estimated: true },
+      { kind: 'hotspot', count: 4 },
+      { kind: 'active', count: 6 },
+    ]);
+    expect(stops[1]?.facts).toEqual([{ kind: 'crossroads', count: 2 }]);
+  });
+
+  it('does not visit deleted files, a single fix, or non-existent landmarks', () => {
+    const stats = computeCityStats({
+      model,
+      graph,
+      age,
+      activity: activity([['gone.go', { fixes: 5, commits: 7 }]]),
+    });
+    expect(cityLandmarks(model, stats).some((stop) => stop.path === 'gone.go')).toBe(false);
+    const empty = buildCityModel({ owner: 'o', name: 'empty' }, []);
+    expect(
+      cityLandmarks(
+        empty,
+        computeCityStats({ model: empty, activity: activity([]), age: NO_AGE, graph }),
+      ),
+    ).toEqual([]);
   });
 });
