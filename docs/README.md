@@ -7,3 +7,4 @@ Short architecture decision records (ADRs) for the choices that shape Code City.
 | [0001](adr/0001-rate-limit-and-caching-strategy.md) | Stay within GitHub's API limits without a backend   |
 | [0002](adr/0002-city-layout-algorithm.md)           | Nested squarified treemap with streets and terraces |
 | [0003](adr/0003-rendering-strategy.md)              | Instancing, on-demand rendering and grid picking    |
+| [0004](adr/0004-dependency-roads.md)                | Regex-extracted imports drawn as bundled roads      |
