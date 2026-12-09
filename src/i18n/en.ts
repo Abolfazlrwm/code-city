@@ -119,7 +119,7 @@ export const en = {
   'roads.none': 'No imports between files of this repository were found in the analyzed files.',
   'roads.legend': 'Roads run from the importing file (cyan) to the imported one (amber).',
 
-  'time.button': '⏳ Time travel',
+  'time.button': 'Time travel',
   'time.hint':
     'Replay the city from its first commit (about {count} API requests, fewer when cached)',
   'time.title': 'Time travel',
@@ -136,7 +136,7 @@ export const en = {
   'time.partial': 'Some moments of history could not be loaded; the replay skips them.',
   'time.ready': 'History: {count} moments from {from} to {to}',
 
-  'compare.button': '⚖️ Compare',
+  'compare.button': 'Compare',
   'compare.title': 'Compare with another repository',
   'compare.placeholder': 'owner/repo to stand next to this city',
   'compare.submit': 'Compare',
@@ -170,14 +170,14 @@ export const en = {
   'award.polyglot.value': '{value} languages, mostly {subject}',
   'card.files': '{count} files',
   'card.lines': '{count} lines',
-  'card.button': '🖼️ City card',
+  'card.button': 'City card',
   'card.title': 'Your City card',
   'card.alt': 'City card for {repo}',
   'card.download': 'Download PNG',
   'card.copy': 'Copy image',
   'card.copied': 'Copied to the clipboard',
   'card.copyFailed': 'Copying is not allowed here — use Download instead.',
-  'video.button': '🎬 Record video',
+  'video.button': 'Record video',
   'video.hint': 'Record one full turn around the city as a video file',
   'video.title': 'Your city video',
   'video.download': 'Download {format}',
@@ -236,7 +236,7 @@ export const en = {
   'gallery.weather.none': '🌙 No CI',
   'gallery.city.loading': 'Unpacking {repo} from the gallery…',
   'gallery.city.note': 'Gallery snapshot of {date} — no API requests used',
-  'gallery.city.live': '🔄 Build it live',
+  'gallery.city.live': 'Build it live',
   'gallery.city.liveTitle': 'Load today’s version from GitHub (uses API requests)',
   'gallery.missing.title': 'Not in the gallery',
   'gallery.missing.body':

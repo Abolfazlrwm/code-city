@@ -1009,6 +1009,7 @@ export class App {
   /** The summary card of a single city (redrawn when the language changes). */
   private showSummary(city: LoadedCity): void {
     this.summary.show({
+      snapshotDate: city.snapshotDate,
       data: city.data,
       model: city.model,
       heightScale: this.preferences.heightScale,
@@ -1194,7 +1195,14 @@ export class App {
     }
     const { base, activity, analysis, life, requests, time } = city.notes;
     const notes = time ? [...base, ...time] : [...base, activity, analysis, life, requests];
-    this.summary.setNotes(notes.map((note) => note()).filter((note) => note !== ''));
+    const headline =
+      base[0]?.() ??
+      time?.[0]?.() ??
+      (!city.analysis ? analysis() : !city.activity ? activity() : '');
+    this.summary.setNotes(
+      notes.map((note) => note()).filter((note) => note !== ''),
+      headline,
+    );
   }
 
   /** "12 abandoned buildings · 3 ruins · 2 fires" once activity and age are known. */

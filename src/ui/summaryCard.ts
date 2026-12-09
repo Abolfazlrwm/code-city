@@ -1,13 +1,14 @@
 import type { RepoData } from '../app/loadRepository.ts';
 import type { StringKey } from '../i18n/en.ts';
-import { formatNumber, joinList, t, tn } from '../i18n/i18n.ts';
+import { formatDate, formatNumber, t } from '../i18n/i18n.ts';
 import type { CityModel } from '../model/cityModel.ts';
 import { languageStats } from '../model/cityModel.ts';
 import { languageByName } from '../model/languages.ts';
 import type { CiStatus } from '../model/ci.ts';
 import type { HeightScale } from '../model/metrics.ts';
 import { HEIGHT_SCALES } from '../model/metrics.ts';
-import { h, replaceChildren } from './dom.ts';
+import type { IconName } from './dom.ts';
+import { h, icon, replaceChildren } from './dom.ts';
 
 export interface SummaryAction {
   readonly id: string;
@@ -17,7 +18,32 @@ export interface SummaryAction {
   readonly onClick: () => void;
 }
 
+const ACTION_ICONS: Record<string, IconName> = {
+  tour: 'tour',
+  time: 'clock',
+  find: 'search',
+  card: 'card',
+  video: 'film',
+  compare: 'compare',
+  live: 'arrow',
+};
+
+export function actionButton(action: SummaryAction): HTMLButtonElement {
+  return h(
+    'button',
+    {
+      class: action.id === 'tour' ? 'button tour-launch' : 'button',
+      dataset: { action: action.id },
+      attrs: { type: 'button', disabled: action.disabled, title: action.title },
+      on: { click: action.onClick },
+    },
+    icon(ACTION_ICONS[action.id] ?? 'layers'),
+    h('span', { text: action.label }),
+  );
+}
+
 export interface SummaryOptions {
+  readonly snapshotDate: string | null;
   readonly data: RepoData;
   readonly model: CityModel;
   readonly heightScale: HeightScale;
@@ -64,6 +90,7 @@ export class SummaryCard {
   readonly element: HTMLElement;
   private readonly notes: HTMLElement;
   private readonly ciLine: HTMLElement;
+  private readonly brief = h('p', { class: 'summary-brief', attrs: { role: 'status' } });
   private readonly actionButtons = new Map<string, HTMLButtonElement>();
 
   constructor() {
@@ -101,6 +128,14 @@ export class SummaryCard {
     const apiLanguages = Object.entries(data.languages).sort((a, b) => b[1] - a[1]);
     const totalBytes = apiLanguages.reduce((sum, [, bytes]) => sum + bytes, 0) || 1;
     const legend = languageStats(model).slice(0, 8);
+    const stamp = options.snapshotDate ? Date.parse(options.snapshotDate) : Number.NaN;
+    const metric = (label: StringKey, value: number): HTMLElement =>
+      h(
+        'div',
+        {},
+        h('dt', { text: t(label) }),
+        h('dd', { text: formatNumber(value), attrs: { dir: 'ltr' } }),
+      );
 
     const heightButtons = HEIGHT_SCALES.map((scale) =>
       h('button', {
@@ -126,6 +161,17 @@ export class SummaryCard {
     replaceChildren(
       this.element,
       h(
+        'div',
+        { class: 'summary-source' },
+        h('span', {
+          class: 'atlas-eyebrow',
+          text: t(options.snapshotDate ? 'atlas.snapshot' : 'atlas.live'),
+        }),
+        Number.isFinite(stamp)
+          ? h('time', { text: formatDate(stamp), attrs: { datetime: options.snapshotDate ?? '' } })
+          : null,
+      ),
+      h(
         'h2',
         { class: 'card-title' },
         h('a', {
@@ -140,14 +186,13 @@ export class SummaryCard {
             attrs: { dir: 'auto' },
           })
         : null,
-      h('p', {
-        class: 'card-stats',
-        text: joinList([
-          tn('summary.files', data.tree.files.length),
-          tn('summary.languages', apiLanguages.length),
-          tn('summary.stars', data.info.stars),
-        ]),
-      }),
+      h(
+        'dl',
+        { class: 'card-stats key-figures' },
+        metric('stat.files', data.tree.files.length),
+        metric('stat.languages', apiLanguages.length),
+        metric('stat.stars', data.info.stars),
+      ),
       apiLanguages.length > 0
         ? h(
             'div',
@@ -191,7 +236,13 @@ export class SummaryCard {
         toggle(t('life.toggle'), t('life.legend'), options.lifeEffects, options.onLifeEffects),
       ),
       this.renderActions(options.actions),
-      this.notes,
+      this.brief,
+      h(
+        'details',
+        { class: 'analysis-details' },
+        h('summary', { i18n: 'atlas.methods' }),
+        this.notes,
+      ),
     );
     this.element.hidden = false;
   }
@@ -212,26 +263,19 @@ export class SummaryCard {
     }
     return h(
       'div',
-      { class: 'action-row' },
-      ...actions.map((action) => {
-        const button = h('button', {
-          class: action.id === 'tour' ? 'button tour-launch' : 'button',
-          text: action.label,
-          dataset: { action: action.id },
-          attrs: {
-            type: 'button',
-            disabled: action.disabled,
-            ...(action.title ? { title: action.title } : {}),
-          },
-          on: { click: action.onClick },
-        });
-        this.actionButtons.set(action.id, button);
-        return button;
-      }),
+      { class: 'action-row city-actions' },
+      ...[...actions]
+        .sort((a, b) => Number(b.id === 'tour') - Number(a.id === 'tour'))
+        .map((action) => {
+          const button = actionButton(action);
+          this.actionButtons.set(action.id, button);
+          return button;
+        }),
     );
   }
 
-  setNotes(notes: readonly string[]): void {
+  setNotes(notes: readonly string[], headline = ''): void {
+    this.brief.textContent = headline;
     replaceChildren(this.notes, ...notes.map((note) => h('p', { class: 'card-note', text: note })));
   }
 

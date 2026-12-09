@@ -3,6 +3,7 @@ import { formatNumber, joinList, t } from '../i18n/i18n.ts';
 import type { CityStats } from '../model/awards.ts';
 import type { CiStatus } from '../model/ci.ts';
 import { h, replaceChildren } from './dom.ts';
+import { actionButton } from './summaryCard.ts';
 import type { SummaryAction } from './summaryCard.ts';
 
 /** One side of the comparison. */
@@ -118,23 +119,7 @@ export class CompareCard {
       h('h2', { class: 'card-title', text: t('compare.heading') }),
       h('table', { class: 'compare-table' }, h('thead', {}, header), h('tbody', {}, ...rows)),
       actions.length > 0
-        ? h(
-            'div',
-            { class: 'action-row' },
-            ...actions.map((action) =>
-              h('button', {
-                class: action.id === 'tour' ? 'button tour-launch' : 'button',
-                text: action.label,
-                dataset: { action: action.id },
-                attrs: {
-                  type: 'button',
-                  disabled: action.disabled,
-                  ...(action.title ? { title: action.title } : {}),
-                },
-                on: { click: action.onClick },
-              }),
-            ),
-          )
+        ? h('div', { class: 'action-row city-actions' }, ...actions.map(actionButton))
         : null,
       ...notes.map((note) => h('p', { class: 'card-note', text: note })),
     );
