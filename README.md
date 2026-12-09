@@ -39,7 +39,8 @@ Code City is being built in public, phase by phase (see the [roadmap](#roadmap))
 - [x] Glowing windows: recently and frequently changed files are lit, forgotten files go dark
 - [x] Exact line counts for up to 600 files per city (downloaded from raw.githubusercontent.com,
       which does not use API quota, and cached per blob SHA)
-- [ ] Time travel through the commit history
+- [x] Time travel: replay the city from its first commit — buildings rise, grow and sink as
+      files are created, change and get deleted; play/pause, 0.5×–4× speed and a history slider
 - [ ] Weather from CI, fires on bug-fix hotspots, abandoned buildings and ruins
 - [ ] Compare mode, City card PNG and WebM export
 - [ ] Gallery of precomputed famous repositories
@@ -89,8 +90,9 @@ model decides what a building is (file or merged block, lines, footprint), the l
 where it stands, and the view only draws. Design decisions are recorded in [`docs/`](docs/README.md):
 [rate limits and caching](docs/adr/0001-rate-limit-and-caching-strategy.md),
 [layout algorithm](docs/adr/0002-city-layout-algorithm.md),
-[rendering strategy](docs/adr/0003-rendering-strategy.md) and
-[dependency roads](docs/adr/0004-dependency-roads.md).
+[rendering strategy](docs/adr/0003-rendering-strategy.md),
+[dependency roads](docs/adr/0004-dependency-roads.md) and
+[time travel](docs/adr/0005-time-travel-sampling.md).
 
 ## Performance notes
 
@@ -117,6 +119,8 @@ where it stands, and the view only draws. Design decisions are recorded in [`doc
   token. "Last change" is stated as a bound when a file was not in the sample.
 - Import extraction is regex-based: unusual syntax can hide an import (a missing road, never a
   wrong one). Repositories with more than 600 eligible source files get roads for a sample.
+- Time travel samples 8 moments of history anonymously (24 with a token) and interpolates in
+  between, so short-lived files that came and went between two samples never appear.
 
 ## Roadmap
 
