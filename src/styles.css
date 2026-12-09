@@ -498,6 +498,65 @@ a:focus-visible {
   outline-offset: 2px;
 }
 
+.action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* ---------- Time travel ---------- */
+
+.time-bar {
+  position: absolute;
+  inset-block-end: 16px;
+  inset-inline: max(16px, calc((100% - 980px) / 2));
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.time-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.time-labels {
+  display: flex;
+  flex: 1 1 200px;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.time-date {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.time-detail {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.8rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.time-slider {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.play-button {
+  width: 38px;
+  height: 38px;
+  background: rgb(255 255 255 / 8%);
+  color: var(--text);
+  font-size: 1.05rem;
+}
+
 /* ---------- Tooltip ---------- */
 
 .tooltip {

@@ -5,12 +5,14 @@ import { GitHubClient } from '../github/client.ts';
 import type { RepoRef } from '../github/repoRef.ts';
 import { formatRepo, parseRepoInput, sameRepo } from '../github/repoRef.ts';
 import type { StringKey } from '../i18n/en.ts';
-import { t, tn } from '../i18n/i18n.ts';
+import { formatDate, formatRelativeTime, t, tn } from '../i18n/i18n.ts';
 import { DEFAULT_LAYOUT, layoutCity } from '../layout/cityLayout.ts';
+import type { ActivityData } from '../model/activity.ts';
 import { NO_ACTIVITY } from '../model/activity.ts';
 import type { Building, CityModel } from '../model/cityModel.ts';
 import { buildCityModel, DEFAULT_MAX_BUILDINGS } from '../model/cityModel.ts';
 import type { HeightScale } from '../model/metrics.ts';
+import { buildTimeline, unionFiles } from '../model/timeline.ts';
 import { buildingRows, fileUrl } from '../ui/buildingInfo.ts';
 import { h } from '../ui/dom.ts';
 import type { ErrorContext } from '../ui/errorMessages.ts';
@@ -19,15 +21,19 @@ import { RateIndicator } from '../ui/rateIndicator.ts';
 import { SelectionCard } from '../ui/selectionCard.ts';
 import { StatusCard } from '../ui/statusCard.ts';
 import { SummaryCard } from '../ui/summaryCard.ts';
+import { TimeBar } from '../ui/timeBar.ts';
 import { TokenDialog } from '../ui/tokenDialog.ts';
 import { CityScene } from './cityScene.ts';
 import { loadActivity, planActivityBudget } from './loadActivity.ts';
 import type { AnalysisResult } from './loadAnalysis.ts';
 import { loadAnalysis } from './loadAnalysis.ts';
+import type { HistoryResult } from './loadHistory.ts';
+import { historyCost, loadHistory, planHistorySamples } from './loadHistory.ts';
 import type { LoadStep, RepoData } from './loadRepository.ts';
 import { loadRepository } from './loadRepository.ts';
 import { loadPreferences, savePreferences } from './preferences.ts';
 import { formatRoute, parseRoute } from './router.ts';
+import { TimeTravel } from './timeTravel.ts';
 
 const STEP_MESSAGES: Record<LoadStep, StringKey> = {
   repo: 'load.repo',
@@ -51,9 +57,15 @@ function measure<T>(name: string, work: () => T): T {
   }
 }
 
+/** Everything known about the city currently on screen. */
 interface LoadedCity {
   readonly data: RepoData;
-  readonly model: CityModel;
+  /** Today's files, or every file that ever existed once time travel has run. */
+  model: CityModel;
+  activity: ActivityData | null;
+  analysis: AnalysisResult | null;
+  history: HistoryResult | null;
+  readonly baseNotes: string[];
 }
 
 /** Top-level controller: owns the GitHub client, the 3D scene and the UI chrome. */
@@ -69,6 +81,8 @@ export class App {
   private readonly tokenDialog: TokenDialog;
   private readonly input: HTMLInputElement;
   private readonly preferences = loadPreferences();
+  private readonly timeBar: TimeBar;
+  private timeTravel: TimeTravel | null = null;
   private currentLoad: AbortController | null = null;
   private currentRepo: RepoRef | null = null;
   private city: LoadedCity | null = null;
@@ -102,6 +116,22 @@ export class App {
           this.client.setToken(null);
           throw new Error(describeError(error, this.errorContext()).title, { cause: error });
         }
+      },
+    });
+
+    this.timeBar = new TimeBar({
+      onSeek: (fraction) => {
+        this.timeTravel?.pause();
+        this.timeTravel?.seek(fraction);
+      },
+      onTogglePlay: () => {
+        this.timeTravel?.togglePlay();
+      },
+      onSpeed: (speed) => {
+        this.timeTravel?.setSpeed(speed);
+      },
+      onExit: () => {
+        this.exitTimeTravel();
       },
     });
 
@@ -164,6 +194,7 @@ export class App {
         this.summary.element,
         this.selection.element,
       ),
+      this.timeBar.element,
       this.tokenDialog.element,
     );
 
@@ -242,6 +273,7 @@ export class App {
 
   private async load(ref: RepoRef): Promise<void> {
     this.currentLoad?.abort();
+    this.exitTimeTravel();
     const controller = new AbortController();
     const { signal } = controller;
     // A function call is not narrowed by TypeScript, so checks after each await stay honest.
@@ -262,39 +294,24 @@ export class App {
       const model = measure('codecity:model', () =>
         buildCityModel(data.ref, data.tree.files, { maxBuildings: maxBuildingsForDevice() }),
       );
-      const layout = measure('codecity:layout', () =>
-        layoutCity(model.tree, model.buildings.length, {
-          ...DEFAULT_LAYOUT,
-          footprint: (index) => model.buildings[index]?.footprint ?? 1,
-        }),
-      );
-      this.city = { data, model };
-      measure('codecity:scene', () =>
-        this.scene.showCity(model, layout, this.preferences.heightScale),
-      );
-      this.status.hide();
-      this.summary.show({
+      const city: LoadedCity = {
         data,
         model,
-        heightScale: this.preferences.heightScale,
-        onHeightScale: (scale) => {
-          this.setHeightScale(scale);
-        },
-        roadsVisible: this.preferences.roads,
-        onRoadsVisible: (visible) => {
-          this.preferences.roads = visible;
-          savePreferences(this.preferences);
-          this.scene.setRoadsVisible(visible);
-        },
-      });
+        activity: null,
+        analysis: null,
+        history: null,
+        baseNotes: [],
+      };
+      this.city = city;
+      this.presentCity(city);
+      this.status.hide();
       document.title = `${data.info.fullName} · ${t('app.name')}`;
 
-      const baseNotes: string[] = [];
       if (data.tree.truncated) {
-        baseNotes.push(t('load.truncated'));
+        city.baseNotes.push(t('load.truncated'));
       }
       if (model.aggregatedFiles > 0) {
-        baseNotes.push(t('city.blocks', { count: model.aggregatedFiles }));
+        city.baseNotes.push(t('city.blocks', { count: model.aggregatedFiles }));
       }
       // Commit activity (API) and source analysis (raw downloads) run side by side.
       let activityNote = t('load.activity');
@@ -302,7 +319,9 @@ export class App {
       let requestsNote = '';
       const refreshNotes = () => {
         this.summary.setNotes(
-          [...baseNotes, activityNote, analysisNote, requestsNote].filter((note) => note !== ''),
+          [...city.baseNotes, activityNote, analysisNote, requestsNote].filter(
+            (note) => note !== '',
+          ),
         );
       };
       refreshNotes();
@@ -317,6 +336,7 @@ export class App {
         if (cancelled()) {
           return;
         }
+        city.activity = activity.data;
         this.scene.setActivity(activity.data);
         // A building selected while activity was loading gets its "last change" now.
         this.showSelection(this.scene.selectedBuilding);
@@ -347,7 +367,8 @@ export class App {
         if (cancelled()) {
           return;
         }
-        analysisNote = this.applyAnalysis(data, model, analysis);
+        city.analysis = analysis;
+        analysisNote = this.applyAnalysis(city);
         this.showSelection(this.scene.selectedBuilding);
         refreshNotes();
       });
@@ -368,8 +389,58 @@ export class App {
     }
   }
 
+  /** Lay out the city's current model, show it and re-apply what is known about it. */
+  private presentCity(city: LoadedCity): void {
+    const { data, model } = city;
+    const layout = measure('codecity:layout', () =>
+      layoutCity(model.tree, model.buildings.length, {
+        ...DEFAULT_LAYOUT,
+        footprint: (index) => model.buildings[index]?.footprint ?? 1,
+      }),
+    );
+    measure('codecity:scene', () =>
+      this.scene.showCity(model, layout, this.preferences.heightScale),
+    );
+    if (city.activity) {
+      this.scene.setActivity(city.activity);
+    }
+    if (city.analysis) {
+      this.applyAnalysis(city);
+    }
+    this.summary.show({
+      data,
+      model,
+      heightScale: this.preferences.heightScale,
+      onHeightScale: (scale) => {
+        this.setHeightScale(scale);
+      },
+      roadsVisible: this.preferences.roads,
+      onRoadsVisible: (visible) => {
+        this.preferences.roads = visible;
+        savePreferences(this.preferences);
+        this.scene.setRoadsVisible(visible && !this.timeTravel);
+      },
+      actions: [
+        {
+          id: 'time',
+          label: t('time.button'),
+          title: t('time.hint', {
+            count: historyCost(planHistorySamples(this.client.rateLimit, this.client.hasToken)),
+          }),
+          onClick: () => {
+            void this.startTimeTravel();
+          },
+        },
+      ],
+    });
+  }
+
   /** Use exact line counts and build the dependency roads; returns a summary note. */
-  private applyAnalysis(data: RepoData, model: CityModel, analysis: AnalysisResult): string {
+  private applyAnalysis(city: LoadedCity): string {
+    const { data, model, analysis } = city;
+    if (!analysis) {
+      return '';
+    }
     if (analysis.analyses.size === 0 && analysis.failed > 0) {
       return t('load.analysisFailed');
     }
@@ -391,6 +462,102 @@ export class App {
     return graph.edges.length === 0
       ? t('roads.none')
       : t('roads.summary', { edges: graph.edges.length, files: analysis.analyses.size });
+  }
+
+  /** Load sampled history, rebuild the city over every file that ever existed and play it. */
+  private async startTimeTravel(): Promise<void> {
+    const city = this.city;
+    if (!city || this.timeTravel) {
+      return;
+    }
+    const samples = planHistorySamples(this.client.rateLimit, this.client.hasToken);
+    const signal = this.currentLoad?.signal;
+    if (samples === 0) {
+      const resetAt = this.client.rateLimit?.resetAt ?? Date.now() + 3600_000;
+      this.status.showError({
+        kind: 'time-quota',
+        title: t('time.noQuota.title'),
+        body: t('time.noQuota.body', {
+          count: historyCost(3),
+          when: formatRelativeTime(resetAt, Date.now()),
+        }),
+        hints: [],
+      });
+      return;
+    }
+    this.summary.setActionBusy('time', true);
+    try {
+      const history =
+        city.history ??
+        (await loadHistory(this.client, city.data.ref, city.data, samples, {
+          ...(signal ? { signal } : {}),
+          onProgress: (done, total) => {
+            this.status.showProgress(t('time.loading', { done, total }));
+          },
+        }));
+      if (signal?.aborted === true || this.city !== city) {
+        return;
+      }
+      city.history = history;
+      this.status.hide();
+      if (history.snapshots.length < 2) {
+        this.summary.setNotes([...city.baseNotes, t('time.tooShort')]);
+        return;
+      }
+
+      // Lay out every file that ever existed so nothing moves while history plays.
+      city.model = buildCityModel(city.data.ref, unionFiles(history.snapshots), {
+        maxBuildings: maxBuildingsForDevice(),
+      });
+      this.selection.hide();
+      this.presentCity(city);
+      const view = this.scene.currentView;
+      if (!view) {
+        return;
+      }
+      const sizes = new Map(city.data.tree.files.map((file) => [file.path, file.size]));
+      const ratios = new Map<string, number>();
+      for (const [path, analysis] of city.analysis?.analyses ?? []) {
+        const size = sizes.get(path) ?? 0;
+        if (size > 0) {
+          ratios.set(path, analysis.lines / size);
+        }
+      }
+      const timeline = buildTimeline(city.model, history.snapshots, ratios);
+      this.scene.setRoadsVisible(false);
+      this.timeTravel = new TimeTravel(this.scene.stage, view, timeline, this.timeBar);
+      this.timeBar.show();
+      this.timeTravel.play();
+      const first = history.snapshots[0];
+      const last = history.snapshots[history.snapshots.length - 1];
+      this.summary.setNotes([
+        ...city.baseNotes,
+        t('time.ready', {
+          count: history.snapshots.length,
+          from: formatDate(first?.date ?? 0),
+          to: formatDate(last?.date ?? 0),
+        }),
+        ...(history.partial ? [t('time.partial')] : []),
+        tn('summary.requests', history.apiRequests),
+      ]);
+    } catch (error) {
+      this.status.showError(describeError(error, this.errorContext()));
+    } finally {
+      this.summary.setActionBusy('time', false);
+    }
+  }
+
+  /** Leave time travel and show the city as it is today. */
+  private exitTimeTravel(): void {
+    if (!this.timeTravel) {
+      return;
+    }
+    this.timeTravel.dispose();
+    this.timeTravel = null;
+    this.timeBar.hide();
+    this.scene.currentView?.clearTimeState();
+    this.scene.setRoadsVisible(this.preferences.roads);
+    this.scene.stage.requestRender();
   }
 
   private showSelection(building: Building | null): void {

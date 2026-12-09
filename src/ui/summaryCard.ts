@@ -8,6 +8,13 @@ import type { HeightScale } from '../model/metrics.ts';
 import { HEIGHT_SCALES } from '../model/metrics.ts';
 import { h, replaceChildren } from './dom.ts';
 
+export interface SummaryAction {
+  readonly id: string;
+  readonly label: string;
+  readonly title?: string;
+  readonly onClick: () => void;
+}
+
 export interface SummaryOptions {
   readonly data: RepoData;
   readonly model: CityModel;
@@ -15,6 +22,7 @@ export interface SummaryOptions {
   readonly onHeightScale: (scale: HeightScale) => void;
   readonly roadsVisible: boolean;
   readonly onRoadsVisible: (visible: boolean) => void;
+  readonly actions: readonly SummaryAction[];
 }
 
 const HEIGHT_LABELS: Record<HeightScale, StringKey> = {
@@ -27,6 +35,7 @@ const HEIGHT_LABELS: Record<HeightScale, StringKey> = {
 export class SummaryCard {
   readonly element: HTMLElement;
   private readonly notes: HTMLElement;
+  private readonly actionButtons = new Map<string, HTMLButtonElement>();
 
   constructor() {
     this.element = h('section', { class: 'card summary-card' });
@@ -75,7 +84,7 @@ export class SummaryCard {
       h(
         'p',
         { class: 'card-stats' },
-        tn('summary.files', model.totalFiles),
+        tn('summary.files', data.tree.files.length),
         ' · ',
         tn('summary.languages', apiLanguages.length),
         ' · ',
@@ -134,9 +143,40 @@ export class SummaryCard {
           },
         }),
       ),
+      this.renderActions(options.actions),
       this.notes,
     );
     this.element.hidden = false;
+  }
+
+  /** Disable an action while it runs (or re-enable it). */
+  setActionBusy(id: string, busy: boolean): void {
+    const button = this.actionButtons.get(id);
+    if (button) {
+      button.disabled = busy;
+      button.setAttribute('aria-busy', String(busy));
+    }
+  }
+
+  private renderActions(actions: readonly SummaryAction[]): HTMLElement | null {
+    this.actionButtons.clear();
+    if (actions.length === 0) {
+      return null;
+    }
+    return h(
+      'div',
+      { class: 'action-row' },
+      ...actions.map((action) => {
+        const button = h('button', {
+          class: 'button',
+          text: action.label,
+          attrs: { type: 'button', ...(action.title ? { title: action.title } : {}) },
+          on: { click: action.onClick },
+        });
+        this.actionButtons.set(action.id, button);
+        return button;
+      }),
+    );
   }
 
   setNotes(notes: readonly string[]): void {

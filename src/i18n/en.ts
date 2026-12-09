@@ -118,6 +118,23 @@ export const en = {
   'roads.summary': '{edges} dependency roads from {files} analyzed files',
   'roads.none': 'No imports between files of this repository were found in the analyzed files.',
   'roads.legend': 'Roads run from the importing file (cyan) to the imported one (amber).',
+
+  'time.button': '⏳ Time travel',
+  'time.hint':
+    'Replay the city from its first commit (about {count} API requests, fewer when cached)',
+  'time.title': 'Time travel',
+  'time.slider': 'Position in history',
+  'time.speed': 'Playback speed',
+  'time.play': 'Play',
+  'time.pause': 'Pause',
+  'time.exit': 'Back to now',
+  'time.loading': 'Reconstructing history… {done}/{total}',
+  'time.noQuota.title': 'Not enough API quota for time travel',
+  'time.noQuota.body':
+    'Replaying history needs about {count} GitHub API requests. Add a token, or try again {when}.',
+  'time.tooShort': 'This repository has too little history to replay.',
+  'time.partial': 'Some moments of history could not be loaded; the replay skips them.',
+  'time.ready': 'History: {count} moments from {from} to {to}',
 } as const;
 
 export type StringKey = keyof typeof en;
