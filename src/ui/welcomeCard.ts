@@ -1,5 +1,6 @@
 import type { StringKey } from '../i18n/en.ts';
 import { formatNumber, t, tn } from '../i18n/i18n.ts';
+import { DEFAULT_QUERY, discover } from '../snapshot/discover.ts';
 import type { GalleryEntry } from '../snapshot/gallery.ts';
 import type { IconName } from './dom.ts';
 import { h, icon, replaceChildren } from './dom.ts';
@@ -10,6 +11,8 @@ const LEGEND: readonly [IconName, StringKey, StringKey][] = [
   ['network', 'atlas.streets', 'atlas.imports'],
   ['spark', 'atlas.activity', 'atlas.commits'],
 ];
+
+const SHELF_SIZE = 6;
 
 export interface LandingHandlers {
   /** The visitor submitted a repository (raw input). Return an error message to show, or null. */
@@ -165,8 +168,10 @@ export class WelcomeCard {
     return this.entries[this.chosen] ?? null;
   }
 
-  setGallery(entries: readonly GalleryEntry[], preferred = 'redis__redis'): void {
+  setGallery(all: readonly GalleryEntry[], preferred = 'redis__redis'): void {
     const slug = this.current?.slug ?? preferred;
+    // Six cities fit the shelf: the curated picks first, then the best known.
+    const entries = discover(all, DEFAULT_QUERY).slice(0, SHELF_SIZE);
     this.entries = entries;
     this.featured.hidden = entries.length === 0;
     this.chosen = Math.max(

@@ -4,14 +4,32 @@ import type { StringKey } from '../i18n/en.ts';
 import { formatDate, formatNumber, joinList, t, tn } from '../i18n/i18n.ts';
 import type { CiState } from '../model/ci.ts';
 import { weatherFor } from '../model/ci.ts';
+import type { DiscoverQuery, DiscoverShelf, DiscoverSort } from '../snapshot/discover.ts';
+import {
+  DEFAULT_QUERY,
+  discover,
+  DISCOVER_SORTS,
+  languageFacets,
+  shelfFacets,
+  trendingSlugs,
+} from '../snapshot/discover.ts';
 import type { GalleryEntry, GalleryIndex } from '../snapshot/gallery.ts';
+import { coupling } from '../snapshot/gallery.ts';
 import { h, icon, replaceChildren } from './dom.ts';
 
-const WEATHER_TEXT: Record<CiState, StringKey> = {
+const CI_TEXT: Record<CiState, StringKey> = {
   passing: 'gallery.weather.passing',
   failing: 'gallery.weather.failing',
   running: 'gallery.weather.running',
   none: 'gallery.weather.none',
+};
+
+const SORT_TEXT: Record<DiscoverSort, StringKey> = {
+  featured: 'discover.sort.featured',
+  stars: 'discover.sort.stars',
+  files: 'discover.sort.files',
+  complexity: 'discover.sort.complexity',
+  activity: 'discover.sort.activity',
 };
 
 function compact(value: number): string {
@@ -24,14 +42,25 @@ export function galleryHref(entry: GalleryEntry): string | null {
   return repo ? formatRoute({ kind: 'gallery', repo }) : null;
 }
 
-/** A real architectural plate when the maintainer has captured this exact
- * snapshot; freshly generated snapshots retain the data-derived skyline. */
+/** Address of a city's rendered plate (only valid when `entry.plate` is set). */
+export function plateUrl(entry: GalleryEntry): string {
+  return `${import.meta.env.BASE_URL}gallery/plates/${entry.slug}.webp`;
+}
+
+/** The rendered plate of this exact snapshot, or the data-derived skyline. */
 export function galleryArt(entry: GalleryEntry): HTMLElement {
-  const plate = entry.plate;
-  if (!plate) return skylineView(entry);
-  const art = h('div', { class: 'survey-plate', attrs: { 'aria-hidden': 'true' } });
-  art.style.backgroundPosition = `${(plate.tile % 2) * 100}% ${Math.floor(plate.tile / 2) * 50}%`;
-  return art;
+  if (!entry.plate) return skylineView(entry);
+  return h('img', {
+    class: 'gallery-plate',
+    attrs: {
+      src: plateUrl(entry),
+      alt: '',
+      loading: 'lazy',
+      decoding: 'async',
+      width: 960,
+      height: 540,
+    },
+  });
 }
 
 /** A tiny skyline under the city's weather: one tower per run of files. */
@@ -52,29 +81,49 @@ function skylineView(entry: GalleryEntry): HTMLElement {
   );
 }
 
-function galleryCard(entry: GalleryEntry, index: number): HTMLElement | null {
+function metric(label: StringKey, value: string, title?: string): HTMLElement {
+  return h(
+    'div',
+    { title },
+    h('dt', { i18n: label }),
+    h('dd', { text: value, attrs: { dir: 'ltr' } }),
+  );
+}
+
+function galleryCard(
+  entry: GalleryEntry,
+  index: number,
+  trending: boolean,
+  featuredRow: boolean,
+): HTMLElement | null {
   const href = galleryHref(entry);
-  if (href === null) {
-    return null;
-  }
+  if (href === null) return null;
   const [owner = '', name = entry.fullName] = entry.fullName.split('/');
   const snapshotTime = Date.parse(entry.snapshotDate);
+  const badges = [
+    entry.featured === true
+      ? h('span', { class: 'gallery-badge', i18n: 'discover.badge.featured' })
+      : null,
+    trending
+      ? h('span', { class: 'gallery-badge is-trending', i18n: 'discover.badge.trending' })
+      : null,
+  ].filter((badge) => badge !== null);
   return h(
     'li',
-    { class: 'gallery-item' },
+    { class: featuredRow ? 'gallery-item is-featured' : 'gallery-item' },
     h(
       'a',
       { class: 'gallery-card', attrs: { href } },
       h(
         'div',
-        { class: 'gallery-art' },
+        { class: 'gallery-art', attrs: { 'aria-hidden': 'true' } },
         galleryArt(entry),
         h('span', {
           class: 'plate-number',
           text: formatNumber(index + 1, { minimumIntegerDigits: 2 }),
-          attrs: { 'aria-hidden': 'true' },
         }),
-        h('span', { class: 'plate-open', attrs: { 'aria-hidden': 'true' } }, icon('arrow')),
+        badges.length > 0 ? h('span', { class: 'gallery-badges' }, ...badges) : null,
+        h('span', { class: 'plate-open' }, icon('arrow')),
       ),
       h(
         'div',
@@ -100,44 +149,66 @@ function galleryCard(entry: GalleryEntry, index: number): HTMLElement | null {
                 h('span', {
                   class: 'language-segment',
                   attrs: {
-                    style: `flex-grow:${language.share};background:${language.color}`,
+                    style: `flex-grow:${String(language.share)};background:${language.color}`,
                   },
                 }),
               ),
             )
           : null,
-        h('p', {
-          class: 'gallery-card-stats',
-          text: joinList([
-            `★ ${compact(entry.stars)}`,
-            tn('summary.files', entry.files, { count: compact(entry.files) }),
-            t('gallery.lines', { count: compact(entry.lines) }),
-            t('gallery.roads', { count: compact(entry.roads) }),
-          ]),
-        }),
-        h('p', {
-          class: 'gallery-card-meta',
-          text: joinList([
-            t(WEATHER_TEXT[entry.ci]),
+        h(
+          'dl',
+          { class: 'gallery-metrics' },
+          metric('discover.metric.files', compact(entry.files)),
+          metric('discover.metric.lines', compact(entry.lines)),
+          metric(
+            'discover.metric.coupling',
+            formatNumber(coupling(entry), { maximumFractionDigits: 2, minimumFractionDigits: 2 }),
+            t('discover.metric.couplingTitle'),
+          ),
+          metric(
+            'discover.metric.pace',
+            entry.pace === null || entry.pace === undefined
+              ? '—'
+              : formatNumber(entry.pace, { maximumFractionDigits: 1 }),
+            t('discover.metric.paceTitle'),
+          ),
+        ),
+        h(
+          'p',
+          { class: 'gallery-card-meta' },
+          h('span', {
+            class: 'ci-dot',
+            dataset: { state: entry.ci },
+            attrs: { 'aria-hidden': 'true' },
+          }),
+          joinList([
+            t(CI_TEXT[entry.ci]),
+            entry.category ? t(`discover.shelf.${entry.category}` as StringKey) : '',
+            tn('summary.stars', entry.stars, { count: compact(entry.stars) }),
             Number.isNaN(snapshotTime)
               ? ''
               : t('gallery.snapshot', { date: formatDate(snapshotTime) }),
           ]),
-        }),
+        ),
       ),
     ),
   );
 }
 
-/** Full-page grid of precomputed cities, shown over the 3D stage. */
+/** Discover: the gallery of precomputed cities, searchable, filterable and sortable. */
 export class GalleryPage {
   readonly element: HTMLElement;
   private readonly heading: HTMLElement;
   private readonly status: HTMLElement;
+  private readonly featured: HTMLElement;
   private readonly grid: HTMLElement;
   private readonly filter: HTMLInputElement;
+  private readonly sort: HTMLSelectElement;
+  private readonly shelves: HTMLElement;
+  private readonly languages: HTMLElement;
   private index: GalleryIndex | null = null;
   private retry: (() => void) | null = null;
+  private query: DiscoverQuery = DEFAULT_QUERY;
 
   constructor(onClose: () => void) {
     this.heading = h('h2', {
@@ -146,7 +217,11 @@ export class GalleryPage {
       i18n: 'gallery.title',
       attrs: { tabindex: -1 },
     });
-    this.status = h('div', { class: 'gallery-status', attrs: { 'aria-live': 'polite' } });
+    this.status = h('p', { class: 'gallery-status', attrs: { 'aria-live': 'polite' } });
+    this.featured = h('section', {
+      class: 'discover-featured',
+      attrs: { 'aria-labelledby': 'discover-featured-title' },
+    });
     this.grid = h('ul', { class: 'gallery-grid' });
     this.filter = h('input', {
       class: 'text-input atlas-filter',
@@ -154,9 +229,29 @@ export class GalleryPage {
       i18nAttrs: { placeholder: 'atlas.search', 'aria-label': 'atlas.search' },
       on: {
         input: () => {
-          this.render();
+          this.update({ text: this.filter.value });
         },
       },
+    });
+    this.sort = h('select', {
+      class: 'text-input discover-sort',
+      id: 'discover-sort',
+      on: {
+        change: () => {
+          const sort = DISCOVER_SORTS.find((value) => value === this.sort.value) ?? 'featured';
+          this.update({ sort });
+        },
+      },
+    });
+    this.shelves = h('div', {
+      class: 'chip-row',
+      attrs: { role: 'group' },
+      i18nAttrs: { 'aria-label': 'discover.shelves' },
+    });
+    this.languages = h('div', {
+      class: 'chip-row',
+      attrs: { role: 'group' },
+      i18nAttrs: { 'aria-label': 'discover.languages' },
     });
     this.element = h(
       'section',
@@ -174,20 +269,31 @@ export class GalleryPage {
             this.heading,
             h('p', { class: 'gallery-intro', i18n: 'gallery.intro' }),
           ),
-          h('button', {
-            class: 'icon-button gallery-close',
-            text: '✕',
-            attrs: { type: 'button' },
-            i18nAttrs: { 'aria-label': 'gallery.close', title: 'gallery.close' },
-            on: { click: onClose },
-          }),
+          h(
+            'button',
+            {
+              class: 'button ghost icon-only gallery-close',
+              attrs: { type: 'button' },
+              i18nAttrs: { 'aria-label': 'gallery.close', title: 'gallery.close' },
+              on: { click: onClose },
+            },
+            icon('close'),
+          ),
         ),
         h(
           'div',
           { class: 'gallery-toolbar' },
           h('div', { class: 'atlas-filter-wrap' }, icon('search'), this.filter),
-          this.status,
+          h(
+            'div',
+            { class: 'discover-sort-wrap' },
+            h('label', { attrs: { for: 'discover-sort' }, i18n: 'discover.sortLabel' }),
+            this.sort,
+          ),
         ),
+        h('div', { class: 'discover-filters' }, this.shelves, this.languages),
+        this.featured,
+        this.status,
         this.grid,
       ),
     );
@@ -227,12 +333,79 @@ export class GalleryPage {
     this.render();
   }
 
+  hide(): void {
+    this.element.hidden = true;
+  }
+
+  private update(patch: Partial<DiscoverQuery>): void {
+    this.query = { ...this.query, ...patch };
+    this.render();
+  }
+
+  private chip(label: string, pressed: boolean, onPress: () => void, swatch?: string): HTMLElement {
+    return h(
+      'button',
+      {
+        class: 'chip',
+        attrs: { type: 'button', 'aria-pressed': String(pressed) },
+        on: { click: onPress },
+      },
+      swatch
+        ? h('span', {
+            class: 'swatch',
+            attrs: { style: `background:${swatch}`, 'aria-hidden': 'true' },
+          })
+        : null,
+      h('span', { text: label }),
+    );
+  }
+
+  private renderControls(entries: readonly GalleryEntry[]): void {
+    replaceChildren(
+      this.sort,
+      ...DISCOVER_SORTS.map((sort) =>
+        h('option', {
+          text: t(SORT_TEXT[sort]),
+          attrs: { value: sort, selected: sort === this.query.sort },
+        }),
+      ),
+    );
+    this.sort.value = this.query.sort;
+    replaceChildren(
+      this.shelves,
+      ...shelfFacets(entries).map((shelf: DiscoverShelf) =>
+        this.chip(t(`discover.shelf.${shelf}` as StringKey), this.query.shelf === shelf, () => {
+          this.update({ shelf });
+        }),
+      ),
+    );
+    replaceChildren(
+      this.languages,
+      this.chip(t('discover.anyLanguage'), this.query.language === null, () => {
+        this.update({ language: null });
+      }),
+      ...languageFacets(entries).map((facet) =>
+        this.chip(
+          `${facet.name} ${formatNumber(facet.count)}`,
+          this.query.language === facet.name,
+          () => {
+            this.update({ language: this.query.language === facet.name ? null : facet.name });
+          },
+          facet.color,
+        ),
+      ),
+    );
+  }
+
   private render(): void {
     if (this.retry) {
       const retry = this.retry;
+      replaceChildren(this.featured);
+      replaceChildren(this.grid);
       replaceChildren(
         this.status,
-        h('p', { class: 'card-text', text: t('gallery.unavailable') }),
+        h('span', { text: t('gallery.unavailable') }),
+        ' ',
         h('button', {
           class: 'button primary',
           text: t('error.retry'),
@@ -246,7 +419,7 @@ export class GalleryPage {
       replaceChildren(
         this.status,
         h(
-          'div',
+          'span',
           { class: 'progress-row' },
           h('span', { class: 'spinner', attrs: { 'aria-hidden': 'true' } }),
           h('span', { text: t('gallery.loading') }),
@@ -254,23 +427,52 @@ export class GalleryPage {
       );
       return;
     }
-    const query = this.filter.value.trim().toLowerCase();
-    const cards = this.index.repos.flatMap((entry, index) => {
-      const terms = [entry.fullName, ...entry.languages.map((language) => language.name)];
-      if (query && !terms.some((term) => term.toLowerCase().includes(query))) return [];
-      const card = galleryCard(entry, index);
-      return card ? [card] : [];
-    });
+    const entries = this.index.repos;
+    this.renderControls(entries);
+    const trending = trendingSlugs(entries);
+    const results = discover(entries, this.query);
+    const untouched =
+      this.query.text.trim() === '' &&
+      this.query.shelf === 'all' &&
+      this.query.language === null &&
+      this.query.sort === 'featured';
+    // The front page leads with the curated picks; the grid then lists the rest.
+    const picks = untouched ? results.filter((entry) => entry.featured === true) : [];
+    const rest = untouched ? results.filter((entry) => entry.featured !== true) : results;
+    const numberOf = new Map(entries.map((entry, i) => [entry.slug, i]));
+    const card = (entry: GalleryEntry, featuredRow: boolean): HTMLElement | null =>
+      galleryCard(entry, numberOf.get(entry.slug) ?? 0, trending.has(entry.slug), featuredRow);
+    this.featured.hidden = picks.length === 0;
+    replaceChildren(
+      this.featured,
+      h('h3', {
+        class: 'discover-heading',
+        id: 'discover-featured-title',
+        i18n: 'discover.featured',
+      }),
+      h('ul', { class: 'gallery-grid featured-grid' }, ...picks.map((entry) => card(entry, true))),
+    );
     replaceChildren(
       this.status,
-      cards.length
-        ? t('atlas.counter', { shown: cards.length, total: this.index.repos.length })
-        : t(query ? 'atlas.noMatch' : 'gallery.empty'),
+      results.length > 0
+        ? t('atlas.counter', { shown: results.length, total: entries.length })
+        : entries.length === 0
+          ? t('gallery.empty')
+          : t('atlas.noMatch'),
+      results.length === 0 && entries.length > 0
+        ? h('button', {
+            class: 'button ghost discover-clear',
+            text: t('discover.clear'),
+            attrs: { type: 'button' },
+            on: {
+              click: () => {
+                this.filter.value = '';
+                this.update(DEFAULT_QUERY);
+              },
+            },
+          })
+        : null,
     );
-    replaceChildren(this.grid, ...cards);
-  }
-
-  hide(): void {
-    this.element.hidden = true;
+    replaceChildren(this.grid, ...rest.map((entry) => card(entry, false)));
   }
 }

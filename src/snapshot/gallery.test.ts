@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { buildCityModel } from '../model/cityModel.ts';
 import { languageByName } from '../model/languages.ts';
-import { gallerySlug, isGallerySlug, readGalleryIndex, skyline, topLanguages } from './gallery.ts';
+import {
+  commitPace,
+  coupling,
+  gallerySlug,
+  isGallerySlug,
+  readGalleryIndex,
+  skyline,
+  topLanguages,
+} from './gallery.ts';
 
 describe('gallerySlug', () => {
   it('makes file-name-safe slugs that isGallerySlug accepts', () => {
@@ -91,18 +99,49 @@ describe('readGalleryIndex', () => {
     expect(index.repos[0]?.ci).toBe('passing');
   });
 
-  it('keeps only well-formed references to actual atlas frames', () => {
-    const plate = { tile: 5, head: 'a'.repeat(40) };
+  it('keeps only well-formed references to rendered plates', () => {
+    const plate = { head: 'a'.repeat(40) };
     const entryWith = (candidate: unknown) =>
       readGalleryIndex({ repos: [{ ...entry, plate: candidate }] }).repos[0];
     expect(entryWith(plate)?.plate).toEqual(plate);
-    expect(entryWith({ ...plate, tile: 6 })?.plate).toBeUndefined();
-    expect(entryWith({ ...plate, head: 'not-a-sha' })?.plate).toBeUndefined();
+    // An old atlas reference still names its commit.
+    expect(entryWith({ ...plate, tile: 3 })?.plate).toEqual(plate);
+    expect(entryWith({ head: 'not-a-sha' })?.plate).toBeUndefined();
+  });
+
+  it('reads the curated shelf, the pick and the recent pace', () => {
+    const [shelved] = readGalleryIndex({
+      repos: [{ ...entry, category: 'data', featured: true, pace: 12.5 }],
+    }).repos;
+    expect(shelved).toMatchObject({ category: 'data', featured: true, pace: 12.5 });
+    const [plain] = readGalleryIndex({
+      repos: [{ ...entry, category: 'gossip', featured: 'yes', pace: 'fast' }],
+    }).repos;
+    expect(plain?.category).toBeUndefined();
+    expect(plain?.featured).toBeUndefined();
+    expect(plain?.pace).toBeNull();
   });
 
   it('falls back for unknown CI states and rejects non-indexes', () => {
     const index = readGalleryIndex({ repos: [{ ...entry, ci: 'sideways' }] });
     expect(index.repos[0]?.ci).toBe('none');
     expect(() => readGalleryIndex([])).toThrow(/Invalid gallery index/);
+  });
+});
+
+describe('gallery measures', () => {
+  it('turns a sampled window into commits per week', () => {
+    const head = Date.UTC(2026, 11, 9);
+    expect(commitPace(100, head - 14 * 86_400_000, head)).toBe(50);
+    expect(commitPace(30, head - 365 * 86_400_000, head)).toBe(0.6);
+    // A burst within one day counts as one day, not as infinity.
+    expect(commitPace(20, head - 3_600_000, head)).toBe(140);
+    expect(commitPace(10, null, head)).toBeNull();
+    expect(commitPace(0, head - 86_400_000, head)).toBeNull();
+  });
+
+  it('measures coupling as import links per file', () => {
+    expect(coupling({ roads: 2198, files: 3033 })).toBeCloseTo(0.725, 3);
+    expect(coupling({ roads: 0, files: 0 })).toBe(0);
   });
 });

@@ -30,12 +30,61 @@ import { NO_ACTIVITY } from '../src/model/activity.ts';
 import { compareWithProbe, deletedSinceProbe } from '../src/model/age.ts';
 import { computeCityStats } from '../src/model/awards.ts';
 import { buildCityModel, DEFAULT_MAX_BUILDINGS } from '../src/model/cityModel.ts';
-import type { GalleryEntry, GalleryIndex } from '../src/snapshot/gallery.ts';
-import { gallerySlug, readGalleryIndex, skyline, topLanguages } from '../src/snapshot/gallery.ts';
+import type { GalleryCategory, GalleryEntry, GalleryIndex } from '../src/snapshot/gallery.ts';
+import {
+  commitPace,
+  GALLERY_CATEGORIES,
+  gallerySlug,
+  readGalleryIndex,
+  skyline,
+  topLanguages,
+} from '../src/snapshot/gallery.ts';
 import { createSnapshot, readSnapshot } from '../src/snapshot/snapshot.ts';
 
 const GALLERY_DIR = join(import.meta.dirname, '..', 'public', 'gallery');
 const INDEX_FILE = join(GALLERY_DIR, 'index.json');
+const CATALOG_FILE = join(import.meta.dirname, 'gallery-catalog.json');
+
+interface CatalogEntry {
+  readonly category?: GalleryCategory;
+  readonly featured?: boolean;
+}
+
+/** The curated shelves and picks (editorial only: no statistics live there). */
+async function readCatalog(): Promise<Map<string, CatalogEntry>> {
+  const raw = JSON.parse(await readFile(CATALOG_FILE, 'utf8')) as {
+    repos?: Record<string, { category?: unknown; featured?: unknown }>;
+  };
+  const catalog = new Map<string, CatalogEntry>();
+  for (const [name, value] of Object.entries(raw.repos ?? {})) {
+    const category = GALLERY_CATEGORIES.find((known) => known === value.category);
+    if (value.category !== undefined && !category) {
+      throw new Error(`gallery-catalog.json: unknown category for ${name}`);
+    }
+    catalog.set(name.toLowerCase(), {
+      ...(category ? { category } : {}),
+      ...(value.featured === true ? { featured: true } : {}),
+    });
+  }
+  return catalog;
+}
+
+/** Shelf, pick and recent pace for an entry, from the catalog and its own snapshot. */
+function enrich(
+  entry: GalleryEntry,
+  catalog: ReadonlyMap<string, CatalogEntry>,
+  activity: { windowStart: number | null; windowCommits: number } | null,
+  headDate: string,
+): GalleryEntry {
+  const { category: _category, featured: _featured, ...rest } = entry;
+  return {
+    ...rest,
+    ...catalog.get(entry.fullName.toLowerCase()),
+    pace: activity
+      ? commitPace(activity.windowCommits, activity.windowStart, Date.parse(headDate))
+      : null,
+  };
+}
 
 /** With a token a snapshot can afford more than a visitor's browser does. */
 const TOKEN_ACTIVITY: ActivityBudget = { detailed: 40, fixes: 30, window: true };
@@ -47,7 +96,12 @@ interface Frozen {
   readonly json: string;
 }
 
-async function freeze(client: GitHubClient, cache: TieredCache, ref: RepoRef): Promise<Frozen> {
+async function freeze(
+  client: GitHubClient,
+  cache: TieredCache,
+  ref: RepoRef,
+  catalog: ReadonlyMap<string, CatalogEntry>,
+): Promise<Frozen> {
   const log = (message: string): void => {
     console.info(`${formatRepo(ref)}: ${message}`);
   };
@@ -140,21 +194,26 @@ async function freeze(client: GitHubClient, cache: TieredCache, ref: RepoRef): P
     languages: data.languages,
     graph,
   });
-  const entry: GalleryEntry = {
-    slug: gallerySlug(data.ref.owner, data.ref.name),
-    fullName: data.info.fullName,
-    description: data.info.description,
-    stars: data.info.stars,
-    files: stats.files,
-    lines: Math.round(stats.lines),
-    roads: graph.edges.length,
-    ci: ci.state,
-    languages: topLanguages(data.languages),
-    skyline: skyline(model),
-    headDate: data.head.date,
-    snapshotDate: snapshot.createdAt,
-    bytes: Buffer.byteLength(json),
-  };
+  const entry: GalleryEntry = enrich(
+    {
+      slug: gallerySlug(data.ref.owner, data.ref.name),
+      fullName: data.info.fullName,
+      description: data.info.description,
+      stars: data.info.stars,
+      files: stats.files,
+      lines: Math.round(stats.lines),
+      roads: graph.edges.length,
+      ci: ci.state,
+      languages: topLanguages(data.languages),
+      skyline: skyline(model),
+      headDate: data.head.date,
+      snapshotDate: snapshot.createdAt,
+      bytes: Buffer.byteLength(json),
+    },
+    catalog,
+    activity.data,
+    data.head.date,
+  );
   log(
     `${entry.files} files, ${entry.roads} roads, ${history?.snapshots.length ?? 0} moments, ` +
       `CI ${ci.state}, ${(entry.bytes / 1024).toFixed(0)} KB`,
@@ -162,8 +221,11 @@ async function freeze(client: GitHubClient, cache: TieredCache, ref: RepoRef): P
   return { entry, json };
 }
 
-/** The current index: entries whose snapshot file still exists, with its current size. */
-async function readIndex(): Promise<GalleryEntry[]> {
+/**
+ * The current index: entries whose snapshot file still exists, with its
+ * current size, catalog shelf and pace (read from the snapshot, no requests).
+ */
+async function readIndex(catalog: ReadonlyMap<string, CatalogEntry>): Promise<GalleryEntry[]> {
   let index: GalleryIndex;
   try {
     index = readGalleryIndex(JSON.parse(await readFile(INDEX_FILE, 'utf8')));
@@ -173,10 +235,16 @@ async function readIndex(): Promise<GalleryEntry[]> {
   const files = new Set(await readdir(GALLERY_DIR));
   const kept = index.repos.filter((entry) => files.has(`${entry.slug}.json`));
   return Promise.all(
-    kept.map(async (entry) => ({
-      ...entry,
-      bytes: (await stat(join(GALLERY_DIR, `${entry.slug}.json`))).size,
-    })),
+    kept.map(async (entry) => {
+      const path = join(GALLERY_DIR, `${entry.slug}.json`);
+      const snapshot = readSnapshot(JSON.parse(await readFile(path, 'utf8')));
+      return enrich(
+        { ...entry, bytes: (await stat(path)).size },
+        catalog,
+        snapshot.activity,
+        snapshot.data.head.date,
+      );
+    }),
   );
 }
 
@@ -199,11 +267,12 @@ async function main(): Promise<void> {
   }
 
   await mkdir(GALLERY_DIR, { recursive: true });
-  const entries = new Map((await readIndex()).map((entry) => [entry.slug, entry]));
+  const catalog = await readCatalog();
+  const entries = new Map((await readIndex(catalog)).map((entry) => [entry.slug, entry]));
   let failures = 0;
   for (const ref of refs) {
     try {
-      const { entry, json } = await freeze(client, cache, ref);
+      const { entry, json } = await freeze(client, cache, ref, catalog);
       await writeFile(join(GALLERY_DIR, `${entry.slug}.json`), json);
       entries.set(entry.slug, entry);
     } catch (error) {

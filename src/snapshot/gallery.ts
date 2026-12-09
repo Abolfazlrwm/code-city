@@ -2,6 +2,10 @@ import type { CiState } from '../model/ci.ts';
 import type { CityModel } from '../model/cityModel.ts';
 import { isGeneratedFile, languageByName } from '../model/languages.ts';
 
+/** Editorial shelves for the gallery (set in scripts/gallery-catalog.json). */
+export const GALLERY_CATEGORIES = ['ui', 'web', 'tooling', 'data', 'systems', 'language'] as const;
+export type GalleryCategory = (typeof GALLERY_CATEGORIES)[number];
+
 /** Color for languages GitHub reports but the language table does not know. */
 const UNKNOWN_LANGUAGE_COLOR = '#8b949e';
 
@@ -34,8 +38,19 @@ export interface GalleryEntry {
   readonly snapshotDate: string;
   /** Size of the snapshot file in bytes. */
   readonly bytes: number;
-  /** Optional capture in the six-tile atlas. Refreezing this entry drops the old capture. */
-  readonly plate?: { readonly tile: number; readonly head: string };
+  /**
+   * A rendered picture of this exact snapshot (public/gallery/plates/<slug>.webp).
+   * Refreezing the entry drops it until the plates are rendered again.
+   */
+  readonly plate?: { readonly head: string };
+  /** Editorial shelf and pick, from the curated catalog. */
+  readonly category?: GalleryCategory;
+  readonly featured?: boolean;
+  /**
+   * Recent pace: commits per week over the sampled window of recent commits
+   * (null when the snapshot has no activity window).
+   */
+  readonly pace?: number | null;
 }
 
 export interface GalleryIndex {
@@ -120,17 +135,28 @@ function isBar(value: unknown): value is [number, string] {
 
 function readPlate(raw: unknown): GalleryEntry['plate'] {
   if (!isRecord(raw)) return undefined;
-  const { tile, head } = raw;
-  if (
-    typeof tile !== 'number' ||
-    !Number.isInteger(tile) ||
-    tile < 0 ||
-    tile >= 6 ||
-    typeof head !== 'string' ||
-    !/^[a-f0-9]{40}$/i.test(head)
-  )
-    return undefined;
-  return { tile, head };
+  const { head } = raw;
+  if (typeof head !== 'string' || !/^[a-f0-9]{40}$/i.test(head)) return undefined;
+  return { head };
+}
+
+/**
+ * Commits per week over a snapshot's activity window: the span from the
+ * oldest commit of the window to the head commit.
+ */
+export function commitPace(
+  windowCommits: number,
+  windowStart: number | null,
+  headTime: number,
+): number | null {
+  if (windowStart === null || !Number.isFinite(headTime) || windowCommits <= 0) return null;
+  const days = Math.max(1, (headTime - windowStart) / 86_400_000);
+  return Math.round((windowCommits / days) * 7 * 10) / 10;
+}
+
+/** Import links per file: how tightly the files of a city are wired together. */
+export function coupling(entry: Pick<GalleryEntry, 'roads' | 'files'>): number {
+  return entry.files > 0 ? entry.roads / entry.files : 0;
 }
 
 function readEntry(value: unknown): GalleryEntry | null {
@@ -151,6 +177,8 @@ function readEntry(value: unknown): GalleryEntry | null {
   }
   const str = (field: unknown): string => (typeof field === 'string' ? field : '');
   const plate = readPlate(value.plate);
+  const category = GALLERY_CATEGORIES.find((name) => name === value.category);
+  const pace = typeof value.pace === 'number' && Number.isFinite(value.pace) ? value.pace : null;
   return {
     slug,
     fullName,
@@ -172,6 +200,9 @@ function readEntry(value: unknown): GalleryEntry | null {
     snapshotDate: str(value.snapshotDate),
     bytes: typeof value.bytes === 'number' ? value.bytes : 0,
     ...(plate ? { plate } : {}),
+    ...(category ? { category } : {}),
+    ...(value.featured === true ? { featured: true } : {}),
+    pace,
   };
 }
 

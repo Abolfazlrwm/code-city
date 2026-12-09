@@ -1337,12 +1337,16 @@ a.button {
 .gallery-card:hover {
   border-color: var(--mint);
 }
-.survey-plate {
-  background-image: url('./ui/atlas.webp');
-  background-size: 200% 300%;
-  background-repeat: no-repeat;
-  aspect-ratio: 16 / 9;
+.gallery-plate {
+  display: block;
   width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  transition: transform 0.4s ease;
+}
+.gallery-card:hover .gallery-plate {
+  transform: scale(1.025);
 }
 .gallery-art {
   position: relative;
@@ -2779,4 +2783,154 @@ a.button {
   .share-inline {
     flex-direction: column;
   }
+}
+
+/* Discover: toolbar, shelves, featured row, badges and card metrics. */
+.discover-sort-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.discover-sort {
+  flex: none;
+  width: auto;
+  padding-block: 6px;
+  font-size: 0.84rem;
+}
+.discover-sort option {
+  background: var(--panel-solid);
+}
+.discover-filters {
+  display: grid;
+  gap: 8px;
+  margin-block-end: 18px;
+}
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border: 1px solid var(--panel-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+.chip:hover {
+  border-color: #4c6a70;
+  color: var(--text);
+}
+.chip[aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--mint);
+  color: #0a211b;
+  font-weight: 650;
+}
+.chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.chip .swatch {
+  width: 8px;
+  height: 8px;
+}
+.discover-featured {
+  margin-block-end: 26px;
+}
+.discover-heading {
+  margin: 0 0 12px;
+  color: var(--mint);
+  font: 600 0.72rem var(--mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+:lang(fa) .discover-heading {
+  font-family: var(--font);
+  letter-spacing: normal;
+  font-size: 0.8rem;
+}
+.featured-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
+}
+.gallery-item.is-featured .gallery-card {
+  border-color: #3f6f66;
+}
+.gallery-badges {
+  position: absolute;
+  inset-block-end: 10px;
+  inset-inline-start: 10px;
+  display: flex;
+  gap: 5px;
+}
+.gallery-badge {
+  padding: 2px 8px;
+  border: 1px solid rgb(129 220 198 / 55%);
+  border-radius: 3px;
+  background: rgb(6 18 26 / 85%);
+  color: var(--mint);
+  font: 600 0.66rem var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+:lang(fa) .gallery-badge {
+  font-family: var(--font);
+  letter-spacing: normal;
+}
+.gallery-badge.is-trending {
+  border-color: rgb(255 210 122 / 60%);
+  color: var(--accent);
+}
+.gallery-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin: 2px 0 0;
+  padding-block: 8px;
+  border-block: 1px solid var(--rule);
+}
+.gallery-metrics dt {
+  color: var(--muted);
+  font-size: 0.64rem;
+}
+.gallery-metrics dd {
+  margin: 2px 0 0;
+  font: 600 0.86rem var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+:lang(fa) .gallery-metrics dd {
+  font-family: var(--font);
+}
+.gallery-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.74rem;
+}
+.ci-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #6b7a83;
+}
+.ci-dot[data-state='passing'] {
+  background: var(--ok);
+}
+.ci-dot[data-state='failing'] {
+  background: var(--danger);
+}
+.ci-dot[data-state='running'] {
+  background: var(--warn);
+}
+.discover-clear {
+  margin-inline-start: 10px;
 }

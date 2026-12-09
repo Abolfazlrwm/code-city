@@ -1,0 +1,17 @@
+{
+  "about": "Editorial shelves and picks for the gallery, keyed by owner/name. Only the shelf (category) and the pick (featured) are set here; every number on a gallery card comes from the snapshot itself.",
+  "repos": {
+    "react/react": { "category": "ui", "featured": true },
+    "sveltejs/svelte": { "category": "ui" },
+    "vitejs/vite": { "category": "tooling", "featured": true },
+    "redis/redis": { "category": "data", "featured": true },
+    "pallets/flask": { "category": "web" },
+    "expressjs/express": { "category": "web" },
+    "gin-gonic/gin": { "category": "web" },
+    "django/django": { "category": "web" },
+    "rails/rails": { "category": "web" },
+    "golang/go": { "category": "language", "featured": true },
+    "tokio-rs/tokio": { "category": "systems" },
+    "curl/curl": { "category": "systems" }
+  }
+}
