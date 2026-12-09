@@ -7,6 +7,7 @@ import {
   roadControlPoints,
   sampleBSpline,
   selectRoadEdges,
+  visibleRoadCount,
 } from './roads.ts';
 
 const paths = ['src/a/x.ts', 'src/a/y.ts', 'src/b/z.ts', 'lib/w.ts'];
@@ -106,5 +107,15 @@ describe('selectRoadEdges', () => {
       [4, 9],
     ]);
     expect(selectRoadEdges(edges, 10)).toHaveLength(5);
+  });
+});
+
+describe('visibleRoadCount', () => {
+  it('thins the overview without hiding small graphs', () => {
+    expect(visibleRoadCount(0, 100, 200, 800)).toBe(0);
+    expect(visibleRoadCount(40, 100, 200, 800)).toBe(40);
+    expect(visibleRoadCount(12000, 100, 200, 800)).toBe(640);
+    expect(visibleRoadCount(12000, 100, 5, 800)).toBe(12000);
+    expect(visibleRoadCount(12000, 100, 200, 360)).toBeLessThan(640);
   });
 });

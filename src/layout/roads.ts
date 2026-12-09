@@ -178,3 +178,15 @@ export function selectRoadEdges(
     .sort((a, b) => a.index - b.index)
     .map((entry) => entry.edge);
 }
+
+/** Bound overdraw by the approximate on-screen size of the city. The geometry
+ * is built once; the renderer changes only its draw range as the camera moves. */
+export function visibleRoadCount(
+  edges: number,
+  extent: number,
+  distance: number,
+  pixels: number,
+): number {
+  const footprint = (extent * pixels) / Math.max(1, distance);
+  return Math.min(edges, Math.max(160, Math.round(1.6 * footprint)));
+}

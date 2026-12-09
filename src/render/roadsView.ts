@@ -6,11 +6,13 @@ import {
   Group,
   LineBasicMaterial,
   LineSegments,
+  Vector3,
 } from 'three';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import type { DependencyGraph } from '../analysis/dependencyGraph.ts';
+import { createRandom } from '../util/random.ts';
 import type { CityLayout } from '../layout/cityLayout.ts';
 import type { RoutingInput } from '../layout/roads.ts';
 import {
@@ -18,6 +20,7 @@ import {
   roadControlPoints,
   sampleBSpline,
   selectRoadEdges,
+  visibleRoadCount,
 } from '../layout/roads.ts';
 
 /** Importer end of a road (where the traffic comes from). */
@@ -107,6 +110,18 @@ export class RoadsView {
     if (edges.length === 0) {
       return;
     }
+    // A fixed shuffle makes each prefix representative of the whole network.
+    // Zooming changes how many complete roads are drawn, never their identity.
+    const random = createRandom(7301);
+    for (let i = edges.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      const a = edges[i];
+      const b = edges[j];
+      if (a && b) {
+        edges[i] = b;
+        edges[j] = a;
+      }
+    }
     const { positions, colors } = roadSegments({ layout, heightOf }, edges);
     const geometry = new BufferGeometry();
     geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
@@ -120,6 +135,19 @@ export class RoadsView {
       depthWrite: false,
     });
     this.all = new LineSegments(geometry, material);
+    const origin = new Vector3();
+    const total = edges.length;
+    const extent = layout.size;
+    this.all.onBeforeRender = (_renderer, _scene, camera) => {
+      origin.setFromMatrixPosition(this.group.matrixWorld);
+      const n = visibleRoadCount(
+        total,
+        extent,
+        origin.distanceTo(camera.position),
+        this.resolution.height,
+      );
+      geometry.setDrawRange(0, n * SEGMENTS * 2);
+    };
     this.all.renderOrder = 2;
     this.all.frustumCulled = false;
     this.group.add(this.all);
