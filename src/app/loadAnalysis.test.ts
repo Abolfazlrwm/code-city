@@ -1,0 +1,116 @@
+import { describe, expect, it } from 'vitest';
+import { TieredCache } from '../github/cache.ts';
+import type { FetchLike } from '../github/client.ts';
+import { GitHubClient } from '../github/client.ts';
+import type { TreeFile } from '../github/types.ts';
+import { NO_ACTIVITY } from '../model/activity.ts';
+import { buildCityModel } from '../model/cityModel.ts';
+import { MemoryStorage } from '../test/memoryStorage.ts';
+import { DEFAULT_ANALYSIS, loadAnalysis, selectFilesForAnalysis } from './loadAnalysis.ts';
+
+const REPO = { owner: 'acme', name: 'app' };
+
+const contents: Record<string, string> = {
+  'go.mod': 'module github.com/acme/app\n\ngo 1.22\n',
+  'web/package.json': '{"name":"@acme/web","main":"src/index.ts","scripts":{"x":"y"}}',
+  'main.go': 'package main\n\nimport "github.com/acme/app/store"\n\nfunc main() {}\n',
+  'store/store.go': 'package store\n',
+  'web/src/index.ts': "import { api } from './api';\nexport const x = api;\n",
+  'web/src/api.ts': 'export const api = 1;\n',
+  'assets/logo.svg': '<svg/>\n',
+  'docs/guide.md': '# Guide\n',
+  'web/dist/app.min.js': 'minified',
+  'tools/blob.c': 'MZ\u0000\u0001binary',
+};
+
+const files: TreeFile[] = Object.entries(contents).map(([path, text], i) => ({
+  path,
+  size: text.length,
+  sha: `sha${i}`,
+}));
+
+function rawClient() {
+  const requested: string[] = [];
+  const fetch: FetchLike = (url) => {
+    const path = decodeURIComponent(
+      url.replace('https://raw.githubusercontent.com/acme/app/c0ffee/', ''),
+    );
+    requested.push(path);
+    const text = contents[path];
+    return Promise.resolve(
+      text === undefined ? new Response('', { status: 404 }) : new Response(text),
+    );
+  };
+  return { client: new GitHubClient({ fetch, cache: new TieredCache() }), requested };
+}
+
+describe('selectFilesForAnalysis', () => {
+  const model = buildCityModel(REPO, files);
+
+  it('skips docs, data, minified and oversized files', () => {
+    const { selected, eligible } = selectFilesForAnalysis(model, NO_ACTIVITY, DEFAULT_ANALYSIS);
+    const paths = selected.map((b) => b.path);
+    expect(paths).not.toContain('docs/guide.md');
+    expect(paths).not.toContain('web/dist/app.min.js');
+    expect(paths).not.toContain('go.mod');
+    expect(paths).toContain('assets/logo.svg');
+    expect(eligible).toBe(selected.length);
+  });
+
+  it('spreads a small budget across top-level folders, import-capable code first', () => {
+    const { selected } = selectFilesForAnalysis(model, NO_ACTIVITY, {
+      ...DEFAULT_ANALYSIS,
+      maxFiles: 3,
+    });
+    const folders = new Set(selected.map((b) => b.path.split('/')[0]));
+    expect(selected).toHaveLength(3);
+    expect(folders.size).toBe(3);
+    expect(selected.every((b) => b.language.importFamily !== null)).toBe(true);
+  });
+});
+
+describe('loadAnalysis', () => {
+  it('downloads files, reads module metadata and caches results per blob', async () => {
+    const storage = new MemoryStorage();
+    const model = buildCityModel(REPO, files);
+    const first = rawClient();
+    const result = await loadAnalysis({
+      client: first.client,
+      cache: new TieredCache({ storage }),
+      repo: REPO,
+      commitSha: 'c0ffee',
+      files,
+      model,
+      activity: NO_ACTIVITY,
+    });
+
+    expect(result.goModules).toEqual([{ dir: '', module: 'github.com/acme/app' }]);
+    expect(result.jsPackages).toEqual([
+      { dir: 'web', name: '@acme/web', entry: 'web/src/index.ts' },
+    ]);
+    expect(result.analyses.get('main.go')).toEqual({
+      lines: 5,
+      imports: [{ specifier: 'github.com/acme/app/store' }],
+    });
+    expect(result.analyses.get('web/src/index.ts')?.imports).toEqual([{ specifier: './api' }]);
+    // Binary content is recognised and not analysed.
+    expect(result.analyses.has('tools/blob.c')).toBe(false);
+    expect(result.failed).toBe(0);
+    expect(first.requested).not.toContain('docs/guide.md');
+
+    const second = rawClient();
+    const again = await loadAnalysis({
+      client: second.client,
+      cache: new TieredCache({ storage }),
+      repo: REPO,
+      commitSha: 'c0ffee',
+      files,
+      model,
+      activity: NO_ACTIVITY,
+    });
+    expect(second.requested).toEqual([]);
+    expect(again.downloaded).toBe(0);
+    expect(again.cached).toBe(result.cached + result.downloaded - 2);
+    expect(again.analyses.get('main.go')?.lines).toBe(5);
+  });
+});
