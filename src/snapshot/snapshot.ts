@@ -353,28 +353,3 @@ export function readSnapshot(json: unknown): RestoredCity {
     createdAt: snapshot.createdAt,
   };
 }
-
-/** Entry of the gallery index (public/gallery/index.json). */
-export interface GalleryEntry {
-  readonly slug: string;
-  readonly fullName: string;
-  readonly description: string | null;
-  readonly stars: number;
-  readonly files: number;
-  readonly language: string | null;
-  readonly snapshotDate: string;
-  /** Snapshot file size in bytes (to show before downloading). */
-  readonly bytes: number;
-  /** Relative path of a preview image, if generated. */
-  readonly thumbnail: string | null;
-}
-
-export interface GalleryIndex {
-  readonly generatedAt: string;
-  readonly repos: readonly GalleryEntry[];
-}
-
-/** `owner__name`, safe for file names and URLs. */
-export function gallerySlug(owner: string, name: string): string {
-  return `${owner}__${name}`.toLowerCase().replace(/[^a-z0-9_.-]/g, '-');
-}

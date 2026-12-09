@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { RepoData } from '../app/loadRepository.ts';
 import type { CommitSummary, RepoInfo } from '../github/types.ts';
 import type { SnapshotInput } from './snapshot.ts';
-import { createSnapshot, gallerySlug, readSnapshot } from './snapshot.ts';
+import { createSnapshot, readSnapshot } from './snapshot.ts';
 
 const info: RepoInfo = {
   owner: 'octo',
@@ -183,12 +183,5 @@ describe('readSnapshot', () => {
     expect(() => readSnapshot({ ...snapshot, v: 2 })).toThrow(/unsupported version 2/);
     expect(() => readSnapshot({ ...snapshot, sizes: [1] })).toThrow(/differ in length/);
     expect(() => readSnapshot({ ...snapshot, edges: [0, 99] })).toThrow(/out of range/);
-  });
-});
-
-describe('gallerySlug', () => {
-  it('makes file-name-safe slugs', () => {
-    expect(gallerySlug('mrdoob', 'three.js')).toBe('mrdoob__three.js');
-    expect(gallerySlug('Some User', 'Repo!')).toBe('some-user__repo-');
   });
 });
