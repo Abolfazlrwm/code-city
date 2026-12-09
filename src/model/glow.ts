@@ -5,6 +5,17 @@ const DAY = 24 * 3600_000;
 /** Windows lit in a building nobody touched recently ("forgotten" files stay dark). */
 export const DORMANT_GLOW = 0.05;
 
+/** Bug-fix commits a file needs in the sample before it catches fire. */
+export const FIRE_THRESHOLD = 2;
+
+/** Fire intensity (0–1) for a number of sampled bug-fix commits touching a file. */
+export function fireLevel(fixes: number): number {
+  if (fixes < FIRE_THRESHOLD) {
+    return 0;
+  }
+  return Math.min(1, 0.35 + (fixes - FIRE_THRESHOLD) * 0.22);
+}
+
 /**
  * Fraction of a building's windows that are lit (0–1) from recent activity:
  * exact recent changes glow brightly and fade over about a month, frequent
