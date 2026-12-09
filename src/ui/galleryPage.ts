@@ -5,7 +5,7 @@ import { formatDate, formatNumber, joinList, t, tn } from '../i18n/i18n.ts';
 import type { CiState } from '../model/ci.ts';
 import { weatherFor } from '../model/ci.ts';
 import type { GalleryEntry, GalleryIndex } from '../snapshot/gallery.ts';
-import { h, replaceChildren } from './dom.ts';
+import { h, icon, replaceChildren } from './dom.ts';
 
 const WEATHER_TEXT: Record<CiState, StringKey> = {
   passing: 'gallery.weather.passing',
@@ -22,6 +22,16 @@ function compact(value: number): string {
 export function galleryHref(entry: GalleryEntry): string | null {
   const repo = parseRepoInput(entry.fullName);
   return repo ? formatRoute({ kind: 'gallery', repo }) : null;
+}
+
+/** A real architectural plate when the maintainer has captured this exact
+ * snapshot; freshly generated snapshots retain the data-derived skyline. */
+export function galleryArt(entry: GalleryEntry): HTMLElement {
+  const plate = entry.plate;
+  if (!plate) return skylineView(entry);
+  const art = h('div', { class: 'survey-plate', attrs: { 'aria-hidden': 'true' } });
+  art.style.backgroundPosition = `${(plate.tile % 2) * 100}% ${Math.floor(plate.tile / 2) * 50}%`;
+  return art;
 }
 
 /** A tiny skyline under the city's weather: one tower per run of files. */
@@ -42,7 +52,7 @@ function skylineView(entry: GalleryEntry): HTMLElement {
   );
 }
 
-function galleryCard(entry: GalleryEntry): HTMLElement | null {
+function galleryCard(entry: GalleryEntry, index: number): HTMLElement | null {
   const href = galleryHref(entry);
   if (href === null) {
     return null;
@@ -55,7 +65,17 @@ function galleryCard(entry: GalleryEntry): HTMLElement | null {
     h(
       'a',
       { class: 'gallery-card', attrs: { href } },
-      skylineView(entry),
+      h(
+        'div',
+        { class: 'gallery-art' },
+        galleryArt(entry),
+        h('span', {
+          class: 'plate-number',
+          text: formatNumber(index + 1, { minimumIntegerDigits: 2 }),
+          attrs: { 'aria-hidden': 'true' },
+        }),
+        h('span', { class: 'plate-open', attrs: { 'aria-hidden': 'true' } }, icon('arrow')),
+      ),
       h(
         'div',
         { class: 'gallery-card-body' },
@@ -115,6 +135,7 @@ export class GalleryPage {
   private readonly heading: HTMLElement;
   private readonly status: HTMLElement;
   private readonly grid: HTMLElement;
+  private readonly filter: HTMLInputElement;
   private index: GalleryIndex | null = null;
   private retry: (() => void) | null = null;
 
@@ -127,6 +148,16 @@ export class GalleryPage {
     });
     this.status = h('div', { class: 'gallery-status', attrs: { 'aria-live': 'polite' } });
     this.grid = h('ul', { class: 'gallery-grid' });
+    this.filter = h('input', {
+      class: 'text-input atlas-filter',
+      attrs: { type: 'search', dir: 'auto', autocomplete: 'off' },
+      i18nAttrs: { placeholder: 'atlas.search', 'aria-label': 'atlas.search' },
+      on: {
+        input: () => {
+          this.render();
+        },
+      },
+    });
     this.element = h(
       'section',
       { class: 'gallery-page', attrs: { 'aria-labelledby': 'gallery-title' } },
@@ -136,7 +167,13 @@ export class GalleryPage {
         h(
           'header',
           { class: 'gallery-header' },
-          h('div', {}, this.heading, h('p', { class: 'gallery-intro', i18n: 'gallery.intro' })),
+          h(
+            'div',
+            {},
+            h('span', { class: 'atlas-eyebrow', i18n: 'atlas.edition' }),
+            this.heading,
+            h('p', { class: 'gallery-intro', i18n: 'gallery.intro' }),
+          ),
           h('button', {
             class: 'icon-button gallery-close',
             text: '✕',
@@ -145,7 +182,12 @@ export class GalleryPage {
             on: { click: onClose },
           }),
         ),
-        this.status,
+        h(
+          'div',
+          { class: 'gallery-toolbar' },
+          h('div', { class: 'atlas-filter-wrap' }, icon('search'), this.filter),
+          this.status,
+        ),
         this.grid,
       ),
     );
@@ -212,8 +254,19 @@ export class GalleryPage {
       );
       return;
     }
-    const cards = this.index.repos.map(galleryCard).filter((card) => card !== null);
-    replaceChildren(this.status, cards.length === 0 ? t('gallery.empty') : null);
+    const query = this.filter.value.trim().toLowerCase();
+    const cards = this.index.repos.flatMap((entry, index) => {
+      const terms = [entry.fullName, ...entry.languages.map((language) => language.name)];
+      if (query && !terms.some((term) => term.toLowerCase().includes(query))) return [];
+      const card = galleryCard(entry, index);
+      return card ? [card] : [];
+    });
+    replaceChildren(
+      this.status,
+      cards.length
+        ? t('atlas.counter', { shown: cards.length, total: this.index.repos.length })
+        : t(query ? 'atlas.noMatch' : 'gallery.empty'),
+    );
     replaceChildren(this.grid, ...cards);
   }
 

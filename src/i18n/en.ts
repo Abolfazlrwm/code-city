@@ -288,6 +288,32 @@ export const en = {
   'find.count': 'Showing up to {count} matches. Type more to narrow the list.',
   'find.empty': 'No visible file matches this path.',
   'find.inspect': 'Focus building',
+
+  'atlas.edition': 'CODE CITY / FIELD ATLAS',
+  'atlas.cover.a': 'Every repo,',
+  'atlas.cover.b': 'a city.',
+  'atlas.cover.text':
+    'Read a codebase from its skyline. Trace the imports, visit the busiest files, or watch the city grow from its first commit.',
+  'atlas.enter': 'Enter this city',
+  'atlas.browse': 'Browse gallery',
+  'atlas.preview': 'Survey plate',
+  'atlas.collection': 'Snapshot collection',
+  'atlas.featured': 'Featured city',
+  'atlas.select': 'Preview {repo}',
+  'atlas.caption': 'Built from the repository tree · no GitHub requests',
+  'atlas.guide': 'Reading the map',
+  'atlas.towers': 'Towers',
+  'atlas.streets': 'Roads',
+  'atlas.activity': 'Windows',
+  'atlas.lines': 'File length',
+  'atlas.imports': 'Imports',
+  'atlas.commits': 'Recent changes',
+  'atlas.search': 'Filter by repository or language',
+  'atlas.noMatch': 'No city matches this search.',
+  'atlas.counter': '{shown} of {total} cities',
+  'atlas.snapshot': 'Snapshot',
+  'atlas.live': 'Live repository',
+  'atlas.methods': 'Analysis notes',
 } as const;
 
 export type StringKey = keyof typeof en;

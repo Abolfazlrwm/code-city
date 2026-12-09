@@ -98,3 +98,44 @@ export function relabel(root: ParentNode): void {
     }
   }
 }
+
+/** Small, locally drawn line icons. Text supplies the accessible name. */
+const ICONS = {
+  atlas: 'M3 18V9l6-3v12m0-5 6-3v8m0-13 6-3v16M2 21h20',
+  gallery: 'M3 4h8v7H3zM14 4h7v7h-7zM3 14h8v6H3zM14 14h7v6h-7z',
+  tour: 'M4 18c0-7 16-2 16-9a3 3 0 0 0-6 0c0 2 3 5 3 5s3-3 3-5M2 19h5',
+  search: 'M16 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0Zm-2 5 6 6',
+  clock: 'M20 12a8 8 0 1 1-4-7M12 7v5l4 2M16 2v4h4',
+  card: 'M3 5h18v14H3zM3 15l5-5 4 4 3-3 6 6',
+  film: 'M3 5h18v14H3zM7 5v14m10-14v14M3 9h4m-4 6h4m10-6h4m-4 6h4',
+  compare: 'M3 4h7v16H3zM14 7h7v13h-7z',
+  arrow: 'M4 12h15m-6-6 6 6-6 6',
+  prev: 'm14 6-6 6 6 6',
+  next: 'm10 6 6 6-6 6',
+  key: 'M13 9a5 5 0 1 1 3 4l-6 6H5v-4l4-4h2z',
+  spark: 'm12 2 2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z',
+  layers: 'm2 8 10-5 10 5-10 5zM3 12l9 5 9-5M3 16l9 5 9-5',
+  network: 'M3 3h5v5H3zM16 5h5v5h-5zM9 16h5v5H9zM8 6l8 1M6 8l5 8m7-6-5 6',
+} as const;
+
+export type IconName = keyof typeof ICONS;
+
+export function icon(name: IconName, size = 17): SVGSVGElement {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('class', 'glyph');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('width', String(size));
+  svg.setAttribute('height', String(size));
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  const path = document.createElementNS(ns, 'path');
+  path.setAttribute('d', ICONS[name]);
+  path.setAttribute('fill', 'none');
+  path.setAttribute('stroke', 'currentColor');
+  path.setAttribute('stroke-width', '1.6');
+  path.setAttribute('stroke-linecap', 'round');
+  path.setAttribute('stroke-linejoin', 'round');
+  svg.appendChild(path);
+  return svg;
+}
