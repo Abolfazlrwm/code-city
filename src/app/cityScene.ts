@@ -9,7 +9,7 @@ import { CameraRig } from '../render/cameraRig.ts';
 import type { PickTarget } from '../render/cityView.ts';
 import { createPlaceholderSkyline } from '../render/placeholder.ts';
 import type { Look } from '../render/look.ts';
-import { DEFAULT_LOOK } from '../render/look.ts';
+import { DEFAULT_LOOK, QUALITY, resolveQuality } from '../render/look.ts';
 import { onMotionChange, reducedMotion } from '../render/motion.ts';
 import type { Light } from '../render/sky.ts';
 import { Stage } from '../render/stage.ts';
@@ -21,6 +21,14 @@ import { Tooltip } from '../ui/tooltip.ts';
 import { CityInstance } from './cityInstance.ts';
 
 const CLICK_SLOP_PX = 6;
+
+function deviceHints(): { coarsePointer: boolean; devicePixelRatio: number; shortSide: number } {
+  return {
+    coarsePointer: window.matchMedia('(pointer: coarse)').matches,
+    devicePixelRatio: window.devicePixelRatio,
+    shortSide: Math.min(window.screen.width, window.screen.height),
+  };
+}
 const CLICK_MAX_MS = 500;
 /** Framing radius for the demo skyline that matches the start-up view. */
 const PLACEHOLDER_RADIUS = 145;
@@ -285,6 +293,9 @@ export class CityScene {
   /** Apply every visual setting that does not need a new city model. */
   setLook(look: Look): void {
     this.look = look;
+    const quality = QUALITY[resolveQuality(look.quality, deviceHints())];
+    this.stage.setQuality(quality);
+    this.weather.setCloudsAllowed(quality.clouds);
     this.weather.setTimeOfDay(look.timeOfDay);
     this.weather.setPalette(look.palette);
     this.weather.setWeather(this.effectiveWeather());

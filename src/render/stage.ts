@@ -5,12 +5,15 @@ import {
   HemisphereLight,
   Mesh,
   MeshStandardMaterial,
+  PCFShadowMap,
   PerspectiveCamera,
   PlaneGeometry,
   Scene,
   WebGLRenderer,
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import type { Material } from 'three';
+import type { QualityProfile } from './look.ts';
 
 /**
  * Called once per animation frame. Return `true` while the callback is still
@@ -95,6 +98,13 @@ export class Stage {
   private readonly resizeObserver: ResizeObserver;
   private dirty = true;
   private suspended = false;
+  private maxPixelRatio = 2;
+  /** Current canvas pixel ratio (lowered under sustained load, raised when idle). */
+  private ratio = 1;
+  private slowFrames = 0;
+  private fastFrames = 0;
+  private previousFrame = 0;
+  private wasAnimating = false;
   private lastTime = -1;
   private elapsed = 0;
 
@@ -107,7 +117,10 @@ export class Stage {
     } catch (cause) {
       throw new WebGLUnavailableError('WebGL 2 is not available', { cause });
     }
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, options.maxPixelRatio ?? 2));
+    this.maxPixelRatio = options.maxPixelRatio ?? 2;
+    this.ratio = Math.min(window.devicePixelRatio, this.maxPixelRatio);
+    this.renderer.setPixelRatio(this.ratio);
+    this.renderer.shadowMap.type = PCFShadowMap;
     this.renderer.domElement.classList.add('stage-canvas');
     this.renderer.domElement.tabIndex = 0;
     container.appendChild(this.renderer.domElement);
@@ -175,6 +188,60 @@ export class Stage {
       });
   }
 
+  get pixelRatio(): number {
+    return this.ratio;
+  }
+
+  /** Apply a graphics quality profile: resolution cap and sun shadows. */
+  setQuality(profile: QualityProfile): void {
+    this.maxPixelRatio = profile.maxPixelRatio;
+    this.setPixelRatio(Math.min(window.devicePixelRatio, profile.maxPixelRatio));
+    const shadows = profile.shadowMap > 0;
+    const sun = this.sunLight;
+    if (
+      this.renderer.shadowMap.enabled !== shadows ||
+      (shadows && sun.shadow.mapSize.x !== profile.shadowMap)
+    ) {
+      this.renderer.shadowMap.enabled = shadows;
+      sun.castShadow = shadows;
+      this.ground.receiveShadow = shadows;
+      sun.shadow.mapSize.set(profile.shadowMap, profile.shadowMap);
+      sun.shadow.map?.dispose();
+      sun.shadow.map = null;
+      // Shadow support is compiled into the shaders.
+      this.scene.traverse((object) => {
+        const material = (object as { material?: Material | Material[] }).material;
+        for (const item of Array.isArray(material) ? material : material ? [material] : []) {
+          item.needsUpdate = true;
+        }
+      });
+    }
+    this.dirty = true;
+  }
+
+  /** Fit the sun's shadow camera around the cities on stage. */
+  setShadowBounds(radius: number, sunDistance: number): void {
+    const camera = this.sunLight.shadow.camera;
+    camera.left = -radius;
+    camera.right = radius;
+    camera.top = radius;
+    camera.bottom = -radius;
+    camera.near = Math.max(1, sunDistance - radius * 2);
+    camera.far = sunDistance + radius * 2;
+    camera.updateProjectionMatrix();
+    this.sunLight.shadow.bias = -0.0005;
+    this.sunLight.shadow.normalBias = Math.max(0.02, radius / 2500);
+    this.dirty = true;
+  }
+
+  /** Change the canvas resolution (exports raise it temporarily). */
+  setPixelRatio(ratio: number): void {
+    if (Math.abs(ratio - this.ratio) < 0.01) return;
+    this.ratio = ratio;
+    this.renderer.setPixelRatio(ratio);
+    this.resize();
+  }
+
   /** Ground tone and survey-grid ink (time of day and visual style decide). */
   setGround(color: Color, grid: Color): void {
     this.ground.material.color.copy(color);
@@ -240,17 +307,45 @@ export class Stage {
     this.renderer.domElement.remove();
   }
 
+  /**
+   * Dynamic resolution: while frames are being drawn continuously, a slow
+   * GPU (under ~35 fps for about a second) gets a lower pixel ratio; a fast
+   * one gets it back step by step, up to the quality cap.
+   */
+  private adaptResolution(time: number): void {
+    const interval = time - this.previousFrame;
+    this.previousFrame = time;
+    if (!this.wasAnimating || interval <= 0 || interval > 250) return;
+    if (interval > 28) {
+      this.slowFrames++;
+      this.fastFrames = 0;
+    } else if (interval < 17) {
+      this.fastFrames++;
+      this.slowFrames = 0;
+    }
+    const cap = Math.min(window.devicePixelRatio, this.maxPixelRatio);
+    if (this.slowFrames > 40 && this.ratio > 0.75) {
+      this.slowFrames = 0;
+      this.setPixelRatio(Math.max(0.75, this.ratio - 0.25));
+    } else if (this.fastFrames > 240 && this.ratio < cap) {
+      this.fastFrames = 0;
+      this.setPixelRatio(Math.min(cap, this.ratio + 0.25));
+    }
+  }
+
   private tick(time: number): void {
     const deltaSeconds = this.lastTime < 0 ? 0 : Math.min(0.1, (time - this.lastTime) / 1000);
     this.lastTime = time;
     this.elapsed += deltaSeconds;
 
     let animating = this.controls.update(deltaSeconds);
+    this.adaptResolution(time);
     for (const callback of this.frameCallbacks) {
       if (callback(deltaSeconds, this.elapsed) === true) {
         animating = true;
       }
     }
+    this.wasAnimating = animating;
     if (this.dirty || animating) {
       this.renderer.render(this.scene, this.camera);
       this.dirty = false;

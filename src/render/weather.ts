@@ -222,6 +222,7 @@ export class WeatherSystem {
   setCitySize(radius: number, height: number): void {
     this.cityRadius = Math.max(40, radius);
     this.cityHeight = Math.max(20, height);
+    this.stage.setShadowBounds(this.cityRadius * 1.05, Math.max(500, this.cityRadius * 2.5));
     this.layoutClouds();
     this.stage.requestRender();
   }
