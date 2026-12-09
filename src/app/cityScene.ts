@@ -60,6 +60,29 @@ function rowsTable(rows: readonly InfoRow[]): HTMLElement {
   );
 }
 
+/** Another explorer of a shared session, drawn where they are looking. */
+export interface PeerMarker {
+  readonly id: string;
+  readonly name: string;
+  /** `#rrggbb` (validated by the session protocol). */
+  readonly color: string;
+  /** A short second line, such as the file they selected. */
+  readonly detail: string | null;
+  /** World position of the spot they look at. */
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+}
+
+interface PeerLabel {
+  readonly element: HTMLElement;
+  readonly name: HTMLElement;
+  readonly detail: HTMLElement;
+  /** Where the label is drawn; eases towards `goal` so updates glide. */
+  readonly anchor: Vector3;
+  readonly goal: Vector3;
+}
+
 interface DistrictLabel {
   readonly element: HTMLElement;
   /** Center of the district's platform. */
@@ -93,6 +116,7 @@ export class CityScene {
   private labels: { element: HTMLElement; anchor: Vector3 }[] = [];
   /** Folder names over the largest districts of a single city, in priority order. */
   private districtLabels: DistrictLabel[] = [];
+  private readonly peers = new Map<string, PeerLabel>();
   private river: Mesh<PlaneGeometry, MeshStandardMaterial> | null = null;
   private placeholder: InstancedMesh | null;
   private pointer: { x: number; y: number } | null = null;
@@ -130,6 +154,7 @@ export class CityScene {
       return moving;
     });
     this.labelLayer = h('div', { class: 'city-labels', attrs: { 'aria-hidden': 'true' } });
+    this.stage.onFrame((delta) => this.glidePeers(delta));
     this.beacon.hidden = true;
     this.labelLayer.appendChild(this.beacon);
     container.appendChild(this.labelLayer);
@@ -303,6 +328,7 @@ export class CityScene {
       label.element.remove();
     }
     this.districtLabels = [];
+    this.setPeerMarkers([]);
     if (this.river) {
       this.river.geometry.dispose();
       this.river.material.dispose();
@@ -614,6 +640,54 @@ export class CityScene {
     this.refresh();
   }
 
+  /** Other explorers of a shared session (an empty list removes them all). */
+  setPeerMarkers(markers: readonly PeerMarker[]): void {
+    const current = new Set<string>();
+    for (const marker of markers) {
+      current.add(marker.id);
+      let label = this.peers.get(marker.id);
+      if (!label) {
+        const name = h('span', { class: 'peer-name' });
+        const detail = h('span', { class: 'peer-detail' });
+        const element = h(
+          'div',
+          { class: 'peer-marker' },
+          h('span', { class: 'peer-dot' }),
+          h('span', { class: 'peer-text' }, name, detail),
+        );
+        this.labelLayer.appendChild(element);
+        const at = new Vector3(marker.x, marker.y, marker.z);
+        label = { element, name, detail, anchor: at, goal: at.clone() };
+        this.peers.set(marker.id, label);
+      }
+      label.element.style.setProperty('--peer', marker.color);
+      label.name.textContent = marker.name;
+      label.detail.textContent = marker.detail ?? '';
+      label.detail.hidden = marker.detail === null;
+      label.goal.set(marker.x, marker.y, marker.z);
+    }
+    for (const [id, label] of this.peers) {
+      if (current.has(id)) continue;
+      label.element.remove();
+      this.peers.delete(id);
+    }
+    this.pointerDirty = true;
+    this.stage.requestRender();
+  }
+
+  /** Markers glide to where their explorer now looks (they jump with reduced motion). */
+  private glidePeers(delta: number): boolean {
+    let moving = false;
+    const ease = this.reducedMotion ? 1 : 1 - Math.exp(-delta * 7);
+    for (const label of this.peers.values()) {
+      if (label.anchor.distanceToSquared(label.goal) < 1e-4) continue;
+      label.anchor.lerp(label.goal, ease);
+      moving = true;
+    }
+    if (moving) this.pointerDirty = true;
+    return moving;
+  }
+
   /** Fly back to the overview of all cities. */
   resetCamera(): void {
     if (this.cities.length > 0) {
@@ -668,6 +742,7 @@ export class CityScene {
       this.beacon.style.top = `${((1 - p.y) * this.stage.height) / 2}px`;
     }
     this.updateDistrictLabels();
+    this.updatePeerLabels();
     if (this.labels.length < 2) {
       return;
     }
@@ -679,6 +754,20 @@ export class CityScene {
         ((projected.x + 1) / 2) * this.stage.width
       }px, ${((1 - projected.y) / 2) * this.stage.height}px)`;
       label.element.style.opacity = visible ? '1' : '0';
+    }
+  }
+
+  private updatePeerLabels(): void {
+    if (this.peers.size === 0) return;
+    const point = new Vector3();
+    for (const label of this.peers.values()) {
+      point.copy(label.anchor).project(this.stage.camera);
+      const visible = point.z < 1 && Math.abs(point.x) <= 1.05 && Math.abs(point.y) <= 1.05;
+      label.element.hidden = !visible || this.showcase;
+      if (label.element.hidden) continue;
+      const x = ((point.x + 1) / 2) * this.stage.width;
+      const y = ((1 - point.y) / 2) * this.stage.height;
+      label.element.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
     }
   }
 

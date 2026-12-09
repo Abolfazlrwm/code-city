@@ -1708,6 +1708,73 @@ a.button {
   height: 12px;
   background: linear-gradient(rgb(129 220 198 / 75%), rgb(129 220 198 / 0%));
 }
+/* Other explorers of a shared session, where they are looking. */
+.peer-marker {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+.peer-marker[hidden] {
+  display: none;
+}
+.peer-dot {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border: 2px solid #f4fbf9;
+  border-radius: 50%;
+  background: var(--peer, var(--mint));
+  box-shadow:
+    0 0 0 4px rgb(0 0 0 / 25%),
+    0 0 16px 2px var(--peer, var(--mint));
+}
+.peer-dot::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+  border: 2px solid var(--peer, var(--mint));
+  border-radius: 50%;
+  opacity: 0;
+  animation: peer-ping 2.4s ease-out infinite;
+}
+@keyframes peer-ping {
+  0% {
+    opacity: 0.8;
+    transform: scale(0.5);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+.peer-text {
+  position: absolute;
+  bottom: 12px;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 3px 8px 4px;
+  border: 1px solid var(--peer, var(--mint));
+  border-radius: 8px;
+  background: rgb(8 14 18 / 84%);
+  color: #f2f7f6;
+  font: 600 0.72rem / 1.25 var(--font);
+  white-space: nowrap;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 35%);
+  translate: -50% 0;
+}
+.peer-detail {
+  max-width: 180px;
+  overflow: hidden;
+  color: #b9cbc7;
+  font: 500 0.66rem var(--mono);
+  text-overflow: ellipsis;
+}
+
 .tour-beacon {
   position: absolute;
   transform: translate(-50%, calc(-100% - 11px));
