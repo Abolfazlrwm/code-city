@@ -66,6 +66,7 @@ import { CityScene } from './cityScene.ts';
 import { loadActivity, planActivityBudget } from './loadActivity.ts';
 import { loadAnalysis } from './loadAnalysis.ts';
 import { loadCiStatus } from './loadCi.ts';
+import type { GalleryEntry } from '../snapshot/gallery.ts';
 import { GalleryLoader, NotInGalleryError } from './loadGallery.ts';
 import { useLocale } from './locale.ts';
 import type { HistoryResult } from './loadHistory.ts';
@@ -174,7 +175,11 @@ export class App {
   private headModel: CityModel | null = null;
   private readonly gallery = new GalleryLoader(import.meta.env.BASE_URL);
   private readonly galleryPage: GalleryPage;
-  private readonly welcome = new WelcomeCard();
+  private readonly welcome: WelcomeCard;
+  private readonly root: HTMLElement;
+  /** Increments per landing preview so a slow download cannot replace a newer one. */
+  private landingToken = 0;
+  private landingPhaseSet = false;
   /** Where closing the gallery returns to. */
   private galleryReturn = '#/';
   /** Redraw the current progress or error in another language without restarting its load. */
@@ -208,6 +213,18 @@ export class App {
   });
 
   constructor(root: HTMLElement) {
+    this.root = root;
+    this.welcome = new WelcomeCard({
+      onSubmit: (value) => {
+        const repo = parseRepoInput(value);
+        if (!repo) return t('form.invalid');
+        window.location.hash = formatRoute({ kind: 'repo', repo });
+        return null;
+      },
+      onPreview: (entry) => {
+        void this.showLandingCity(entry);
+      },
+    });
     this.client = new GitHubClient({ cache: this.cache });
 
     this.input = h('input', {
@@ -438,6 +455,9 @@ export class App {
     this.gallery.loadIndex().then(
       (index) => {
         this.welcome.setGallery(index.repos);
+        const current = this.welcome.current;
+        if (this.welcome.visible && current && this.cities.length === 0)
+          void this.showLandingCity(current);
       },
       () => {
         // Without the index the welcome card simply offers no examples.
@@ -615,6 +635,9 @@ export class App {
     }
     this.panel.hidden = false;
     this.scene.setCovered(false);
+    this.scene.setShowcase(false);
+    this.landingToken++;
+    this.root.dataset.view = 'explore';
     const key = routeKey(route);
     if (key === this.currentRoute) {
       return;
@@ -705,9 +728,52 @@ export class App {
     this.input.value = '';
     this.welcome.show();
     this.panel.hidden = true;
-    this.scene.setCovered(true);
+    this.root.dataset.view = 'home';
+    this.scene.setCovered(false);
     this.setPanelOpen(true);
     this.updateTitle();
+    const current = this.welcome.current;
+    if (current) void this.showLandingCity(current);
+  }
+
+  /** A gallery city turning slowly behind the start screen (no GitHub requests). */
+  private async showLandingCity(entry: GalleryEntry): Promise<void> {
+    const repo = parseRepoInput(entry.fullName);
+    if (!repo) return;
+    const token = ++this.landingToken;
+    try {
+      const restored = await this.gallery.loadCity(repo);
+      if (token !== this.landingToken || !this.welcome.visible || this.cities.length > 0) return;
+      const model = buildCityModel(
+        restored.data.ref,
+        [...restored.data.tree.files, ...restored.ghosts],
+        {
+          maxBuildings: maxBuildingsForDevice(this.preferences.look.density),
+        },
+      );
+      const instance = this.scene.showCity(
+        model,
+        this.layoutOf(model),
+        this.preferences.heightScale,
+      );
+      instance.setAge(restored.age);
+      if (restored.activity) instance.setActivity(restored.activity);
+      if (restored.analysis && !restored.analysis.failed) {
+        applyExactLines(model, restored.analysis.lines);
+        instance.refreshHeights();
+        instance.setDependencies(graphFromEdges(model, restored.analysis.edges));
+      }
+      this.scene.setWeather(weatherFor(restored.ci?.state ?? 'none'));
+      const wide = window.innerWidth >= 900;
+      const rtl = document.documentElement.dir === 'rtl';
+      this.scene.setShowcase(true, wide ? (rtl ? -0.19 : 0.19) : 0);
+      if (!this.landingPhaseSet) {
+        this.landingPhaseSet = true;
+        this.scene.setDayPhase(0.45);
+      }
+    } catch {
+      // The hero still works without its background city.
+    }
   }
 
   /** Show the gallery over whatever is on stage. */

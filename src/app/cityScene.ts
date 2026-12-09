@@ -90,6 +90,7 @@ export class CityScene {
   private look: Look = DEFAULT_LOOK;
   private readonly atmosphere: Atmosphere;
   private ciWeather: Weather = 'clear';
+  private showcase = false;
 
   constructor(container: HTMLElement) {
     this.stage = new Stage(container);
@@ -110,7 +111,7 @@ export class CityScene {
     document.body.appendChild(this.tooltip.element);
     onMotionChange((reduced) => {
       this.reducedMotion = reduced;
-      if (this.placeholder) {
+      if (this.placeholder || this.showcase) {
         this.stage.controls.autoRotate = !reduced;
         this.stage.stopInertia();
       }
@@ -124,6 +125,7 @@ export class CityScene {
 
     const canvas = this.stage.renderer.domElement;
     canvas.addEventListener('pointermove', (event) => {
+      if (this.showcase) return;
       this.pointer = { x: event.clientX, y: event.clientY };
       this.pointerDirty = true;
     });
@@ -137,6 +139,7 @@ export class CityScene {
     canvas.addEventListener('pointerup', (event) => {
       const press = this.press;
       this.press = null;
+      if (this.showcase) return;
       if (
         press &&
         Math.hypot(event.clientX - press.x, event.clientY - press.y) < CLICK_SLOP_PX &&
@@ -275,6 +278,30 @@ export class CityScene {
     this.tooltip.hide();
     this.onSelect?.(null, null);
     this.stage.requestRender();
+  }
+
+  /**
+   * Showcase mode for the start screen: the city slowly turns on its own,
+   * shifted aside for the hero text; the visitor cannot grab or pick it.
+   */
+  setShowcase(on: boolean, shift = 0): void {
+    this.showcase = on;
+    const controls = this.stage.controls;
+    controls.enabled = !on;
+    controls.autoRotate = on && !this.reducedMotion;
+    controls.autoRotateSpeed = 0.32;
+    this.stage.setViewShift(on ? shift : 0);
+    if (on) {
+      this.pointer = null;
+      this.tooltip.hide();
+      for (const city of this.cities) city.view.setHovered(null);
+    }
+    this.stage.requestRender();
+  }
+
+  /** Jump the automatic day cycle (the start screen opens at dusk). */
+  setDayPhase(phase: number): void {
+    if (this.look.timeOfDay === 'auto') this.weather.setPhase(phase);
   }
 
   /** An opaque atlas page covers the stage. Don't draw or pick underneath it. */

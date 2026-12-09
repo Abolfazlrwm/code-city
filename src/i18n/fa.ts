@@ -7,7 +7,6 @@ import type { StringTable } from './en.ts';
  */
 export const fa: StringTable = {
   'app.name': 'شهر کد',
-  'app.tagline': 'هر مخزن عمومی گیت‌هاب، به شکل یک شهر سه‌بعدی تعاملی',
 
   'form.label': 'مخزن گیت‌هاب',
   'form.placeholder': 'owner/repo یا نشانی github.com',
@@ -33,7 +32,6 @@ export const fa: StringTable = {
   'load.commits': 'در حال خواندن کامیت‌های اخیر…',
   'load.tree': 'در حال خواندن درخت فایل‌ها…',
   'load.languages': 'در حال خواندن زبان‌ها…',
-  'load.done': '{files} فایل از {repo} بارگذاری شد',
   'load.cached': 'از حافظهٔ نهان بارگذاری شد — بدون هیچ درخواست API',
   'load.stale': 'داده‌های ذخیره‌شده نمایش داده می‌شوند: دسترسی به گیت‌هاب ممکن نشد',
   'load.truncated':
@@ -102,7 +100,6 @@ export const fa: StringTable = {
   'info.commits': 'کامیت‌های نمونه',
   'info.fixes': 'کامیت‌های رفع باگ',
   'info.files': 'فایل‌ها',
-  'info.folder': 'پوشه',
   'info.root': 'ریشهٔ مخزن',
   'info.openOnGitHub': 'باز کردن در گیت‌هاب',
   'info.close': 'بستن',
@@ -216,17 +213,6 @@ export const fa: StringTable = {
   'info.onFire': 'در آتش — {count} کامیت رفع باگ در نمونه',
   'info.lastChange.yearPlus': 'بیش از یک سال پیش (بدون تغییر از {date})',
 
-  'home.title': 'در کد، مثل یک شهر قدم بزنید',
-  'home.body':
-    'نام یک مخزن عمومی گیت‌هاب را بالا بنویسید — owner/name یا یک پیوند github.com. پوشه‌ها محله می‌شوند و فایل‌ها ساختمان.',
-  'home.legend.height': 'ارتفاع: تعداد خط‌های کد',
-  'home.legend.color': 'رنگ: زبان برنامه‌نویسی',
-  'home.legend.windows': 'پنجره‌های روشن: کامیت‌های اخیر',
-  'home.legend.roads': 'جاده‌ها: importهای میان فایل‌ها',
-  'home.legend.weather': 'آب‌وهوا: آخرین اجرای CI',
-  'home.gallery':
-    'نمی‌دانید از کجا شروع کنید؟ این شهرها بی‌درنگ و بدون هیچ درخواست API باز می‌شوند:',
-
   'gallery.button': 'گالری',
   'gallery.browse': '🏙️ دیدن گالری',
   'gallery.title': 'گالری شهرها',
@@ -300,18 +286,6 @@ export const fa: StringTable = {
   'find.inspect': 'رفتن به ساختمان',
 
   'atlas.edition': 'شهر کد / اطلس مخزن‌ها',
-  'atlas.cover.a': 'هر مخزن،',
-  'atlas.cover.b': 'یک شهر.',
-  'atlas.cover.text':
-    'یک مخزن را از روی خط آسمانش بشناسید. مسیر وابستگی‌ها را دنبال کنید، به پررفت‌وآمدترین فایل‌ها سر بزنید یا رشد شهر را از اولین کامیت ببینید.',
-  'atlas.enter': 'ورود به این شهر',
-  'atlas.browse': 'دیدن گالری',
-  'atlas.preview': 'نمای شهر',
-  'atlas.collection': 'مجموعهٔ شهرها',
-  'atlas.featured': 'شهر منتخب',
-  'atlas.select': 'پیش‌نمایش {repo}',
-  'atlas.caption': 'برگرفته از درخت مخزن · بدون درخواست به گیت‌هاب',
-  'atlas.guide': 'راهنمای نقشه',
   'atlas.towers': 'برج‌ها',
   'atlas.streets': 'جاده‌ها',
   'atlas.activity': 'پنجره‌ها',
@@ -347,7 +321,8 @@ export const fa: StringTable = {
   'tour.openSample': 'تور این شهر',
   'settings.button': 'تنظیمات شهر',
   'settings.title': 'تنظیمات شهر',
-  'settings.intro': 'یک سبک انتخاب کنید و سپس جزئیاتش را تنظیم کنید. تغییرات همان لحظه اعمال و روی همین دستگاه ذخیره می‌شوند.',
+  'settings.intro':
+    'یک سبک انتخاب کنید و سپس جزئیاتش را تنظیم کنید. تغییرات همان لحظه اعمال و روی همین دستگاه ذخیره می‌شوند.',
   'settings.presets': 'سبک',
   'settings.custom': 'سفارشی',
   'settings.atmosphere': 'آسمان و فضا',
@@ -384,17 +359,33 @@ export const fa: StringTable = {
   'setting.density.full': 'همهٔ فایل‌ها',
   'setting.density.balanced': 'متعادل',
   'setting.density.compact': 'فشرده',
-  'setting.density.hint': 'در حالت کم‌تراکم، کوچک‌ترین فایل‌های هر پوشه در بلوک‌ها ادغام می‌شوند و شهر دوباره ساخته می‌شود.',
+  'setting.density.hint':
+    'در حالت کم‌تراکم، کوچک‌ترین فایل‌های هر پوشه در بلوک‌ها ادغام می‌شوند و شهر دوباره ساخته می‌شود.',
   'setting.quality': 'کیفیت گرافیک',
   'setting.quality.auto': 'خودکار',
   'setting.quality.low': 'پایین',
   'setting.quality.medium': 'متوسط',
   'setting.quality.high': 'بالا',
-  'setting.quality.hint': 'کیفیت بالا سایهٔ خورشید و وضوح بیشتر دارد. اگر سرعت کم شود، وضوح خودکار پایین می‌آید.',
+  'setting.quality.hint':
+    'کیفیت بالا سایهٔ خورشید و وضوح بیشتر دارد. اگر سرعت کم شود، وضوح خودکار پایین می‌آید.',
   'setting.speed': 'سرعت دوربین',
   'setting.motion': 'حرکت',
   'setting.motion.system': 'مطابق سیستم',
   'setting.motion.reduced': 'کاهش‌یافته',
   'setting.motion.full': 'کامل',
   'shortcuts.settings': 'باز کردن تنظیمات شهر',
+  'landing.kicker': 'شهر کد · نقشهٔ تعاملی مخزن‌ها',
+  'landing.title.a': 'هر مخزن کد،',
+  'landing.title.b': 'شهری زنده است.',
+  'landing.lede':
+    'آدرس یک مخزن عمومی گیت‌هاب را وارد کنید. پوشه‌ها محله می‌شوند، فایل‌ها برج، وابستگی‌ها جاده، و آخرین اجرای CI آب‌وهوای شهر را تعیین می‌کند. همه‌چیز زنده در مرورگر شما ساخته می‌شود.',
+  'landing.input': 'مخزنی که ساخته شود',
+  'landing.build': 'ساختن شهر',
+  'landing.gallery': 'کاوش در گالری',
+  'landing.tour': 'دیدن تور راهنما',
+  'landing.featured': 'شهرهای منتخب',
+  'landing.showing': 'در حال نمایش',
+  'landing.enter': 'ورود به {repo}',
+  'landing.preview': 'نمایش {repo} در پس‌زمینه',
+  'landing.offline': 'ساخته‌شده از نسخهٔ ذخیره‌شده؛ بدون درخواست به گیت‌هاب.',
 };

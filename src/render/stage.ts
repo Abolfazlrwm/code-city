@@ -105,6 +105,7 @@ export class Stage {
   private fastFrames = 0;
   private previousFrame = 0;
   private wasAnimating = false;
+  private viewShift = 0;
   private lastTime = -1;
   private elapsed = 0;
 
@@ -242,6 +243,26 @@ export class Stage {
     this.resize();
   }
 
+  /**
+   * Move the rendered image sideways by a share of the width (e.g. 0.18
+   * puts the city to the right of a hero text column). 0 clears it.
+   */
+  setViewShift(fraction: number): void {
+    this.viewShift = fraction;
+    this.applyViewShift();
+    this.dirty = true;
+  }
+
+  private applyViewShift(): void {
+    const { width, height } = this;
+    if (this.viewShift === 0) {
+      this.camera.clearViewOffset();
+    } else {
+      this.camera.setViewOffset(width, height, -this.viewShift * width, 0, width, height);
+    }
+    this.camera.updateProjectionMatrix();
+  }
+
   /** Ground tone and survey-grid ink (time of day and visual style decide). */
   setGround(color: Color, grid: Color): void {
     this.ground.material.color.copy(color);
@@ -284,7 +305,7 @@ export class Stage {
     const { width, height } = this;
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
-    this.camera.updateProjectionMatrix();
+    this.applyViewShift();
     for (const callback of this.resizeCallbacks) {
       callback(width, height);
     }

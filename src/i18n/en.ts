@@ -1,7 +1,6 @@
 /** English UI strings. Keys are shared by every locale; `{name}` marks a parameter. */
 export const en = {
   'app.name': 'Code City',
-  'app.tagline': 'Any public GitHub repository as an interactive 3D city',
 
   'form.label': 'GitHub repository',
   'form.placeholder': 'owner/repo or github.com URL',
@@ -27,7 +26,6 @@ export const en = {
   'load.commits': 'Reading recent commits…',
   'load.tree': 'Reading file tree…',
   'load.languages': 'Reading languages…',
-  'load.done': 'Loaded {files} files from {repo}',
   'load.cached': 'Loaded from cache — no API requests used',
   'load.stale': 'Showing cached data: GitHub could not refresh this city',
   'load.truncated':
@@ -96,7 +94,6 @@ export const en = {
   'info.commits': 'Sampled commits',
   'info.fixes': 'Bug-fix commits',
   'info.files': 'Files',
-  'info.folder': 'Folder',
   'info.root': 'Repository root',
   'info.openOnGitHub': 'Open on GitHub',
   'info.close': 'Close',
@@ -207,16 +204,6 @@ export const en = {
   'info.onFire': 'On fire — {count} sampled bug-fix commits',
   'info.lastChange.yearPlus': 'over a year ago (unchanged since {date})',
 
-  'home.title': 'Walk through code like a city',
-  'home.body':
-    'Type a public GitHub repository above — owner/name or a github.com link. Folders become districts and files become buildings.',
-  'home.legend.height': 'Height: lines of code',
-  'home.legend.color': 'Color: language',
-  'home.legend.windows': 'Lit windows: recent commits',
-  'home.legend.roads': 'Roads: imports between files',
-  'home.legend.weather': 'Weather: the latest CI run',
-  'home.gallery': 'No idea where to start? These cities open instantly, without any API requests:',
-
   'gallery.button': 'Gallery',
   'gallery.browse': '🏙️ Browse the gallery',
   'gallery.title': 'City gallery',
@@ -290,18 +277,6 @@ export const en = {
   'find.inspect': 'Focus building',
 
   'atlas.edition': 'CODE CITY / FIELD ATLAS',
-  'atlas.cover.a': 'Every repo,',
-  'atlas.cover.b': 'a city.',
-  'atlas.cover.text':
-    'Read a codebase from its skyline. Trace the imports, visit the busiest files, or watch the city grow from its first commit.',
-  'atlas.enter': 'Enter this city',
-  'atlas.browse': 'Browse gallery',
-  'atlas.preview': 'Survey plate',
-  'atlas.collection': 'Snapshot collection',
-  'atlas.featured': 'Featured city',
-  'atlas.select': 'Preview {repo}',
-  'atlas.caption': 'Built from the repository tree · no GitHub requests',
-  'atlas.guide': 'Reading the map',
   'atlas.towers': 'Towers',
   'atlas.streets': 'Roads',
   'atlas.activity': 'Windows',
@@ -337,7 +312,8 @@ export const en = {
   'tour.openSample': 'Tour this snapshot',
   'settings.button': 'City settings',
   'settings.title': 'City settings',
-  'settings.intro': 'Choose a look, then fine-tune it. Changes apply live and are remembered on this device.',
+  'settings.intro':
+    'Choose a look, then fine-tune it. Changes apply live and are remembered on this device.',
   'settings.presets': 'Look',
   'settings.custom': 'Custom',
   'settings.atmosphere': 'Sky and atmosphere',
@@ -374,19 +350,35 @@ export const en = {
   'setting.density.full': 'Every file',
   'setting.density.balanced': 'Balanced',
   'setting.density.compact': 'Compact',
-  'setting.density.hint': 'Fewer buildings merge a folder’s smallest files into blocks; the city is rebuilt.',
+  'setting.density.hint':
+    'Fewer buildings merge a folder’s smallest files into blocks; the city is rebuilt.',
   'setting.quality': 'Graphics quality',
   'setting.quality.auto': 'Auto',
   'setting.quality.low': 'Low',
   'setting.quality.medium': 'Medium',
   'setting.quality.high': 'High',
-  'setting.quality.hint': 'High adds sun shadows and sharper pixels. Resolution drops automatically if frames slow down.',
+  'setting.quality.hint':
+    'High adds sun shadows and sharper pixels. Resolution drops automatically if frames slow down.',
   'setting.speed': 'Camera speed',
   'setting.motion': 'Motion',
   'setting.motion.system': 'System',
   'setting.motion.reduced': 'Reduced',
   'setting.motion.full': 'Full',
   'shortcuts.settings': 'Open city settings',
+  'landing.kicker': 'Code City · interactive repository maps',
+  'landing.title.a': 'Every repository',
+  'landing.title.b': 'is a living city.',
+  'landing.lede':
+    'Paste a public GitHub repository. Folders become districts, files become towers, imports become roads, and the latest CI run sets the weather. Rendered live in your browser.',
+  'landing.input': 'Repository to build',
+  'landing.build': 'Build the city',
+  'landing.gallery': 'Explore the gallery',
+  'landing.tour': 'Watch a guided tour',
+  'landing.featured': 'Featured cities',
+  'landing.showing': 'Now showing',
+  'landing.enter': 'Enter {repo}',
+  'landing.preview': 'Show {repo} in the background',
+  'landing.offline': 'Built from a stored snapshot: no GitHub requests.',
 } as const;
 
 export type StringKey = keyof typeof en;

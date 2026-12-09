@@ -1,118 +1,174 @@
 import type { StringKey } from '../i18n/en.ts';
-import { formatDate, formatNumber, t, tn } from '../i18n/i18n.ts';
+import { formatNumber, t, tn } from '../i18n/i18n.ts';
 import type { GalleryEntry } from '../snapshot/gallery.ts';
 import type { IconName } from './dom.ts';
 import { h, icon, replaceChildren } from './dom.ts';
-import { galleryArt, galleryHref } from './galleryPage.ts';
+import { galleryHref } from './galleryPage.ts';
 
-const KEY: readonly [IconName, StringKey, StringKey][] = [
+const LEGEND: readonly [IconName, StringKey, StringKey][] = [
   ['atlas', 'atlas.towers', 'atlas.lines'],
   ['network', 'atlas.streets', 'atlas.imports'],
   ['spark', 'atlas.activity', 'atlas.commits'],
 ];
 
-/** An atlas cover backed by real gallery captures, not a generic sample city. */
+export interface LandingHandlers {
+  /** The visitor submitted a repository (raw input). Return an error message to show, or null. */
+  readonly onSubmit: (value: string) => string | null;
+  /** Show this featured city behind the hero. */
+  readonly onPreview: (entry: GalleryEntry) => void;
+}
+
+/**
+ * The start screen: a hero over a live, slowly turning city. The repository
+ * input is the main action; featured cities swap the background in place.
+ */
 export class WelcomeCard {
   readonly element: HTMLElement;
-  private readonly preview: HTMLElement;
+  private readonly input: HTMLInputElement;
+  private readonly error: HTMLElement;
   private readonly shelf: HTMLElement;
+  private readonly showing: HTMLElement;
   private readonly enter: HTMLAnchorElement;
-  private readonly tour = h('a', {
-    class: 'cover-link',
-    i18n: 'tour.openSample',
-    attrs: { href: '#/gallery' },
-  });
+  private readonly tour: HTMLAnchorElement;
+  private readonly handlers: LandingHandlers;
+  private readonly featured: HTMLElement;
   private entries: readonly GalleryEntry[] = [];
-  private chosen = 0;
+  private chosen = -1;
 
-  constructor() {
-    this.preview = h('div', { class: 'atlas-feature' });
-    this.shelf = h('div', {
-      class: 'atlas-shelf',
-      attrs: { role: 'group' },
-      i18nAttrs: { 'aria-label': 'atlas.collection' },
+  constructor(handlers: LandingHandlers) {
+    this.handlers = handlers;
+    this.input = h('input', {
+      class: 'landing-input',
+      id: 'landing-input',
+      attrs: {
+        type: 'text',
+        autocomplete: 'off',
+        autocapitalize: 'off',
+        spellcheck: 'false',
+        dir: 'auto',
+        enterkeyhint: 'go',
+      },
+      i18nAttrs: { placeholder: 'form.placeholder' },
     });
-    this.enter = h(
+    this.error = h('p', { class: 'landing-error', attrs: { role: 'alert' } });
+    this.shelf = h('div', {
+      class: 'landing-shelf',
+      attrs: { role: 'group' },
+      i18nAttrs: { 'aria-label': 'landing.featured' },
+    });
+    this.showing = h('p', { class: 'landing-showing', attrs: { 'aria-live': 'polite' } });
+    this.enter = h('a', { class: 'button landing-enter', attrs: { href: '#/gallery' } });
+    this.tour = h(
       'a',
-      { class: 'button primary cover-enter', attrs: { href: '#/gallery' } },
-      h('span', { i18n: 'atlas.enter' }),
-      icon('arrow'),
+      { class: 'landing-link', attrs: { href: '#/gallery' } },
+      icon('tour', 16),
+      h('span', { i18n: 'landing.tour' }),
+    );
+    this.featured = h(
+      'div',
+      { class: 'landing-featured', attrs: { hidden: true } },
+      h(
+        'div',
+        { class: 'landing-featured-head' },
+        h('h3', { class: 'landing-featured-title', i18n: 'landing.featured' }),
+        this.showing,
+        this.enter,
+      ),
+      this.shelf,
+      h('p', { class: 'landing-note', i18n: 'landing.offline' }),
+    );
+    const form = h(
+      'form',
+      {
+        class: 'landing-form',
+        attrs: { role: 'search' },
+        on: {
+          submit: (event) => {
+            event.preventDefault();
+            const message = this.handlers.onSubmit(this.input.value);
+            this.error.textContent = message ?? '';
+            this.input.setAttribute('aria-invalid', String(message !== null));
+            if (message !== null) this.input.focus();
+          },
+        },
+      },
+      h('label', {
+        class: 'visually-hidden',
+        attrs: { for: 'landing-input' },
+        i18n: 'landing.input',
+      }),
+      h(
+        'span',
+        { class: 'landing-input-mark', attrs: { 'aria-hidden': 'true' } },
+        icon('search', 18),
+      ),
+      this.input,
+      h(
+        'button',
+        { class: 'button primary landing-submit', attrs: { type: 'submit' } },
+        h('span', { i18n: 'landing.build' }),
+        icon('arrow', 16),
+      ),
     );
     this.element = h(
       'section',
-      { class: 'atlas-cover welcome-card', attrs: { 'aria-labelledby': 'welcome-title' } },
+      { class: 'landing welcome-card', attrs: { 'aria-labelledby': 'welcome-title' } },
+      h('div', { class: 'landing-scrim', attrs: { 'aria-hidden': 'true' } }),
       h(
         'div',
-        { class: 'atlas-shell' },
+        { class: 'landing-content' },
+        h('p', { class: 'landing-kicker', i18n: 'landing.kicker' }),
+        h(
+          'h2',
+          { id: 'welcome-title', class: 'landing-title' },
+          h('span', { i18n: 'landing.title.a' }),
+          h('em', { i18n: 'landing.title.b' }),
+        ),
+        h('p', { class: 'landing-lede', i18n: 'landing.lede' }),
+        form,
+        this.error,
         h(
           'div',
-          { class: 'edition-rule' },
-          h('span', { class: 'atlas-eyebrow', i18n: 'atlas.edition' }),
-          h('span', { class: 'edition-line', attrs: { 'aria-hidden': 'true' } }),
-          h('span', {
-            class: 'atlas-count',
-            attrs: { dir: 'ltr', 'aria-hidden': 'true' },
-            text: 'CC / 3D',
-          }),
-        ),
-        h(
-          'div',
-          { class: 'atlas-spread' },
-          h(
-            'div',
-            { class: 'atlas-copy' },
-            h(
-              'h2',
-              { id: 'welcome-title', class: 'cover-title' },
-              h('span', { i18n: 'atlas.cover.a' }),
-              h('em', { i18n: 'atlas.cover.b' }),
-            ),
-            h('p', { class: 'cover-blurb', i18n: 'atlas.cover.text' }),
-            h('div', { class: 'cover-actions' }, this.enter, this.tour),
-            h(
-              'dl',
-              { class: 'cover-key', i18nAttrs: { 'aria-label': 'atlas.guide' } },
-              ...KEY.map(([glyph, title, meaning]) =>
-                h(
-                  'div',
-                  {},
-                  h('dt', {}, icon(glyph), h('span', { i18n: title })),
-                  h('dd', { i18n: meaning }),
-                ),
-              ),
-            ),
-          ),
-          this.preview,
-        ),
-        h(
-          'section',
-          { class: 'atlas-collection', attrs: { 'aria-labelledby': 'atlas-collection-label' } },
-          h('h3', {
-            id: 'atlas-collection-label',
-            class: 'atlas-eyebrow',
-            i18n: 'atlas.collection',
-          }),
-          this.shelf,
+          { class: 'landing-links' },
           h(
             'a',
-            { class: 'collection-link', attrs: { href: '#/gallery' } },
-            h('span', { i18n: 'atlas.browse' }),
-            icon('arrow', 15),
+            { class: 'landing-link', attrs: { href: '#/gallery' } },
+            icon('gallery', 16),
+            h('span', { i18n: 'landing.gallery' }),
+          ),
+          this.tour,
+        ),
+        h(
+          'dl',
+          { class: 'landing-legend' },
+          ...LEGEND.map(([glyph, title, meaning]) =>
+            h(
+              'div',
+              {},
+              h('dt', {}, icon(glyph, 15), h('span', { i18n: title })),
+              h('dd', { i18n: meaning }),
+            ),
           ),
         ),
       ),
+      this.featured,
     );
     this.element.hidden = true;
-    this.refresh();
   }
 
   get visible(): boolean {
     return !this.element.hidden;
   }
 
-  setGallery(entries: readonly GalleryEntry[]): void {
-    const slug = this.entries[this.chosen]?.slug ?? 'gin-gonic__gin';
+  /** The city shown behind the hero, if any. */
+  get current(): GalleryEntry | null {
+    return this.entries[this.chosen] ?? null;
+  }
+
+  setGallery(entries: readonly GalleryEntry[], preferred = 'redis__redis'): void {
+    const slug = this.current?.slug ?? preferred;
     this.entries = entries;
+    this.featured.hidden = entries.length === 0;
     this.chosen = Math.max(
       0,
       entries.findIndex((entry) => entry.slug === slug),
@@ -127,107 +183,68 @@ export class WelcomeCard {
         const button = h(
           'button',
           {
-            class: 'shelf-item',
+            class: 'landing-city',
+            dataset: { slug: entry.slug },
             attrs: {
               type: 'button',
               'aria-pressed': String(i === this.chosen),
-              'aria-label': t('atlas.select', { repo: entry.fullName }),
+              'aria-label': t('landing.preview', { repo: entry.fullName }),
             },
             on: {
               click: () => {
-                this.choose(i);
+                this.choose(i, true);
               },
             },
           },
+          h('span', { class: 'landing-city-ink', attrs: { 'aria-hidden': 'true' } }),
+          h('bdi', { class: 'landing-city-name', attrs: { dir: 'ltr' }, text: entry.fullName }),
           h('span', {
-            class: 'shelf-index',
-            text: formatNumber(i + 1, { minimumIntegerDigits: 2 }),
+            class: 'landing-city-meta',
+            text: tn('summary.files', entry.files, {
+              count: formatNumber(entry.files, { notation: 'compact', maximumFractionDigits: 1 }),
+            }),
           }),
-          h('bdi', { text: entry.fullName, attrs: { dir: 'ltr' } }),
         );
-        button.style.setProperty('--language-ink', entry.languages[0]?.color ?? '#80959c');
+        button.style.setProperty('--ink', entry.languages[0]?.color ?? '#81dcc6');
         return button;
       }),
     );
-    this.choose(this.chosen);
+    this.choose(this.chosen, false);
   }
 
-  private choose(i: number): void {
-    this.chosen = i;
-    const entry = this.entries[i];
-    for (const [index, button] of Array.from(this.shelf.children).entries()) {
-      button.setAttribute('aria-pressed', String(index === i));
+  private choose(index: number, preview: boolean): void {
+    const entry = this.entries[index];
+    this.chosen = index;
+    for (const [i, button] of Array.from(this.shelf.children).entries()) {
+      button.setAttribute('aria-pressed', String(i === index));
     }
     this.enter.hidden = !entry;
     this.tour.hidden = !entry;
     if (!entry) {
-      replaceChildren(
-        this.preview,
-        h(
-          'div',
-          { class: 'cover-pending' },
-          icon('atlas', 48),
-          h('span', { i18n: 'atlas.collection' }),
-        ),
-      );
+      this.showing.textContent = '';
       return;
     }
     const href = galleryHref(entry) ?? '#/gallery';
+    replaceChildren(
+      this.enter,
+      h('span', { text: t('landing.enter', { repo: entry.fullName }) }),
+      icon('arrow', 15),
+    );
     this.enter.href = href;
     this.tour.href = `${href}/tour`;
-    this.enter.setAttribute('aria-label', `${t('atlas.enter')}: ${entry.fullName}`);
-    const date = Date.parse(entry.snapshotDate);
     replaceChildren(
-      this.preview,
-      h(
-        'div',
-        { class: 'plate-strip' },
-        h(
-          'span',
-          {},
-          h('i', { class: 'survey-pin', attrs: { 'aria-hidden': 'true' } }),
-          t('atlas.preview'),
-        ),
-        h('bdi', {
-          attrs: { dir: 'ltr' },
-          text: `${formatNumber(i + 1, { minimumIntegerDigits: 2 })} / ${formatNumber(this.entries.length, { minimumIntegerDigits: 2 })}`,
-        }),
-      ),
-      h(
-        'a',
-        {
-          class: 'cover-art',
-          attrs: { href, 'aria-label': `${t('atlas.enter')}: ${entry.fullName}` },
-        },
-        galleryArt(entry),
-        h('span', { class: 'plate-corner corner-nw', attrs: { 'aria-hidden': 'true' } }),
-        h('span', { class: 'plate-corner corner-se', attrs: { 'aria-hidden': 'true' } }),
-      ),
-      h(
-        'div',
-        { class: 'featured-caption', attrs: { 'aria-live': 'polite' } },
-        h(
-          'div',
-          { class: 'featured-name' },
-          h('small', { class: 'atlas-eyebrow', text: t('atlas.featured') }),
-          h('bdi', { attrs: { dir: 'ltr' }, text: entry.fullName }),
-        ),
-        h(
-          'div',
-          { class: 'featured-facts' },
-          h('span', { text: tn('summary.files', entry.files) }),
-          h('span', { text: t('gallery.roads', { count: entry.roads }) }),
-          Number.isNaN(date)
-            ? null
-            : h('time', { attrs: { datetime: entry.snapshotDate }, text: formatDate(date) }),
-        ),
-      ),
+      this.showing,
+      h('span', { text: t('landing.showing') }),
+      ' ',
+      h('bdi', { attrs: { dir: 'ltr' }, text: entry.fullName }),
     );
+    if (preview) this.handlers.onPreview(entry);
   }
 
   show(): void {
     this.element.hidden = false;
   }
+
   hide(): void {
     this.element.hidden = true;
   }
