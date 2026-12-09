@@ -11,6 +11,7 @@ import { createPlaceholderSkyline } from '../render/placeholder.ts';
 import type { Look } from '../render/look.ts';
 import { DEFAULT_LOOK, QUALITY, resolveQuality } from '../render/look.ts';
 import { onMotionChange, reducedMotion } from '../render/motion.ts';
+import { Atmosphere } from '../render/atmosphere.ts';
 import type { Light } from '../render/sky.ts';
 import { Stage } from '../render/stage.ts';
 import { WeatherSystem } from '../render/weather.ts';
@@ -87,17 +88,21 @@ export class CityScene {
   private clock = 0;
   private reducedMotion = reducedMotion();
   private look: Look = DEFAULT_LOOK;
+  private readonly atmosphere: Atmosphere;
   private ciWeather: Weather = 'clear';
 
   constructor(container: HTMLElement) {
     this.stage = new Stage(container);
     this.rig = new CameraRig(this.stage);
     this.weather = new WeatherSystem(this.stage);
+    this.atmosphere = new Atmosphere(this.stage);
     this.weather.onLight = (light) => {
+      this.atmosphere.setLight(light);
       for (const city of this.cities) {
         this.lightCity(city, light);
       }
     };
+    this.stage.onFrame((delta) => this.atmosphere.tick(delta, this.reducedMotion));
     this.labelLayer = h('div', { class: 'city-labels', attrs: { 'aria-hidden': 'true' } });
     this.beacon.hidden = true;
     this.labelLayer.appendChild(this.beacon);
@@ -230,10 +235,9 @@ export class CityScene {
     });
 
     const radius = this.radius();
-    this.weather.setCitySize(
-      radius,
-      Math.max(...this.cities.map((city) => city.view.radius)) * 0.5,
-    );
+    const skyline = Math.max(...this.cities.map((city) => city.view.radius)) * 0.5;
+    this.weather.setCitySize(radius, skyline);
+    this.atmosphere.setCitySize(radius, skyline);
     this.rig.frame(new Vector3(0, 0, 0), radius);
     this.pointerDirty = true;
     this.stage.requestRender();
@@ -296,6 +300,8 @@ export class CityScene {
     const quality = QUALITY[resolveQuality(look.quality, deviceHints())];
     this.stage.setQuality(quality);
     this.weather.setCloudsAllowed(quality.clouds);
+    this.atmosphere.setCount(quality.particles);
+    this.atmosphere.setEnabled(look.atmosphere);
     this.weather.setTimeOfDay(look.timeOfDay);
     this.weather.setPalette(look.palette);
     this.weather.setWeather(this.effectiveWeather());
