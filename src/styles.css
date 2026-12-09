@@ -2976,4 +2976,31 @@ a.button {
   outline: 2px solid var(--mint) !important;
   outline-offset: 3px;
   box-shadow: 0 0 0 7px rgb(129 220 198 / 16%);
+
+/* Wide but short screens (laptops, landscape tablets): keep the hero above the shelf. */
+@media (min-width: 900px) and (max-height: 820px) {
+  .landing-content {
+    inset-block-start: calc(var(--topbar-height, 56px) + 3vh);
+  }
+  .landing-kicker {
+    margin-block-end: 10px;
+  }
+  .landing-title {
+    font-size: clamp(2.2rem, min(5.2vw, 9vh), 5.4rem);
+  }
+  .landing-lede {
+    margin: 12px 0 14px;
+    font-size: 0.92rem;
+    line-height: 1.5;
+  }
+  .landing-legend {
+    display: none;
+  }
+}
+@media (min-width: 900px) and (max-height: 560px) {
+  .landing-lede,
+  .landing-note {
+    display: none;
+  }
+}
 }
