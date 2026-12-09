@@ -147,7 +147,7 @@ export class ImportResolver {
         targets = [this.resolveGo(ref.specifier)];
         break;
     }
-    return [...new Set(targets.filter((t): t is string => t !== null && t !== from))];
+    return [...new Set(targets.filter((t): t is string => t !== null))];
   }
 
   private push(map: Map<string, string[]>, key: string, value: string): void {
