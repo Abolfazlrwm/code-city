@@ -5,7 +5,7 @@ import { startRelay } from './relay.ts';
 let relay: Relay;
 
 beforeAll(async () => {
-  relay = await startRelay({ port: 0, host: '127.0.0.1' });
+  relay = await startRelay({ port: 0, host: '127.0.0.1', maxRoom: 3 });
 });
 
 afterAll(async () => {
@@ -57,5 +57,18 @@ describe('session relay', () => {
 
   it('refuses connections without a valid session', async () => {
     await expect(connect('bad id!')).rejects.toThrow();
+  });
+
+  it('turns newcomers away from a full session, and lets them in once someone leaves', async () => {
+    const members = await Promise.all([connect('full789'), connect('full789'), connect('full789')]);
+    await expect(connect('full789')).rejects.toThrow();
+    expect(relay.members('full789')).toBe(3);
+    const [first] = members;
+    first.socket.close();
+    await until(() => relay.members('full789') === 2);
+    const late = await connect('full789');
+    for (const member of [...members, late]) member.socket.close();
+    await until(() => relay.sessions() === 0);
+    expect(relay.sessions()).toBe(0);
   });
 });

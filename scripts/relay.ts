@@ -20,6 +20,9 @@ const MAX_MESSAGE = 64 * 1024;
 /** Messages per second a connection may send before extra ones are dropped. */
 const RATE = 30;
 const PING_MS = 30_000;
+/** Members of one session, and connections in all, before newcomers are turned away. */
+const MAX_ROOM = 50;
+const MAX_CLIENTS = 2000;
 
 interface Client {
   readonly socket: Duplex;
@@ -89,12 +92,18 @@ export interface RelayOptions {
   readonly host?: string;
   /** Allowed page origins (empty: any). */
   readonly origins?: readonly string[];
+  /** Most explorers in one session (default 50). */
+  readonly maxRoom?: number;
+  /** Most connections in all (default 2000). */
+  readonly maxClients?: number;
 }
 
 export interface Relay {
   readonly server: Server;
   readonly port: number;
   readonly sessions: () => number;
+  /** Explorers connected to one session. */
+  readonly members: (session: string) => number;
   close(): Promise<void>;
 }
 
@@ -102,6 +111,9 @@ export interface Relay {
 export function startRelay(options: RelayOptions = {}): Promise<Relay> {
   const rooms = new Map<string, Set<Client>>();
   const origins = new Set(options.origins ?? []);
+  const maxRoom = options.maxRoom ?? MAX_ROOM;
+  const maxClients = options.maxClients ?? MAX_CLIENTS;
+  let clients = 0;
   const server = createServer((_request, response) => {
     response.writeHead(200, { 'content-type': 'text/plain' });
     response.end('Code City session relay\n');
@@ -109,7 +121,7 @@ export function startRelay(options: RelayOptions = {}): Promise<Relay> {
 
   const leave = (client: Client): void => {
     const room = rooms.get(client.session);
-    room?.delete(client);
+    if (room?.delete(client) === true) clients--;
     if (room?.size === 0) rooms.delete(client.session);
   };
 
@@ -136,6 +148,10 @@ export function startRelay(options: RelayOptions = {}): Promise<Relay> {
       socket.end('HTTP/1.1 400 Bad Request\r\n\r\n');
       return;
     }
+    if ((rooms.get(session)?.size ?? 0) >= maxRoom || clients >= maxClients) {
+      socket.end('HTTP/1.1 503 Service Unavailable\r\n\r\n');
+      return;
+    }
     const accept = createHash('sha1')
       .update(key + GUID)
       .digest('base64');
@@ -154,6 +170,7 @@ export function startRelay(options: RelayOptions = {}): Promise<Relay> {
     const room = rooms.get(session) ?? new Set<Client>();
     room.add(client);
     rooms.set(session, room);
+    clients++;
 
     socket.on('data', (chunk: Buffer) => {
       client.buffer = Buffer.concat([client.buffer, chunk]);
@@ -223,6 +240,7 @@ export function startRelay(options: RelayOptions = {}): Promise<Relay> {
         server,
         port: typeof address === 'object' && address ? address.port : (options.port ?? 8787),
         sessions: () => rooms.size,
+        members: (session) => rooms.get(session)?.size ?? 0,
         close: () =>
           new Promise((done) => {
             clearInterval(heartbeat);
