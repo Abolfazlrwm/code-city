@@ -35,6 +35,7 @@ export class CityInstance {
   private lifeEffects = true;
   private timeTravelActive = false;
   private selectedId: number | null = null;
+  private route: readonly (readonly [number, number])[] | null = null;
 
   constructor(model: CityModel, layout: CityLayout, heightScale: HeightScale, offsetX = 0) {
     this.view = new CityView(model, layout, heightScale);
@@ -140,6 +141,22 @@ export class CityInstance {
     this.roads.setFocus(id, this.layout, (buildingId) => this.view.heightOf(buildingId));
   }
 
+  /** Colour buildings by an architecture lens (RGB per building id) or by language (null). */
+  setLens(colors: Float32Array | null): void {
+    this.view.setLens(colors);
+  }
+
+  /** Single out some buildings; the rest fade (null shows all). */
+  setSpotlight(ids: Iterable<number> | null): void {
+    this.view.setSpotlight(ids);
+  }
+
+  /** Draw these import links ([importer, imported] building ids) on top of the roads. */
+  setRoute(edges: readonly (readonly [number, number])[] | null): void {
+    this.route = edges;
+    this.roads.setRoute(edges, this.layout, (buildingId) => this.view.heightOf(buildingId));
+  }
+
   /** Shader clock and flame animation. */
   animate(seconds: number, viewportHeight: number): void {
     this.view.setTime(seconds);
@@ -196,6 +213,7 @@ export class CityInstance {
     const heightOf = (id: number) => this.view.heightOf(id);
     this.roads.build(this.layout, heightOf, this.graph);
     this.roads.setFocus(this.selectedId, this.layout, heightOf);
+    this.roads.setRoute(this.route, this.layout, heightOf);
   }
 
   /** Re-derive glow, decay and fire for every building from activity and age. */

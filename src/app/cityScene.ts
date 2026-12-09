@@ -524,6 +524,37 @@ export class CityScene {
     this.stage.requestRender();
   }
 
+  /**
+   * Architecture views on a city: a colour lens, a spotlight on some buildings
+   * and a highlighted route along the roads. Each argument may be null to clear it.
+   */
+  setLens(instance: CityInstance, colors: Float32Array | null): void {
+    instance.setLens(colors);
+    this.stage.requestRender();
+  }
+
+  setSpotlight(instance: CityInstance, ids: Iterable<number> | null): void {
+    instance.setSpotlight(ids);
+    this.stage.requestRender();
+  }
+
+  setRoute(instance: CityInstance, edges: readonly (readonly [number, number])[] | null): void {
+    instance.setRoute(edges);
+    this.stage.requestRender();
+  }
+
+  /** Fly to show a group of buildings at once (no selection). */
+  frameBuildings(instance: CityInstance, ids: Iterable<number>): void {
+    const box = instance.view.boxOf(ids);
+    if (!box) return;
+    this.rig.focus({
+      ...box,
+      minX: box.minX + instance.offsetX,
+      maxX: box.maxX + instance.offsetX,
+    });
+    this.stage.requestRender();
+  }
+
   /** Outline a district and fly over it (any building selection is cleared). */
   focusDistrict(instance: CityInstance, path: string): void {
     this.select(null, null);

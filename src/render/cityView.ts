@@ -50,6 +50,9 @@ export interface Box3Like {
 const matrix = new Matrix4();
 const color = new Color();
 const HIGHLIGHT = new Color(0xffffff);
+/** What buildings outside a spotlight fade towards: dark, cool and quiet. */
+const FADED = new Color(0x1c242c);
+const FADE_AMOUNT = 0.78;
 
 /**
  * The 3D city for one repository: every building in a single InstancedMesh,
@@ -88,6 +91,10 @@ export class CityView {
   private districtVisibilityKey = '';
   private hovered = -1;
   private selected = -1;
+  /** Per-building colours of an architecture lens (RGB triples), or null for language colours. */
+  private lens: Float32Array | null = null;
+  /** Buildings kept in full colour while the rest fade; null when nothing is singled out. */
+  private spotlight: Uint8Array | null = null;
 
   constructor(model: CityModel, layout: CityLayout, heightScale: HeightScale) {
     this.model = model;
@@ -341,6 +348,49 @@ export class CityView {
     this.placeOutline(this.selectOutline, this.selected, 0.3);
   }
 
+  /**
+   * Colour every building by an architecture lens (RGB triples per building
+   * id, 0–1) instead of its language; null restores the language colours.
+   */
+  setLens(colors: Float32Array | null): void {
+    this.lens = colors && colors.length >= this.model.buildings.length * 3 ? colors : null;
+    this.repaint();
+  }
+
+  /** Keep these buildings in full colour and fade the rest (null shows everything again). */
+  setSpotlight(ids: Iterable<number> | null): void {
+    if (ids === null) {
+      this.spotlight = null;
+    } else {
+      const marks = new Uint8Array(this.model.buildings.length);
+      for (const id of ids) {
+        if (id >= 0 && id < marks.length) marks[id] = 1;
+      }
+      this.spotlight = marks;
+    }
+    this.repaint();
+  }
+
+  /** Bounding box around several buildings (null when none of them stands). */
+  boxOf(ids: Iterable<number>): Box3Like | null {
+    let union: Box3Like | null = null;
+    for (const id of ids) {
+      const box = this.buildingBox(id);
+      if (!box) continue;
+      if (!union) {
+        union = { ...box };
+        continue;
+      }
+      union.minX = Math.min(union.minX, box.minX);
+      union.minY = Math.min(union.minY, box.minY);
+      union.minZ = Math.min(union.minZ, box.minZ);
+      union.maxX = Math.max(union.maxX, box.maxX);
+      union.maxY = Math.max(union.maxY, box.maxY);
+      union.maxZ = Math.max(union.maxZ, box.maxZ);
+    }
+    return union;
+  }
+
   /** Use the existing selection outline to trace a tour district's platform. */
   markDistrict(index: number): void {
     const district = this.layout.districts[index];
@@ -507,14 +557,31 @@ export class CityView {
     this.placeOutline(this.selectOutline, this.selected, 0.3);
   }
 
+  private repaint(): void {
+    for (const building of this.model.buildings) {
+      this.colorOf(building.id);
+      this.buildingMesh.setColorAt(building.id, color);
+    }
+    const attribute = this.buildingMesh.instanceColor;
+    if (attribute) attribute.needsUpdate = true;
+  }
+
+  /** The colour a building is drawn with right now, left in `color`. */
+  private colorOf(id: number): void {
+    color.fromArray(this.lens ?? this.baseColors, id * 3);
+    if (this.spotlight && this.spotlight[id] !== 1) {
+      color.lerp(FADED, FADE_AMOUNT);
+    }
+    if (id === this.hovered) {
+      color.lerp(HIGHLIGHT, 0.35);
+    }
+  }
+
   private paint(id: number): void {
     if (id < 0 || id >= this.model.buildings.length) {
       return;
     }
-    color.fromArray(this.baseColors, id * 3);
-    if (id === this.hovered) {
-      color.lerp(HIGHLIGHT, 0.35);
-    }
+    this.colorOf(id);
     this.buildingMesh.setColorAt(id, color);
     const attribute = this.buildingMesh.instanceColor;
     if (attribute) {

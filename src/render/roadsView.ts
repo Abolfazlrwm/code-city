@@ -31,6 +31,8 @@ const SEGMENTS = 14;
 export const MAX_ROAD_EDGES = 12_000;
 /** Width of the selected building's roads, in CSS pixels. */
 const FOCUS_WIDTH_PX = 3;
+/** Width of a highlighted route (a cycle, a dependency chain), in CSS pixels. */
+const ROUTE_WIDTH_PX = 4;
 
 const scratch = new Color();
 
@@ -82,6 +84,9 @@ export class RoadsView {
   readonly group = new Group();
   private all: LineSegments<BufferGeometry, LineBasicMaterial> | null = null;
   private focus: LineSegments2 | null = null;
+  private route: LineSegments2 | null = null;
+  private focusActive = false;
+  private routeActive = false;
   private graph: DependencyGraph | null = null;
   private drawnEdges = 0;
   private readonly resolution = { width: 1, height: 1 };
@@ -99,6 +104,7 @@ export class RoadsView {
     this.resolution.width = width;
     this.resolution.height = height;
     this.focus?.material.resolution.set(width, height);
+    this.route?.material.resolution.set(width, height);
   }
 
   /** (Re)build all roads, e.g. when the graph or building heights change. */
@@ -157,9 +163,8 @@ export class RoadsView {
   setFocus(buildingId: number | null, layout: CityLayout, heightOf: (id: number) => number): void {
     this.disposeFocus();
     const graph = this.graph;
-    if (this.all) {
-      this.all.material.opacity = roadOpacity(this.drawnEdges) * (buildingId === null ? 1 : 0.3);
-    }
+    this.focusActive = buildingId !== null;
+    this.dimBackground();
     if (buildingId === null || !graph) {
       return;
     }
@@ -167,16 +172,47 @@ export class RoadsView {
     const incoming = (graph.incoming.get(buildingId) ?? []).map(
       (from) => [from, buildingId] as const,
     );
-    const edges = [...outgoing, ...incoming];
+    this.focus = this.thickLines([...outgoing, ...incoming], layout, heightOf, FOCUS_WIDTH_PX);
+  }
+
+  /**
+   * Draw a route on top of everything: the links of an import cycle or a
+   * dependency chain, as [importer, imported] building pairs (null clears it).
+   */
+  setRoute(
+    edges: readonly (readonly [number, number])[] | null,
+    layout: CityLayout,
+    heightOf: (id: number) => number,
+  ): void {
+    this.disposeRoute();
+    this.routeActive = edges !== null && edges.length > 0;
+    this.dimBackground();
+    if (edges && edges.length > 0) {
+      this.route = this.thickLines(edges, layout, heightOf, ROUTE_WIDTH_PX);
+    }
+  }
+
+  private dimBackground(): void {
+    if (!this.all) return;
+    const dim = this.routeActive ? 0.2 : this.focusActive ? 0.3 : 1;
+    this.all.material.opacity = roadOpacity(this.drawnEdges) * dim;
+  }
+
+  private thickLines(
+    edges: readonly (readonly [number, number])[],
+    layout: CityLayout,
+    heightOf: (id: number) => number,
+    width: number,
+  ): LineSegments2 | null {
     if (edges.length === 0) {
-      return;
+      return null;
     }
     const { positions, colors } = roadSegments({ layout, heightOf }, edges);
     const geometry = new LineSegmentsGeometry();
     geometry.setPositions(positions);
     geometry.setColors(colors);
     const material = new LineMaterial({
-      linewidth: FOCUS_WIDTH_PX,
+      linewidth: width,
       vertexColors: true,
       transparent: true,
       opacity: 0.95,
@@ -184,10 +220,11 @@ export class RoadsView {
       depthWrite: false,
     });
     material.resolution.set(this.resolution.width, this.resolution.height);
-    this.focus = new LineSegments2(geometry, material);
-    this.focus.renderOrder = 10;
-    this.focus.frustumCulled = false;
-    this.group.add(this.focus);
+    const lines = new LineSegments2(geometry, material);
+    lines.renderOrder = 10;
+    lines.frustumCulled = false;
+    this.group.add(lines);
+    return lines;
   }
 
   setVisible(visible: boolean): void {
@@ -201,6 +238,7 @@ export class RoadsView {
 
   private disposeAll(): void {
     this.disposeFocus();
+    this.disposeRoute();
     if (this.all) {
       this.all.geometry.dispose();
       this.all.material.dispose();
@@ -216,6 +254,15 @@ export class RoadsView {
       this.focus.material.dispose();
       this.focus.removeFromParent();
       this.focus = null;
+    }
+  }
+
+  private disposeRoute(): void {
+    if (this.route) {
+      this.route.geometry.dispose();
+      this.route.material.dispose();
+      this.route.removeFromParent();
+      this.route = null;
     }
   }
 }
