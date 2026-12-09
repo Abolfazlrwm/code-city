@@ -46,7 +46,7 @@ try {
       return (
         city &&
         `${city.model.repo.owner}/${city.model.repo.name}` === name &&
-        document.querySelector('.summary-card .card-notes')?.textContent.includes('snapshot')
+        document.querySelector('.summary-card:not([hidden]) .card-title a')?.textContent === name
       );
     }, entry.fullName);
 
