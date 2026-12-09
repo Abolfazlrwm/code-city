@@ -13,3 +13,4 @@ Short architecture decision records (ADRs) for the choices that shape Code City.
 | [0007](adr/0007-visual-system.md)                   | One visual system: looks, light and quality         |
 | [0008](adr/0008-insights-health-and-tours.md)       | Insights, health signals and tours from evidence    |
 | [0009](adr/0009-sharing-and-discover.md)            | Passports, badges and Discover without a server     |
+| [0010](adr/0010-architecture-analysis.md)           | Architecture analysis with a provider seam for AI   |
