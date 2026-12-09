@@ -281,6 +281,7 @@ export const fa: StringTable = {
   'a11y.compare': 'دو شهر سه‌بعدی کنار هم: {left} و {right}.',
   'a11y.home':
     'خط آسمان متحرک سه‌بعدی. برای ساختن یک شهر، نام مخزنی را بالا بنویسید یا گالری را باز کنید.',
+  'sheet.label': 'جزئیات',
   'sheet.toggle': 'نمایش یا پنهان کردن جزئیات',
 
   'load.step': 'مرحلهٔ {current} از {total}',

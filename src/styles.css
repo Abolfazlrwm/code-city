@@ -596,7 +596,7 @@ a:focus-visible {
   font-size: 1.05rem;
 }
 
-.card-dialog {
+.dialog.card-dialog {
   width: min(760px, calc(100vw - 32px));
 }
 
@@ -1082,4 +1082,168 @@ a.button {
   font:
     600 0.8rem ui-monospace,
     monospace;
+}
+
+/* Match the map overlays to the real toolbar and replay controls in both directions. */
+.side-panel {
+  inset-block-start: calc(var(--topbar-height, 48px) + 8px);
+  max-height: calc(100% - var(--topbar-height, 48px) - var(--time-height, 0px) - 32px);
+  overflow: visible;
+}
+.panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.sheet-handle {
+  display: none;
+}
+.gallery-page {
+  padding-block-start: calc(var(--topbar-height, 52px) + 18px);
+}
+.recording-bar {
+  inset-block-start: calc(var(--topbar-height, 48px) + 8px);
+}
+.dialog {
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+}
+.dialog-actions {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 800px), (max-height: 540px) and (pointer: coarse) {
+  #app {
+    height: 100dvh;
+  }
+  .topbar {
+    display: grid;
+    grid-template-areas: 'brand quota' 'form form' 'actions actions';
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 5px 8px;
+    padding: max(6px, env(safe-area-inset-top)) 10px 6px;
+    background: var(--bg);
+  }
+  .topbar .brand {
+    grid-area: brand;
+  }
+  .topbar .rate-pill {
+    grid-area: quota;
+    justify-self: end;
+  }
+  .topbar .repo-form {
+    grid-area: form;
+    max-width: none;
+  }
+  .repo-input {
+    font-size: 16px;
+  }
+  .topbar-actions {
+    grid-area: actions;
+    margin: 0;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  .topbar .button {
+    min-height: 36px;
+    font-size: 0.86rem;
+    padding: 6px 10px;
+  }
+  .side-panel {
+    inset-block-start: auto;
+    inset-block-end: calc(max(6px, env(safe-area-inset-bottom)) + var(--time-height, 0px));
+    inset-inline: 8px;
+    width: auto;
+    max-height: min(
+      47dvh,
+      calc(100% - var(--topbar-height, 136px) - var(--time-height, 0px) - 18px)
+    );
+    background: var(--panel-solid);
+    border: 1px solid var(--panel-border);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+    gap: 0;
+  }
+  .sheet-handle {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-height: 42px;
+    padding: 8px 16px;
+    color: var(--text);
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    font: inherit;
+    font-weight: 650;
+    cursor: pointer;
+  }
+  .sheet-handle::after {
+    content: '▴';
+    color: var(--accent);
+  }
+  .sheet-handle[aria-expanded='true']::after {
+    content: '▾';
+  }
+  .sheet-handle:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+  .side-panel[data-open='false'] .panel-body {
+    display: none;
+  }
+  .side-panel .card {
+    border: 0;
+    border-block-start: 1px solid var(--panel-border);
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+  .time-bar {
+    inset-inline: 6px;
+    inset-block-end: max(2px, env(safe-area-inset-bottom));
+    padding: 8px 12px;
+    gap: 4px;
+  }
+  .time-controls {
+    gap: 4px 8px;
+  }
+  .time-controls .time-labels {
+    order: 1;
+    flex-basis: 100%;
+  }
+  .time-controls .button {
+    margin-inline-start: auto;
+  }
+  .time-controls .segment {
+    min-height: 32px;
+  }
+  .recording-bar {
+    max-width: calc(100% - 16px);
+    white-space: nowrap;
+  }
+  .rec-progress {
+    width: 15vw;
+  }
+  .gallery-page {
+    padding-inline: 10px;
+  }
+  .gallery-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr));
+  }
+  .gallery-card-body {
+    padding: 10px 12px;
+  }
+  .gallery-close,
+  .icon-button {
+    min-width: 36px;
+    min-height: 36px;
+  }
+  .tooltip {
+    max-width: min(270px, calc(100vw - 16px));
+  }
 }

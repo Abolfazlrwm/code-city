@@ -43,7 +43,9 @@ export class CameraRig {
   frame(center: Vector3, radius: number, animate = true): void {
     const { camera, controls, scene } = this.stage;
     const fov = (camera.fov * Math.PI) / 180;
-    const distance = (radius / Math.sin(fov / 2)) * 0.85;
+    // Portrait screens run out of horizontal field of view before vertical.
+    const halfFov = Math.min(fov / 2, Math.atan(Math.tan(fov / 2) * camera.aspect));
+    const distance = (radius / Math.sin(halfFov)) * 0.85;
     const direction = new Vector3(1, 0.9, 1.25).normalize();
     const position = center.clone().addScaledVector(direction, distance);
 

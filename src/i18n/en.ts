@@ -272,6 +272,7 @@ export const en = {
   'a11y.compare': 'Two 3D cities side by side: {left} and {right}.',
   'a11y.home':
     'An animated 3D skyline. Type a repository above or open the gallery to build a city.',
+  'sheet.label': 'Details',
   'sheet.toggle': 'Show or hide the details',
   'load.step': 'Step {current} of {total}',
 

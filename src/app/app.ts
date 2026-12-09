@@ -137,6 +137,8 @@ export class App {
   private readonly client: GitHubClient;
   /** Exposed for debugging and tests. */
   readonly scene: CityScene;
+  private readonly panel: HTMLElement;
+  private readonly panelToggle: HTMLButtonElement;
   private readonly status = new StatusCard();
   private readonly summary = new SummaryCard();
   private readonly compareCard = new CompareCard();
@@ -218,6 +220,31 @@ export class App {
     });
 
     const viewport = h('main', { class: 'viewport', id: 'viewport' });
+    this.panelToggle = h('button', {
+      class: 'sheet-handle',
+      attrs: { type: 'button', 'aria-controls': 'panel-body', 'aria-expanded': 'true' },
+      i18n: 'sheet.label',
+      i18nAttrs: { title: 'sheet.toggle' },
+      on: {
+        click: () => {
+          this.setPanelOpen(this.panel.dataset.open !== 'true');
+        },
+      },
+    });
+    this.panel = h(
+      'aside',
+      { class: 'side-panel', dataset: { open: 'true' } },
+      this.panelToggle,
+      h(
+        'div',
+        { class: 'panel-body', id: 'panel-body' },
+        this.status.element,
+        this.welcome.element,
+        this.selection.element,
+        this.summary.element,
+        this.compareCard.element,
+      ),
+    );
     root.replaceChildren(
       h(
         'header',
@@ -296,20 +323,12 @@ export class App {
               },
             },
           }),
-          this.rate.element,
         ),
+        this.rate.element,
       ),
       viewport,
       this.galleryPage.element,
-      h(
-        'aside',
-        { class: 'side-panel' },
-        this.welcome.element,
-        this.status.element,
-        this.summary.element,
-        this.compareCard.element,
-        this.selection.element,
-      ),
+      this.panel,
       this.timeBar.element,
       this.recordingBar.element,
       this.tokenDialog.element,
@@ -318,6 +337,16 @@ export class App {
       this.help.element,
     );
 
+    // Measure wrapped chrome instead of guessing its height (language, zoom, safe areas).
+    const chrome = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const key = entry.target === this.timeBar.element ? '--time-height' : '--topbar-height';
+        root.style.setProperty(key, `${entry.target.getBoundingClientRect().height}px`);
+      }
+    });
+    const header = root.querySelector('header');
+    if (header) chrome.observe(header);
+    chrome.observe(this.timeBar.element);
     this.scene = new CityScene(viewport);
     this.scene.onSelect = (instance, building) => {
       this.showSelection(this.cityOf(instance), building);
@@ -483,6 +512,8 @@ export class App {
       return;
     }
     if (this.galleryPage.visible) {
+      this.panel.hidden = false;
+      this.scene.stage.renderer.domElement.inert = false;
       this.galleryPage.hide();
       this.updateTitle();
     }
@@ -515,6 +546,11 @@ export class App {
     }
   }
 
+  private setPanelOpen(open: boolean): void {
+    this.panel.dataset.open = String(open);
+    this.panelToggle.setAttribute('aria-expanded', String(open));
+  }
+
   /** The start screen: the demo skyline and the welcome card. */
   private showHome(): void {
     this.currentLoad?.abort();
@@ -532,11 +568,14 @@ export class App {
     this.hideStatus();
     this.input.value = '';
     this.welcome.show();
+    this.setPanelOpen(true);
     this.updateTitle();
   }
 
   /** Show the gallery over whatever is on stage. */
   private openGallery(): void {
+    this.panel.hidden = true;
+    this.scene.stage.renderer.domElement.inert = true;
     this.welcome.hide();
     this.galleryPage.open();
     this.updateTitle();
@@ -631,10 +670,12 @@ export class App {
 
   private showProgress(message: string): void {
     this.statusError = null;
+    this.setPanelOpen(true);
     this.status.showProgress(message);
   }
 
   private showStatusError(render: () => void): void {
+    this.setPanelOpen(true);
     this.statusError = render;
     render();
   }
@@ -865,6 +906,7 @@ export class App {
 
   /** Single-city mode: one city with the full summary card. */
   private presentCity(city: LoadedCity): void {
+    this.setPanelOpen(false);
     this.compareCard.hide();
     const layout = this.layoutOf(city.model);
     city.instance = measure('codecity:scene', () =>
@@ -947,6 +989,7 @@ export class App {
 
   /** Compare mode: two cities side by side on one stage, with a comparison table. */
   private presentCompare(): void {
+    this.setPanelOpen(false);
     this.summary.hide();
     const placements = this.cities.map((city) => ({
       model: city.model,
@@ -1367,6 +1410,7 @@ export class App {
     }
     const { owner, name } = city.data.ref;
     const head = city.data.head.sha;
+    this.setPanelOpen(true);
     this.selection.show(
       {
         title: building.fileCount > 1 ? tn('summary.files', building.fileCount) : building.name,
