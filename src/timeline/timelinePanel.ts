@@ -1,7 +1,16 @@
 import './timeline.css';
 import type { CommitSummary } from '../github/types.ts';
-import { formatDate, formatNumber, t, textDirection, tn } from '../i18n/i18n.ts';
+import {
+  formatDate,
+  formatNumber,
+  formatRelativeTime,
+  joinList,
+  t,
+  textDirection,
+  tn,
+} from '../i18n/i18n.ts';
 import type { ActivityData } from '../model/activity.ts';
+import type { CityDiff } from '../model/cityDiff.ts';
 import { reducedMotion } from '../render/motion.ts';
 import { h, icon, replaceChildren } from '../ui/dom.ts';
 import type { Timeline, TimelineCommit } from './timeline.ts';
@@ -16,9 +25,25 @@ export interface TimelineCity {
   readonly exists: (path: string) => boolean;
 }
 
+/** The result of checking GitHub for news (see App.refreshCity). */
+export interface ChangeReport {
+  readonly checkedAt: number;
+  /** API requests the check used. */
+  readonly requests: number;
+  /** Null when the head commit had not moved. */
+  readonly diff: CityDiff | null;
+}
+
 export interface TimelineHost {
-  /** Light up these files (null: show the whole city again); `frame` flies the camera to them. */
-  light(paths: readonly string[] | null, frame: boolean): void;
+  /**
+   * Light up these files (null: show the whole city again); `frame` flies the
+   * camera to them; `links` are import links to draw on top of the roads.
+   */
+  light(
+    paths: readonly string[] | null,
+    frame: boolean,
+    links?: readonly (readonly [string, string])[],
+  ): void;
   selectFile(path: string): void;
   close(): void;
 }
@@ -44,6 +69,11 @@ export class TimelinePanel {
     class: 'timeline-detail',
     attrs: { 'aria-live': 'polite' },
   });
+  private readonly changes = h('div', {
+    class: 'timeline-changes',
+    attrs: { 'aria-live': 'polite' },
+  });
+  private report: ChangeReport | null = null;
   private readonly playButton: HTMLButtonElement;
   private readonly recentButton: HTMLButtonElement;
   private city: TimelineCity | null = null;
@@ -118,10 +148,18 @@ export class TimelinePanel {
           icon('close'),
         ),
       ),
+      this.changes,
       this.track,
       this.detail,
     );
+    this.changes.hidden = true;
     this.element.hidden = true;
+  }
+
+  /** Show what a refresh found (null hides the report). */
+  showChanges(report: ChangeReport | null): void {
+    this.report = report;
+    this.render();
   }
 
   get visible(): boolean {
@@ -159,6 +197,7 @@ export class TimelinePanel {
     const city = this.city;
     if (!timeline || !city) return;
     this.renderControls();
+    this.renderChanges();
     if (timeline.commits.length === 0 || timeline.sampled === 0) {
       this.summary.textContent = '';
       replaceChildren(this.track);
@@ -202,13 +241,69 @@ export class TimelinePanel {
     this.recentButton.setAttribute('aria-pressed', this.recentOn ? 'true' : 'false');
   }
 
+  private renderChanges(): void {
+    const report = this.report;
+    this.changes.hidden = report === null;
+    if (!report) return;
+    const requests = tn('refresh.requests', report.requests);
+    const diff = report.diff;
+    if (!diff) {
+      replaceChildren(
+        this.changes,
+        h('p', {
+          text: t('refresh.upToDate', {
+            when: formatRelativeTime(report.checkedAt, Date.now()),
+            requests,
+          }),
+        }),
+      );
+      return;
+    }
+    const parts = [
+      tn('refresh.commits', diff.newCommits.length),
+      diff.added.length > 0 ? tn('refresh.added', diff.added.length) : '',
+      diff.modified.length > 0 ? tn('refresh.modified', diff.modified.length) : '',
+      diff.removed.length > 0 ? tn('refresh.removed', diff.removed.length) : '',
+      diff.addedLinks.length + diff.removedLinks.length > 0
+        ? t('refresh.links', { added: diff.addedLinks.length, removed: diff.removedLinks.length })
+        : '',
+      requests,
+    ];
+    replaceChildren(
+      this.changes,
+      h('p', { text: t('refresh.changed', { summary: joinList(parts) }) }),
+      diff.beyondWindow ? h('p', { class: 'timeline-note', i18n: 'refresh.beyond' }) : null,
+      diff.added.length + diff.modified.length > 0
+        ? h('button', {
+            class: 'button ghost timeline-show',
+            i18n: 'refresh.show',
+            attrs: { type: 'button' },
+            on: {
+              click: () => {
+                this.stop();
+                this.selected = null;
+                this.setRecent(false, false);
+                const city = this.city;
+                const paths = [...diff.added, ...diff.modified].filter(
+                  (path) => city?.exists(path) === true,
+                );
+                this.host.light(paths, true, diff.addedLinks);
+                this.render();
+              },
+            },
+          })
+        : null,
+    );
+  }
+
   private tick(commit: TimelineCommit, maxFiles: number): HTMLElement {
     const sampled = commit.files !== null;
+    const fresh = this.report?.diff?.newCommits.some((item) => item.sha === commit.sha) === true;
     const size = commit.files === null ? 6 : 10 + 18 * Math.sqrt(commit.files.length / maxFiles);
     const selected = commit.sha === this.selected;
     const label = `${formatDate(commit.date)} · ${commit.message}`;
     return h('button', {
-      class: `timeline-tick${sampled ? '' : ' unsampled'}${commit.fix ? ' fix' : ''}`,
+      class: `timeline-tick${sampled ? '' : ' unsampled'}${commit.fix ? ' fix' : ''}${fresh ? ' new' : ''}`,
       attrs: {
         type: 'button',
         role: 'option',

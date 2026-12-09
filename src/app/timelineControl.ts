@@ -1,4 +1,4 @@
-import type { TimelineCity, TimelinePanel } from '../timeline/timelinePanel.ts';
+import type { ChangeReport, TimelineCity, TimelinePanel } from '../timeline/timelinePanel.ts';
 import type { CityInstance } from './cityInstance.ts';
 import type { CityScene } from './cityScene.ts';
 
@@ -58,7 +58,14 @@ export class TimelineControl {
     this.isOpen = false;
     this.generation++;
     this.panel?.hide();
+    this.panel?.showChanges(null);
     this.options.onToggle(false, restoreFocus);
+  }
+
+  /** Open the timeline with what a refresh found. */
+  async report(report: ChangeReport): Promise<void> {
+    if (!this.isOpen) await this.show();
+    this.panel?.showChanges(report);
   }
 
   /** New activity or language: redraw. */
@@ -77,11 +84,22 @@ export class TimelineControl {
     this.loading ??= import('../timeline/timelinePanel.ts').then(({ TimelinePanel: Panel }) => {
       const { scene } = this.options;
       const panel = new Panel({
-        light: (paths, frame) => {
+        light: (paths, frame, links = []) => {
           const current = this.options.target();
-          if (this.lit && this.lit !== current?.instance) scene.setSpotlight(this.lit, null);
+          if (this.lit && this.lit !== current?.instance) {
+            scene.setSpotlight(this.lit, null);
+            scene.setRoute(this.lit, null);
+          }
           if (!current) return;
           this.lit = current.instance;
+          const model = current.instance.model;
+          const edges: [number, number][] = [];
+          for (const [from, to] of links) {
+            const a = model.buildingForFile.get(from);
+            const b = model.buildingForFile.get(to);
+            if (a && b && a.id !== b.id) edges.push([a.id, b.id]);
+          }
+          scene.setRoute(current.instance, edges.length > 0 ? edges : null);
           if (paths === null) {
             scene.setSpotlight(current.instance, null);
             return;

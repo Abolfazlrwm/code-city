@@ -956,6 +956,27 @@ export const en = {
   'timeline.lit.other': '{count} of its files stand in the city and are lit.',
   'timeline.pick': 'Select a commit to light up the files it changed.',
   'shortcuts.timeline': 'Commit timeline',
+  'refresh.button': 'Refresh',
+  'refresh.buttonTitle':
+    'Check GitHub for new commits and show what changed (one request when nothing changed)',
+  'refresh.checking': 'Checking GitHub for new commits…',
+  'refresh.upToDate':
+    'Up to date: no new commits since this city was loaded. Checked {when} · {requests}.',
+  'refresh.changed': 'Since this city was loaded: {summary}.',
+  'refresh.commits.one': '{count} new commit',
+  'refresh.commits.other': '{count} new commits',
+  'refresh.added.one': '{count} file added',
+  'refresh.added.other': '{count} files added',
+  'refresh.modified.one': '{count} changed',
+  'refresh.modified.other': '{count} changed',
+  'refresh.removed.one': '{count} removed',
+  'refresh.removed.other': '{count} removed',
+  'refresh.links': '{added} new and {removed} removed import links',
+  'refresh.requests.one': '{count} API request',
+  'refresh.requests.other': '{count} API requests',
+  'refresh.beyond': 'More commits arrived than the latest 100 listed; the timeline shows those.',
+  'refresh.show': 'Show changes in the city',
+  'refresh.new': 'New since you loaded the city',
 } as const;
 
 export type StringKey = keyof typeof en;

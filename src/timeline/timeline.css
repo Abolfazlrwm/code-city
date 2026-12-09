@@ -100,6 +100,26 @@
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+.timeline-tick.new {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.timeline-changes {
+  margin: 0 16px 6px;
+  padding: 8px 10px;
+  border: 1px solid rgb(129 220 198 / 35%);
+  border-radius: 8px;
+  background: rgb(129 220 198 / 7%);
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+.timeline-changes p {
+  margin: 0;
+}
+.timeline-show {
+  margin-block-start: 6px;
+  padding: 4px 10px;
+  font-size: 0.76rem;
+}
 .timeline-detail {
   min-height: 0;
   overflow: auto;

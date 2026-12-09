@@ -1,6 +1,7 @@
 import type { CityAnalysis } from '../analysis/cityAnalysis.ts';
 import { applyExactLines, graphFromEdges, summarizeAnalysis } from '../analysis/cityAnalysis.ts';
 import { browserStorage, TieredCache } from '../github/cache.ts';
+import { fetchCommitPage } from '../github/api.ts';
 import { GitHubClient } from '../github/client.ts';
 import type { RepoRef } from '../github/repoRef.ts';
 import { formatRepo, parseRepoInput, repoKey } from '../github/repoRef.ts';
@@ -36,6 +37,8 @@ import { buildCityModel } from '../model/cityModel.ts';
 import type { HeightScale } from '../model/metrics.ts';
 import { HEIGHT_SCALES } from '../model/metrics.ts';
 import { buildTimeline, unionFiles } from '../model/timeline.ts';
+import { diffCities } from '../model/cityDiff.ts';
+import { growIn } from '../render/growIn.ts';
 import { buildingRows, fileUrl, historyUrl } from '../ui/buildingInfo.ts';
 import { CardDialog } from '../ui/cardDialog.ts';
 import { CompareCard } from '../ui/compareCard.ts';
@@ -207,6 +210,8 @@ export class App {
   private readonly explorer: ExplorerControl;
   private readonly quests: QuestControl;
   private readonly timeline: TimelineControl;
+  /** A refresh is checking GitHub or rebuilding the city. */
+  private refreshing = false;
   private readonly insightsCache = new WeakMap<
     LoadedCity,
     { deps: readonly unknown[]; value: CityInsights }
@@ -1165,7 +1170,10 @@ export class App {
   }
 
   /** Load one city, or two side by side, and enrich them in the background. */
-  private async loadCities(refs: readonly RepoRef[]): Promise<void> {
+  private async loadCities(
+    refs: readonly RepoRef[],
+    refresh?: { readonly earlierLines: ReadonlyMap<string, number> },
+  ): Promise<void> {
     this.currentLoad?.abort();
     this.exitTimeTravel(false);
     const controller = new AbortController();
@@ -1211,6 +1219,7 @@ export class App {
         this.presentCompare();
       } else if (this.cities[0]) {
         this.presentCity(this.cities[0]);
+        if (refresh) this.animateRefresh(this.cities[0], refresh.earlierLines);
       }
       this.hideStatus();
       this.updateTitle();
@@ -1409,6 +1418,18 @@ export class App {
             this.timeline.toggle();
           },
         },
+        ...(city.snapshotDate === null
+          ? [
+              {
+                id: 'refresh',
+                label: t('refresh.button'),
+                title: t('refresh.buttonTitle'),
+                onClick: () => {
+                  void this.refreshCity();
+                },
+              },
+            ]
+          : []),
         {
           id: 'compare',
           label: t('compare.button'),
@@ -1505,6 +1526,82 @@ export class App {
     if (!target) return null;
     const { repo, model, files, analysis, activity } = target.city;
     return { instance: target.instance, city: { repo, model, files, analysis, activity } };
+  }
+
+  /**
+   * Ask GitHub whether anything changed since the city was loaded. One
+   * request when nothing did (none with a token and an unchanged ETag);
+   * otherwise the city is rebuilt (unchanged trees and analyses come from the
+   * cache), new buildings rise, and the timeline reports what changed.
+   */
+  private async refreshCity(): Promise<void> {
+    const city = this.cities.length === 1 ? this.cities[0] : undefined;
+    // Gallery snapshots are frozen; their live version is one click away.
+    if (city?.snapshotDate !== null || this.refreshing || this.timeTravel) return;
+    this.refreshing = true;
+    this.summary.setActionBusy('refresh', true);
+    const before = {
+      head: city.data.head,
+      recentCommits: city.data.recentCommits,
+      files: city.data.tree.files,
+      analysis: city.analysis && !city.analysis.failed ? city.analysis : null,
+    };
+    const earlierLines = new Map(
+      city.model.buildings.filter((b) => b.atHead).map((b) => [b.path, b.lines]),
+    );
+    const requestsBefore = this.client.networkRequests;
+    this.client.revalidate();
+    try {
+      this.showProgress(() => t('refresh.checking'));
+      const page = await fetchCommitPage(this.client, city.data.ref, city.data.info.defaultBranch);
+      if (!this.cities.includes(city)) return;
+      const head = page.commits[0];
+      if (!head || head.sha === city.data.head.sha) {
+        this.hideStatus();
+        await this.timeline.report({
+          checkedAt: Date.now(),
+          requests: this.client.networkRequests - requestsBefore,
+          diff: null,
+        });
+        return;
+      }
+      await this.loadCities([city.data.ref], { earlierLines });
+      const next = this.cities.length === 1 ? this.cities[0] : undefined;
+      if (!next || next === city || next.data.ref.name !== city.data.ref.name) return;
+      const diff = diffCities(before, {
+        head: next.data.head,
+        recentCommits: next.data.recentCommits,
+        files: next.data.tree.files,
+        analysis: next.analysis && !next.analysis.failed ? next.analysis : null,
+      });
+      await this.timeline.report({
+        checkedAt: Date.now(),
+        requests: this.client.networkRequests - requestsBefore,
+        diff,
+      });
+    } catch (error) {
+      this.showStatusError(() => {
+        this.status.showError(describeError(error, this.errorContext()));
+      });
+    } finally {
+      this.refreshing = false;
+      this.summary.setActionBusy('refresh', false);
+    }
+  }
+
+  /** New buildings rise and changed ones resize, unless the visitor asked for less motion. */
+  private animateRefresh(city: LoadedCity, earlierLines: ReadonlyMap<string, number>): void {
+    const instance = city.instance;
+    if (!instance || reducedMotion()) return;
+    const count = city.model.buildings.length;
+    const lines = new Float32Array(count);
+    const presence = new Float32Array(count);
+    for (const building of city.model.buildings) {
+      const earlier = earlierLines.get(building.path);
+      lines[building.id] = earlier ?? 0;
+      presence[building.id] = building.atHead && earlier !== undefined ? 1 : 0;
+    }
+    growIn(this.scene.stage, instance.view, { lines, presence });
   }
 
   /** The commit timeline lights up today's city. */

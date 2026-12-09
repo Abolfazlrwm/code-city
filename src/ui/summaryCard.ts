@@ -30,6 +30,7 @@ const ACTION_ICONS: Record<string, IconName> = {
   architecture: 'network',
   quests: 'spark',
   timeline: 'commit',
+  refresh: 'pulse',
 };
 
 const LAUNCH_CLASSES: Record<string, string> = {
