@@ -40,6 +40,7 @@ export class Stage {
 
   private readonly container: HTMLElement;
   private readonly frameCallbacks = new Set<FrameCallback>();
+  private readonly resizeCallbacks = new Set<(width: number, height: number) => void>();
   private readonly resizeObserver: ResizeObserver;
   private dirty = true;
   private lastTime = -1;
@@ -121,12 +122,31 @@ export class Stage {
     };
   }
 
+  /** Register a callback for canvas size changes (CSS pixels); called immediately too. */
+  onResize(callback: (width: number, height: number) => void): () => void {
+    this.resizeCallbacks.add(callback);
+    callback(this.width, this.height);
+    return () => {
+      this.resizeCallbacks.delete(callback);
+    };
+  }
+
+  get width(): number {
+    return Math.max(1, this.container.clientWidth);
+  }
+
+  get height(): number {
+    return Math.max(1, this.container.clientHeight);
+  }
+
   resize(): void {
-    const width = Math.max(1, this.container.clientWidth);
-    const height = Math.max(1, this.container.clientHeight);
+    const { width, height } = this;
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
+    for (const callback of this.resizeCallbacks) {
+      callback(width, height);
+    }
     this.dirty = true;
   }
 
