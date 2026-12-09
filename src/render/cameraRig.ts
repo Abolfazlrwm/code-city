@@ -1,4 +1,4 @@
-import { Fog, Vector3 } from 'three';
+import { Fog, MathUtils, Spherical, Vector3 } from 'three';
 import type { Box3Like } from './cityView.ts';
 import type { Stage } from './stage.ts';
 
@@ -74,6 +74,33 @@ export class CameraRig {
     direction.y = Math.max(direction.y, 0.35);
     direction.normalize();
     this.flyTo(center.clone().addScaledVector(direction, distance), center, 0.9);
+  }
+
+  /**
+   * Keyboard camera control: turn around the target by `azimuth` radians,
+   * tilt by `polar` radians and scale the distance by `zoom`, within the
+   * orbit controls' limits.
+   */
+  nudge(azimuth: number, polar: number, zoom = 1): void {
+    const { camera, controls } = this.stage;
+    this.flight = null;
+    this.stage.stopInertia();
+    const offset = camera.position.clone().sub(controls.target);
+    const spherical = new Spherical().setFromVector3(offset);
+    spherical.theta += azimuth;
+    spherical.phi = MathUtils.clamp(
+      spherical.phi + polar,
+      Math.max(0.05, controls.minPolarAngle),
+      Math.min(Math.PI - 0.05, controls.maxPolarAngle),
+    );
+    spherical.radius = MathUtils.clamp(
+      spherical.radius * zoom,
+      controls.minDistance,
+      controls.maxDistance,
+    );
+    camera.position.copy(controls.target).add(offset.setFromSpherical(spherical));
+    controls.update();
+    this.stage.requestRender();
   }
 
   private flyTo(position: Vector3, target: Vector3, duration: number): void {

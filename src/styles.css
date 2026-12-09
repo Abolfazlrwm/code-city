@@ -1052,3 +1052,34 @@ a.button {
     transform: none;
   }
 }
+
+.stage-canvas:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+}
+.shortcuts-table {
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+.shortcuts-table th,
+.shortcuts-table td {
+  padding: 5px 0;
+  border-block-end: 1px solid var(--panel-border);
+  text-align: start;
+}
+.shortcuts-table td {
+  padding-inline-start: 16px;
+}
+.shortcuts-table kbd {
+  display: inline-block;
+  min-width: 1.6em;
+  text-align: center;
+  margin-inline-end: 2px;
+  padding: 2px 4px;
+  border: 1px solid var(--panel-border);
+  border-radius: 4px;
+  background: #222d47;
+  font:
+    600 0.8rem ui-monospace,
+    monospace;
+}

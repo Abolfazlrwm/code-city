@@ -21,6 +21,7 @@ import { NO_CI, weatherFor } from '../model/ci.ts';
 import type { Building, CityModel } from '../model/cityModel.ts';
 import { buildCityModel, DEFAULT_MAX_BUILDINGS } from '../model/cityModel.ts';
 import type { HeightScale } from '../model/metrics.ts';
+import { HEIGHT_SCALES } from '../model/metrics.ts';
 import { buildTimeline, unionFiles } from '../model/timeline.ts';
 import { canvasToPng, drawCityCard, exportFileName } from '../export/cityCard.ts';
 import { browserVideoFormat, recordOrbit } from '../export/recorder.ts';
@@ -36,6 +37,8 @@ import { describeError, InvalidInputError } from '../ui/errorMessages.ts';
 import { RateIndicator } from '../ui/rateIndicator.ts';
 import { RecordingBar } from '../ui/recordingBar.ts';
 import { SelectionCard } from '../ui/selectionCard.ts';
+import { ShortcutsDialog } from '../ui/shortcutsDialog.ts';
+import { shortcutFor } from './shortcuts.ts';
 import { StatusCard } from '../ui/statusCard.ts';
 import { SummaryCard } from '../ui/summaryCard.ts';
 import { TimeBar } from '../ui/timeBar.ts';
@@ -143,6 +146,8 @@ export class App {
   private readonly compareDialog = new CompareDialog();
   private readonly cardDialog = new CardDialog();
   private readonly recordingBar = new RecordingBar();
+  private readonly help = new ShortcutsDialog();
+  private pendingHistory: LoadedCity | null = null;
   private readonly gallery = new GalleryLoader(import.meta.env.BASE_URL);
   private readonly galleryPage: GalleryPage;
   private readonly welcome = new WelcomeCard();
@@ -280,6 +285,17 @@ export class App {
               },
             },
           }),
+          h('button', {
+            class: 'button ghost help-button',
+            text: '?',
+            attrs: { type: 'button', 'aria-haspopup': 'dialog', 'aria-keyshortcuts': '?' },
+            i18nAttrs: { title: 'shortcuts.button', 'aria-label': 'shortcuts.button' },
+            on: {
+              click: () => {
+                this.help.open();
+              },
+            },
+          }),
           this.rate.element,
         ),
       ),
@@ -299,6 +315,7 @@ export class App {
       this.tokenDialog.element,
       this.compareDialog.element,
       this.cardDialog.element,
+      this.help.element,
     );
 
     this.scene = new CityScene(viewport);
@@ -317,14 +334,7 @@ export class App {
       this.applyRoute();
     });
     window.addEventListener('keydown', (event) => {
-      if (event.key !== 'Escape' || this.tokenDialog.element.open) {
-        return;
-      }
-      if (this.galleryPage.visible) {
-        this.closeGallery();
-      } else {
-        this.scene.select(null, null);
-      }
+      this.handleKey(event);
     });
     void this.refreshQuota();
     this.gallery.loadIndex().then(
@@ -336,6 +346,113 @@ export class App {
       },
     );
     this.applyRoute();
+  }
+
+  private handleKey(event: KeyboardEvent): void {
+    if (event.isComposing || event.defaultPrevented) return;
+    const target = event.target instanceof HTMLElement ? event.target : null;
+    const action = shortcutFor({
+      key: event.key,
+      code: event.code,
+      shiftKey: event.shiftKey,
+      ctrlKey: event.ctrlKey,
+      altKey: event.altKey,
+      metaKey: event.metaKey,
+      typing:
+        !!target?.matches('input:not([type=range]), textarea, select') ||
+        target?.isContentEditable === true,
+      onControl: !!target?.closest('a, button, input, textarea, select, summary'),
+      dialogOpen: document.querySelector('dialog[open]') !== null,
+    });
+    if (!action) return;
+    if (this.recording) {
+      if (action === 'escape') this.recording.abort();
+      return;
+    }
+    if (
+      event.repeat &&
+      !['orbit-left', 'orbit-right', 'tilt-up', 'tilt-down', 'zoom-in', 'zoom-out'].includes(action)
+    )
+      return;
+    if (
+      this.galleryPage.visible &&
+      !['gallery', 'escape', 'search', 'help', 'language'].includes(action)
+    )
+      return;
+    const [city] = this.cities;
+    switch (action) {
+      case 'search':
+        this.input.focus();
+        this.input.select();
+        break;
+      case 'escape':
+        if (this.galleryPage.visible) this.closeGallery();
+        else if (target === this.input) this.scene.stage.renderer.domElement.focus();
+        else this.scene.select(null, null);
+        break;
+      case 'gallery':
+        if (this.galleryPage.visible) this.closeGallery();
+        else window.location.hash = '#/gallery';
+        break;
+      case 'language':
+        this.switchLocale();
+        break;
+      case 'help':
+        this.help.open();
+        break;
+      case 'reset':
+        this.scene.resetCamera();
+        break;
+      case 'orbit-left':
+        this.scene.rig.nudge(-0.12, 0);
+        break;
+      case 'orbit-right':
+        this.scene.rig.nudge(0.12, 0);
+        break;
+      case 'tilt-up':
+        this.scene.rig.nudge(0, -0.08);
+        break;
+      case 'tilt-down':
+        this.scene.rig.nudge(0, 0.08);
+        break;
+      case 'zoom-in':
+        this.scene.rig.nudge(0, 0, 0.88);
+        break;
+      case 'zoom-out':
+        this.scene.rig.nudge(0, 0, 1 / 0.88);
+        break;
+      case 'time':
+        if (this.timeTravel) this.exitTimeTravel();
+        else void this.startTimeTravel();
+        break;
+      case 'play':
+        if (!this.timeTravel) return;
+        this.timeTravel.togglePlay();
+        break;
+      case 'step-back':
+      case 'step-forward':
+        if (!this.timeTravel) return;
+        this.timeTravel.step(action === 'step-back' ? -1 : 1);
+        break;
+      case 'roads':
+      case 'life':
+      case 'height':
+        if (!city) return;
+        if (action === 'roads') {
+          this.preferences.roads = !this.preferences.roads;
+          this.scene.setRoadsVisible(this.preferences.roads);
+        } else if (action === 'life') {
+          this.preferences.life = !this.preferences.life;
+          this.scene.setLifeEffects(this.preferences.life);
+        } else {
+          const index = HEIGHT_SCALES.indexOf(this.preferences.heightScale);
+          this.setHeightScale(HEIGHT_SCALES[(index + 1) % HEIGHT_SCALES.length] ?? 'sqrt');
+        }
+        if (action !== 'height') savePreferences(this.preferences);
+        if (this.cities.length === 1) this.showSummary(city);
+        break;
+    }
+    event.preventDefault();
   }
 
   private async refreshQuota(): Promise<void> {
@@ -1127,7 +1244,7 @@ export class App {
   /** Load sampled history, rebuild the city over every file that ever existed and play it. */
   private async startTimeTravel(): Promise<void> {
     const city = this.cities.length === 1 ? this.cities[0] : undefined;
-    if (!city || this.timeTravel) {
+    if (!city || this.timeTravel || this.pendingHistory === city) {
       return;
     }
     // History already loaded (or stored in a gallery snapshot) needs no quota.
@@ -1150,6 +1267,7 @@ export class App {
       });
       return;
     }
+    this.pendingHistory = city;
     this.summary.setActionBusy('time', true);
     try {
       const history =
@@ -1211,7 +1329,10 @@ export class App {
         this.status.showError(describeError(error, this.errorContext()));
       });
     } finally {
-      this.summary.setActionBusy('time', false);
+      if (this.pendingHistory === city) {
+        this.pendingHistory = null;
+        this.summary.setActionBusy('time', false);
+      }
     }
   }
 
