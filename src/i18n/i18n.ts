@@ -5,7 +5,13 @@ export type Locale = 'en';
 export type Params = Readonly<Record<string, string | number>>;
 
 const tables: Record<Locale, StringTable> = { en };
+const directions: Record<Locale, 'ltr' | 'rtl'> = { en: 'ltr' };
 let current: Locale = 'en';
+
+/** Writing direction of the current locale. */
+export function textDirection(): 'ltr' | 'rtl' {
+  return directions[current];
+}
 
 export function getLocale(): Locale {
   return current;
