@@ -6,7 +6,13 @@
 
 <!-- The demo GIF (assets/demo.gif) is recorded separately and will be added soon. -->
 
-**Live demo:** https://abolfazlrwm.github.io/code-city/
+**[Live demo](https://abolfazlrwm.github.io/code-city/)** ·
+**[Gallery (no API requests)](https://abolfazlrwm.github.io/code-city/#/gallery)** ·
+**[Try Express](https://abolfazlrwm.github.io/code-city/#/gallery/expressjs/express)** ·
+[Releases](https://github.com/Abolfazlrwm/code-city/releases)
+
+**شهر کد:** نام یک مخزن عمومی گیت‌هاب را وارد کنید یا یکی از شهرهای آمادهٔ گالری را باز کنید.
+با دکمهٔ **فارسی** زبان را عوض کنید؛ شهر، دوربین و توکنِ درون حافظه حفظ می‌شوند.
 
 [![CI](https://github.com/Abolfazlrwm/code-city/actions/workflows/ci.yml/badge.svg)](https://github.com/Abolfazlrwm/code-city/actions/workflows/ci.yml)
 [![Deploy](https://github.com/Abolfazlrwm/code-city/actions/workflows/deploy.yml/badge.svg)](https://github.com/Abolfazlrwm/code-city/actions/workflows/deploy.yml)
@@ -20,7 +26,7 @@ GitHub REST API.
 
 ## Features
 
-Code City is being built in public, phase by phase (see the [roadmap](#roadmap)).
+Available in **v1.0**:
 
 - [x] Paste `owner/name`, any github.com URL (deep links are fine) or an SSH remote
 - [x] Repository summary: file count, Linguist-colored language breakdown, stars
@@ -53,16 +59,18 @@ Code City is being built in public, phase by phase (see the [roadmap](#roadmap))
 - [x] Gallery: six famous repositories (express, flask, gin, redis, vite and react) frozen into
       static JSON snapshots — they open instantly with **zero** API requests, time travel
       included, so the demo works even when the hourly quota is gone (`#/gallery`)
-- [ ] Persian + English UI, mobile layout, keyboard shortcuts
+- [x] English and Persian UI, live language switching, RTL, Persian digits and dates
+- [x] Mobile details sheet; keyboard camera, replay controls and path-based file finder;
+      localized loading/errors, reduced-motion support and WebGL troubleshooting
 
 ## Run locally
 
-Requirements: Node.js 22.12+ (CI uses Node 24) and npm.
+Use **Node.js 24 LTS** and npm (the version tested by CI), and a browser with WebGL 2 enabled.
 
 ```bash
 git clone https://github.com/Abolfazlrwm/code-city.git
 cd code-city
-npm install
+npm ci
 npm run dev        # http://localhost:5173
 ```
 
@@ -89,6 +97,44 @@ export GITHUB_TOKEN=$(gh auth token)      # PowerShell: $env:GITHUB_TOKEN = gh a
 npm run snapshot -- expressjs/express pallets/flask
 npm run snapshot                          # only rebuild public/gallery/index.json
 ```
+
+## Controls
+
+Drag to orbit, scroll or pinch to zoom. Hover a building to read its path and last known change;
+click/tap to focus. On a phone, **Details** opens the sheet without leaving the map. **Find a file**
+provides a searchable keyboard alternative to picking buildings with a pointer.
+
+| Keys                         | Action                                                              |
+| ---------------------------- | ------------------------------------------------------------------- |
+| `/` · `F` · `G`              | Focus the repository input · find a file · open/close the gallery   |
+| Arrow keys · `+` / `-` · `R` | Orbit/tilt · zoom · reset to the overview                           |
+| `T` · `Space` · `[` / `]`    | Enter/leave time travel · play/pause · step between sampled commits |
+| `D` · `W` · `H`              | Toggle roads · toggle weather/fire effects · cycle height scale     |
+| `L` · `?` · `Esc`            | Switch language · list shortcuts · close/deselect                   |
+
+Letter shortcuts leave text entry alone; buttons, sliders and dialogs keep their native keys.
+With reduced motion enabled, the home skyline is still and history starts paused.
+
+## Record the demo GIF
+
+1. Open the [Express gallery city](https://abolfazlrwm.github.io/code-city/#/gallery/expressjs/express)
+   in desktop Chrome or Edge. No token is needed. Press **R** outside the input to frame the city;
+   turn roads or effects off if you want a quieter shot.
+2. In the project folder, create `.artifacts` and `assets` if needed. Click **Record video**,
+   let the camera complete its ten-second turn, then use **Download WEBM** in the preview. Use
+   **Save link as…** to save the clip as `.artifacts/demo.webm`. Only the 3D canvas is recorded,
+   not the surrounding controls. If the browser records MP4, use that extension instead.
+3. With [FFmpeg](https://ffmpeg.org/download.html#build-windows) on your PATH, run this in
+   PowerShell from the project folder. It makes a 720-pixel-wide looping GIF at 12 frames/s,
+   using a palette generated from the clip:
+
+   ```powershell
+   New-Item -ItemType Directory -Force -Path assets | Out-Null
+   ffmpeg -i .artifacts/demo.webm -filter_complex "[0:v]fps=12,scale=720:-1:flags=lanczos,split[a][b];[a]palettegen[p];[b][p]paletteuse" -loop 0 assets/demo.gif
+   ```
+
+4. Open `assets/demo.gif` to check it, then commit that file when ready. The README already
+   references it. The recording stays in the ignored `.artifacts` folder.
 
 ## Architecture
 
@@ -125,15 +171,20 @@ where it stands, and the view only draws. Design decisions are recorded in [`doc
 
 - Measured on `golang/go` (16,771 files): building the model takes ~100 ms, the layout ~80 ms and
   the scene ~90 ms on a desktop browser. Open DevTools → Performance to see the `codecity:*` marks.
-- The whole city is drawn with two instanced draw calls; idle cities render **no** frames.
+- Buildings and district platforms use two instanced draws. Roads and optional effects add a
+  bounded number of draws. When nothing is moving or dirty, the stage does not redraw.
 - Picking uses a ground-plane grid instead of testing every instance per pointer move.
 - More than 30,000 buildings (12,000 on touch devices) are capped by merging each folder's
-  smallest files into a block.
+  smallest files into a block. When there are more leaf folders than lots, parent folders share blocks.
 - Windows, cracks and burning floors are procedural (a fragment shader), so they cost screen pixels
   rather than geometry, and they fade to an average at a distance instead of shimmering.
 - Rain, flames and stars animate on the GPU; the render loop only runs continuously while
   something moves (storm, clouds, fire) and everything is frozen for `prefers-reduced-motion`.
-- All dependency roads are a single draw call; at most 12,000 are drawn.
+- The background road network uses one draw call and a fixed vertex buffer, capped at 12,000
+  edges. Zoom changes its draw range, not its topology. In a local headless Chrome check with
+  12,000 synthetic files and 12,000 edges, the overview drew 900 roads in a six-draw scene;
+  zooming in revealed over 9,000 roads. Selection still uses the full resolved graph.
+  This is a draw-count check, not a frame-rate guarantee for every GPU.
 - Gallery snapshots store each path once, front-coded: the biggest one (React: 7,300 files and
   5,700 roads) is 1 MB, about 340 KB gzipped, and opens in about 1.5 s from a cold page load.
 
@@ -149,8 +200,10 @@ where it stands, and the view only draws. Design decisions are recorded in [`doc
 - Commit activity is a sample: the last 100 commits are compared as a whole, and only the newest
   few (plus some bug-fix commits) are inspected file by file — 6 + 3 anonymously, 20 + 15 with a
   token. "Last change" is stated as a bound when a file was not in the sample.
-- Import extraction is regex-based: unusual syntax can hide an import (a missing road, never a
-  wrong one). Repositories with more than 600 eligible source files get roads for a sample.
+- Import extraction and resolution are heuristics: dynamic imports, custom aliases, generated
+  code and similarly named modules can produce missing or extra roads. Repositories with more
+  than 600 eligible source files get roads for a sample. Exact counts are physical source lines
+  (including comments and blanks); other heights use byte-size estimates.
 - Time travel samples 8 moments of history anonymously (24 with a token) and interpolates in
   between, so short-lived files that came and went between two samples never appear.
 - Compare mode samples half the usual commit activity per city so both fit the quota; time travel
@@ -159,26 +212,31 @@ where it stands, and the view only draws. Design decisions are recorded in [`doc
   cannot seek in them; Safari records MP4 instead.
 - Gallery cities are frozen on the date shown on their card; "Build it live" loads today's
   version from GitHub (with the usual API cost).
-- City life is approximate by design: "abandoned" means identical to the tree from the first day
-  of the month a year ago; ruins cover files deleted since then (or during time travel); fires
+- City life is approximate by design: "abandoned" means the blob matches the year-old tree
+  probe (relative to the loaded head), not proof it was never changed and reverted; ruins cover files deleted since then (or during time travel); fires
   need two sampled bug-fix commits ("fix"/"bug" in the message); the weather reflects the head
   commit's checks, falling back to the latest workflow runs on the branch.
 
 ## Roadmap
 
-1. Scaffold (Vite, TypeScript, Three.js, lint/test/CI)
-2. GitHub client with caching and rate-limit handling
-3. City layout and rendering
-4. Dependency roads and glowing windows from commit activity
-5. Time travel through the commit history
-6. City life: weather from CI, fires, abandoned buildings and ruins
-7. Compare mode, shareable City card PNG and WebM export
-8. Gallery of precomputed famous repositories
-9. Polish: loading/error states, mobile, shortcuts, accessibility, Persian + English UI
+| Shipped | Milestone                                                                       |
+| ------- | ------------------------------------------------------------------------------- |
+| v0.1.0  | Scaffold and public GitHub client                                               |
+| v0.2.0  | Treemap, picking, dependency roads and activity windows                         |
+| v0.3.0  | Sampled time travel                                                             |
+| v0.4.0  | City life, twin cities, City card and video export                              |
+| v1.0.0  | Static gallery, English/Persian, keyboard and mobile controls, performance pass |
+
+Possible next steps: additional import resolvers and more gallery snapshots. Private-repository
+support and a hosted token proxy are deliberately out of scope.
 
 ## Contributing
 
-Issues and pull requests are welcome. Please run `npm run check` before opening a PR.
+For a bug report, include a **public** repository or gallery link, browser version, and what you
+expected. Never include a token. For a change, add a focused Vitest regression test where
+applicable, use a Conventional Commit, and run `npm run check` before opening the pull request.
+Keep generated build output out of git; gallery snapshots are the intentional exception for data,
+not a deployment artifact.
 
 ## License
 
