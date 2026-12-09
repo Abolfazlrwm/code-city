@@ -1,17 +1,24 @@
 import { MeshStandardMaterial } from 'three';
 
-/** Uniforms shared with the injected window shader. */
-export interface WindowUniforms {
+/** Uniforms shared with the injected building shader. */
+export interface BuildingUniforms {
   readonly uWindowIntensity: { value: number };
+  /** Seconds, drives fire flicker. Frozen when the user prefers reduced motion. */
+  readonly uTime: { value: number };
 }
 
 const VERTEX_DECLARATIONS = /* glsl */ `
 attribute float aGlow;
 attribute float aSeed;
+attribute float aDecay;
+attribute float aFire;
 varying vec3 vFacadePos;
 varying vec3 vFacadeNormal;
 varying float vGlow;
 varying float vSeed;
+varying float vDecay;
+varying float vFire;
+varying float vHeight;
 `;
 
 const VERTEX_BODY = /* glsl */ `
@@ -28,14 +35,21 @@ vFacadePos = position * ccScale;
 vFacadeNormal = normal;
 vGlow = aGlow;
 vSeed = aSeed;
+vDecay = aDecay;
+vFire = aFire;
+vHeight = ccScale.y;
 `;
 
 const FRAGMENT_DECLARATIONS = /* glsl */ `
 uniform float uWindowIntensity;
+uniform float uTime;
 varying vec3 vFacadePos;
 varying vec3 vFacadeNormal;
 varying float vGlow;
 varying float vSeed;
+varying float vDecay;
+varying float vFire;
+varying float vHeight;
 
 // Hash without sine (Dave Hoskins), stable on mobile GPUs.
 float ccHash(vec2 p) {
@@ -43,17 +57,44 @@ float ccHash(vec2 p) {
   p3 += dot(p3, p3.yzx + 33.33);
   return fract((p3.x + p3.y) * p3.z);
 }
+
+// Thin wandering lines in a few random patches: cheap procedural cracks.
+float ccCracks(vec2 p, float seed) {
+  vec2 q = p * 0.45 + seed * 17.0;
+  float n = sin(q.x * 2.7 + sin(q.y * 1.9) * 2.2) * 0.6
+          + sin(q.y * 3.9 + sin(q.x * 1.1 + seed * 5.0) * 1.8) * 0.4;
+  float line = 1.0 - smoothstep(0.0, 0.05, abs(n));
+  float patchMask = step(0.45, ccHash(floor(q * 0.35) + seed));
+  return line * patchMask;
+}
 `;
 
 const FRAGMENT_BODY = /* glsl */ `
 #include <emissivemap_fragment>
 {
+  bool facesX = abs(vFacadeNormal.x) > 0.5;
+  bool isRoof = abs(vFacadeNormal.y) > 0.5;
+  float along = facesX ? vFacadePos.z : vFacadePos.x;
+  vec2 facade = isRoof ? vFacadePos.xz : vec2(along, vFacadePos.y);
+
   // Soft contact shadow: the first few units of every facade are darker.
   diffuseColor.rgb *= mix(0.62, 1.0, smoothstep(0.0, 5.0, vFacadePos.y));
 
-  if (vGlow >= 0.0 && abs(vFacadeNormal.y) < 0.5) {
-    bool facesX = abs(vFacadeNormal.x) > 0.5;
-    float along = facesX ? vFacadePos.z : vFacadePos.x;
+  // Abandoned buildings: dusty and desaturated, with cracks and moss at street level.
+  if (vDecay > 0.0) {
+    float gray = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(gray) * vec3(0.92, 0.85, 0.74), 0.5 * vDecay);
+    vec2 crackScale = fwidth(facade);
+    float crackDetail = 1.0 - smoothstep(0.4, 1.2, max(crackScale.x, crackScale.y));
+    diffuseColor.rgb *= 1.0 - 0.8 * ccCracks(facade, vSeed) * vDecay * crackDetail;
+    if (!isRoof) {
+      float moss = (1.0 - smoothstep(0.0, 2.6, vFacadePos.y))
+        * step(0.35, ccHash(floor(facade * 1.6) + vSeed * 9.0));
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.28, 0.14), 0.55 * moss * vDecay);
+    }
+  }
+
+  if (vGlow >= 0.0 && !isRoof) {
     vec2 cell = vec2(along / 1.05, (vFacadePos.y - 0.4) / 1.4);
     vec2 id = floor(cell);
     vec2 f = fract(cell);
@@ -69,24 +110,33 @@ const FRAGMENT_BODY = /* glsl */ `
 
     vec3 lamp = mix(vec3(1.0, 0.66, 0.3), vec3(1.0, 0.84, 0.52), ccHash(id + vSeed));
     totalEmissiveRadiance += lamp * windows * uWindowIntensity;
-    diffuseColor.rgb *= 1.0 - 0.35 * frame * (1.0 - lit) * (1.0 - lod);
+    diffuseColor.rgb *= 1.0 - (0.35 + 0.3 * vDecay) * frame * (1.0 - lit) * (1.0 - lod);
+  }
+
+  // Bug-fix hotspots burn: the top floors glow and flicker.
+  if (vFire > 0.0) {
+    float band = isRoof ? 1.0 : smoothstep(vHeight - 4.0, vHeight, vFacadePos.y);
+    float flicker = 0.7 + 0.3 * sin(uTime * 9.0 + vSeed * 40.0) * sin(uTime * 5.3 + vSeed * 13.0);
+    totalEmissiveRadiance += vec3(1.0, 0.36, 0.07) * vFire * band * flicker * 1.5;
   }
 }
 `;
 
 /**
- * Building material: standard PBR shading plus procedural windows. Each
- * instance carries `aGlow` (share of lit windows, negative for no windows) and
- * `aSeed` (pattern variation).
+ * Building material: standard PBR shading plus procedural windows, decay and
+ * fire. Each instance carries `aGlow` (share of lit windows, negative for no
+ * windows), `aSeed` (pattern variation), `aDecay` (0–1, abandoned look) and
+ * `aFire` (0–1, burning top floors).
  */
 export function createBuildingMaterial(): {
   material: MeshStandardMaterial;
-  uniforms: WindowUniforms;
+  uniforms: BuildingUniforms;
 } {
-  const uniforms: WindowUniforms = { uWindowIntensity: { value: 1.05 } };
+  const uniforms: BuildingUniforms = { uWindowIntensity: { value: 1.05 }, uTime: { value: 0 } };
   const material = new MeshStandardMaterial({ roughness: 0.72, metalness: 0.08 });
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uWindowIntensity = uniforms.uWindowIntensity;
+    shader.uniforms.uTime = uniforms.uTime;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${VERTEX_DECLARATIONS}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${VERTEX_BODY}`);
@@ -94,6 +144,6 @@ export function createBuildingMaterial(): {
       .replace('#include <common>', `#include <common>\n${FRAGMENT_DECLARATIONS}`)
       .replace('#include <emissivemap_fragment>', FRAGMENT_BODY);
   };
-  material.customProgramCacheKey = () => 'codecity-building-windows-v1';
+  material.customProgramCacheKey = () => 'codecity-building-v2';
   return { material, uniforms };
 }

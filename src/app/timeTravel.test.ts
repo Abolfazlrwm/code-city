@@ -22,6 +22,7 @@ const timeline: Timeline = {
   snapshotCount: 3,
   buildingCount: 1,
   lines: new Float32Array([10, 20, 30]),
+  firstSeen: new Int32Array([0]),
 };
 
 function harness() {

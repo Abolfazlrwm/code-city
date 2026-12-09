@@ -20,6 +20,8 @@ export interface Timeline {
   readonly buildingCount: number;
   /** lines[building * snapshotCount + k]; -1 when the building did not exist then. */
   readonly lines: Float32Array;
+  /** First snapshot in which each building exists (-1: never). */
+  readonly firstSeen: Int32Array;
 }
 
 /**
@@ -93,6 +95,16 @@ export function buildTimeline(
     }
   }
 
+  const firstSeen = new Int32Array(buildingCount).fill(-1);
+  for (let b = 0; b < buildingCount; b++) {
+    for (let k = 0; k < count; k++) {
+      if ((lines[b * count + k] ?? -1) >= 0) {
+        firstSeen[b] = k;
+        break;
+      }
+    }
+  }
+
   return {
     times: snapshots.map((snapshot) => snapshot.date),
     commits: snapshots.map((snapshot) => snapshot.commit),
@@ -100,6 +112,7 @@ export function buildTimeline(
     snapshotCount: count,
     buildingCount,
     lines,
+    firstSeen,
   };
 }
 
@@ -122,13 +135,15 @@ function smoothstep(t: number): number {
 /**
  * Interpolated state of every building at `time`: `lines` holds the line
  * count to draw and `presence` (0–1) scales the building so new files rise
- * from the ground and deleted ones sink into it.
+ * from the ground and deleted ones sink into it. When `ruined` is given it
+ * marks buildings that existed earlier but are gone at `time` (rubble).
  */
 export function writeStateAt(
   timeline: Timeline,
   time: number,
   lines: Float32Array,
   presence: Float32Array,
+  ruined?: Uint8Array,
 ): void {
   const { snapshotCount: count, times } = timeline;
   const k = snapshotIndexAt(timeline, time);
@@ -145,6 +160,10 @@ export function writeStateAt(
     const from = a >= 0 ? a : z;
     const to = z >= 0 ? z : a;
     lines[b] = Math.max(0, from + (to - from) * t);
+    if (ruined) {
+      const seen = timeline.firstSeen[b] ?? -1;
+      ruined[b] = (presence[b] ?? 0) < 0.002 && seen >= 0 && seen <= k ? 1 : 0;
+    }
   }
 }
 

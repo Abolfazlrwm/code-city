@@ -18,6 +18,7 @@ export class TimeTravel {
   private readonly bar: TimeBar;
   private readonly lines: Float32Array;
   private readonly presence: Float32Array;
+  private readonly ruined: Uint8Array;
   private readonly stopFrames: () => void;
   private time: number;
   private playing = false;
@@ -30,6 +31,7 @@ export class TimeTravel {
     this.bar = bar;
     this.lines = new Float32Array(timeline.buildingCount);
     this.presence = new Float32Array(timeline.buildingCount);
+    this.ruined = new Uint8Array(timeline.buildingCount);
     this.time = this.start;
     bar.setTicks(timeline.times.map((time) => this.fractionOf(time)));
     this.stopFrames = stage.onFrame((delta) => this.tick(delta));
@@ -119,8 +121,8 @@ export class TimeTravel {
   }
 
   private apply(): void {
-    writeStateAt(this.timeline, this.time, this.lines, this.presence);
-    this.view.setTimeState(this.lines, this.presence);
+    writeStateAt(this.timeline, this.time, this.lines, this.presence, this.ruined);
+    this.view.setTimeState(this.lines, this.presence, this.ruined);
     const index = snapshotIndexAt(this.timeline, this.time);
     this.bar.update({
       time: this.time,

@@ -78,6 +78,22 @@ describe('buildTimeline', () => {
     expect(lines[id('new.ts')]).toBeCloseTo(30);
   });
 
+  it('marks buildings that existed earlier and are gone now as ruins', () => {
+    const lines = new Float32Array(3);
+    const presence = new Float32Array(3);
+    const ruined = new Uint8Array(3);
+    expect(Array.from(timeline.firstSeen)).toEqual(
+      [0, 1, 2].map((b) => (b === id('new.ts') ? 2 : 0)),
+    );
+    writeStateAt(timeline, 999, lines, presence, ruined);
+    expect(ruined[id('old.ts')]).toBe(1);
+    expect(ruined[id('new.ts')]).toBe(0);
+    writeStateAt(timeline, 50, lines, presence, ruined);
+    // Not built yet is not a ruin.
+    expect(ruined[id('new.ts')]).toBe(0);
+    expect(ruined[id('old.ts')]).toBe(0);
+  });
+
   it('clamps before the first and after the last snapshot', () => {
     const lines = new Float32Array(3);
     const presence = new Float32Array(3);

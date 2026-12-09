@@ -19,9 +19,10 @@ import type { HeightScale } from '../model/metrics.ts';
 import { DORMANT_GLOW } from '../model/glow.ts';
 import { buildingHeight } from '../model/metrics.ts';
 import { hashString } from '../util/random.ts';
-import type { WindowUniforms } from './buildingMaterial.ts';
+import type { BuildingUniforms } from './buildingMaterial.ts';
 import { createBuildingMaterial } from './buildingMaterial.ts';
 import { buildingColor, districtColor } from './colors.ts';
+import { RuinsLayer } from './ruins.ts';
 import { BoxPicker } from './picking.ts';
 
 export type PickTarget =
@@ -59,9 +60,16 @@ export class CityView {
   private readonly hoverOutline: LineSegments<EdgesGeometry, LineBasicMaterial>;
   private readonly selectOutline: LineSegments<EdgesGeometry, LineBasicMaterial>;
   private readonly glow: InstancedBufferAttribute;
-  private readonly windowUniforms: WindowUniforms;
+  private readonly decay: InstancedBufferAttribute;
+  private readonly fire: InstancedBufferAttribute;
+  private readonly uniforms: BuildingUniforms;
+  private readonly ruins: RuinsLayer;
   private heightScale: HeightScale;
-  private timeState: { lines: Float32Array; presence: Float32Array } | null = null;
+  private timeState: {
+    lines: Float32Array;
+    presence: Float32Array;
+    ruined: Uint8Array | null;
+  } | null = null;
   private districtVisibilityKey = '';
   private hovered = -1;
   private selected = -1;
@@ -83,10 +91,14 @@ export class CityView {
       seeds[building.id] = (hashString(building.path) % 4096) / 4096;
     }
     this.glow = new InstancedBufferAttribute(glow, 1);
+    this.decay = new InstancedBufferAttribute(new Float32Array(Math.max(1, buildings.length)), 1);
+    this.fire = new InstancedBufferAttribute(new Float32Array(Math.max(1, buildings.length)), 1);
     buildingGeometry.setAttribute('aGlow', this.glow);
     buildingGeometry.setAttribute('aSeed', new InstancedBufferAttribute(seeds, 1));
+    buildingGeometry.setAttribute('aDecay', this.decay);
+    buildingGeometry.setAttribute('aFire', this.fire);
     const { material, uniforms } = createBuildingMaterial();
-    this.windowUniforms = uniforms;
+    this.uniforms = uniforms;
     this.buildingMesh = new InstancedMesh(
       buildingGeometry,
       material,
@@ -147,12 +159,19 @@ export class CityView {
     );
     this.hoverOutline.visible = false;
     this.selectOutline.visible = false;
+    this.ruins = new RuinsLayer(model, layout);
 
     this.picker = new BoxPicker(this.writeBuildingBoxes(boxes));
     this.applyHeights();
     this.districtMesh.computeBoundingSphere();
 
-    this.group.add(this.districtMesh, this.buildingMesh, this.hoverOutline, this.selectOutline);
+    this.group.add(
+      this.districtMesh,
+      this.buildingMesh,
+      this.ruins.mesh,
+      this.hoverOutline,
+      this.selectOutline,
+    );
   }
 
   /** Radius of a sphere containing the whole city (for camera framing). */
@@ -184,7 +203,35 @@ export class CityView {
 
   /** Overall window brightness (weather and time of day dim or boost it). */
   setWindowIntensity(intensity: number): void {
-    this.windowUniforms.uWindowIntensity.value = intensity;
+    this.uniforms.uWindowIntensity.value = intensity;
+  }
+
+  /** Abandoned look per building (0 = cared for, 1 = untouched for a long time). */
+  setDecay(levelFor: (building: Building) => number): void {
+    const array = this.decay.array as Float32Array;
+    for (const building of this.model.buildings) {
+      array[building.id] = levelFor(building);
+    }
+    this.decay.needsUpdate = true;
+  }
+
+  /** Fire on the top floors per building (0 = none, 1 = blazing). */
+  setFire(levelFor: (building: Building) => number): void {
+    const array = this.fire.array as Float32Array;
+    for (const building of this.model.buildings) {
+      array[building.id] = levelFor(building);
+    }
+    this.fire.needsUpdate = true;
+  }
+
+  /** Shader clock in seconds (fire flicker). */
+  setTime(seconds: number): void {
+    this.uniforms.uTime.value = seconds;
+  }
+
+  /** Is this building currently drawn as rubble? */
+  isRuin(id: number): boolean {
+    return (this.heights[id] ?? 0) <= 0 && this.ruinVisible(id);
   }
 
   setHeightScale(scale: HeightScale): void {
@@ -254,6 +301,7 @@ export class CityView {
       outline.geometry.dispose();
       outline.material.dispose();
     }
+    this.ruins.dispose();
     this.group.removeFromParent();
   }
 
@@ -283,8 +331,8 @@ export class CityView {
    * travel): `presence` 0–1 scales the height so buildings rise and sink;
    * absent buildings are hidden and cannot be picked.
    */
-  setTimeState(lines: Float32Array, presence: Float32Array): void {
-    this.timeState = { lines, presence };
+  setTimeState(lines: Float32Array, presence: Float32Array, ruined?: Uint8Array): void {
+    this.timeState = { lines, presence, ruined: ruined ?? null };
     this.applyHeights();
   }
 
@@ -292,6 +340,15 @@ export class CityView {
   clearTimeState(): void {
     this.timeState = null;
     this.applyHeights();
+  }
+
+  /** Ruins show deleted files: today for files gone from the head, or as history dictates. */
+  private ruinVisible(id: number): boolean {
+    const state = this.timeState;
+    if (state) {
+      return state.ruined?.[id] === 1;
+    }
+    return this.model.buildings[id]?.atHead === false;
   }
 
   /**
@@ -302,7 +359,7 @@ export class CityView {
   private updateDistrictVisibility(): void {
     const occupied = new Uint8Array(this.layout.districts.length);
     for (const building of this.model.buildings) {
-      if ((this.heights[building.id] ?? 0) <= 0) {
+      if ((this.heights[building.id] ?? 0) <= 0 && !this.ruinVisible(building.id)) {
         continue;
       }
       let district = this.layout.lots[this.layout.lotByFile[building.id] ?? -1]?.district ?? -1;
@@ -354,7 +411,13 @@ export class CityView {
       if (height <= 0) {
         matrix.makeScale(0, 0, 0);
         matrix.setPosition(lot.cx, lot.baseY, lot.cz);
-        this.picker.setHeight(building.id, -1e6, -1e6);
+        // Rubble stays hoverable; empty lots do not.
+        const rubble = this.ruinVisible(building.id) ? this.ruins.rubbleHeight(building.id) : 0;
+        if (rubble > 0) {
+          this.picker.setHeight(building.id, lot.baseY, lot.baseY + rubble);
+        } else {
+          this.picker.setHeight(building.id, -1e6, -1e6);
+        }
       } else {
         matrix.makeScale(lot.w, height, lot.d);
         matrix.setPosition(lot.cx, lot.baseY, lot.cz);
@@ -363,6 +426,7 @@ export class CityView {
       this.buildingMesh.setMatrixAt(building.id, matrix);
     }
     this.buildingMesh.instanceMatrix.needsUpdate = true;
+    this.ruins.setRuined((id) => this.ruinVisible(id));
     this.updateDistrictVisibility();
     this.placeOutline(this.hoverOutline, this.hovered, 0.15);
     this.placeOutline(this.selectOutline, this.selected, 0.3);
