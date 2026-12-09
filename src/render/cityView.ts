@@ -61,6 +61,8 @@ export class CityView {
   private readonly glow: InstancedBufferAttribute;
   private readonly windowUniforms: WindowUniforms;
   private heightScale: HeightScale;
+  private timeState: { lines: Float32Array; presence: Float32Array } | null = null;
+  private districtVisibilityKey = '';
   private hovered = -1;
   private selected = -1;
 
@@ -92,6 +94,9 @@ export class CityView {
     );
     this.buildingMesh.count = buildings.length;
     this.buildingMesh.instanceMatrix.setUsage(DynamicDrawUsage);
+    // Heights change every frame during time travel; the city is one object
+    // that is nearly always in view, so per-frame culling bounds are not worth it.
+    this.buildingMesh.frustumCulled = false;
     this.buildingMesh.name = 'buildings';
 
     this.districtMesh = new InstancedMesh(
@@ -273,21 +278,92 @@ export class CityView {
     return boxes;
   }
 
+  /**
+   * Draw every building from an explicit state instead of the model (time
+   * travel): `presence` 0–1 scales the height so buildings rise and sink;
+   * absent buildings are hidden and cannot be picked.
+   */
+  setTimeState(lines: Float32Array, presence: Float32Array): void {
+    this.timeState = { lines, presence };
+    this.applyHeights();
+  }
+
+  /** Go back to drawing the model's current line counts. */
+  clearTimeState(): void {
+    this.timeState = null;
+    this.applyHeights();
+  }
+
+  /**
+   * Hide district platforms that have no standing building (e.g. a folder that
+   * does not exist yet at this point of history). Parents of visible
+   * districts stay visible. Matrices are only rewritten when the set changes.
+   */
+  private updateDistrictVisibility(): void {
+    const occupied = new Uint8Array(this.layout.districts.length);
+    for (const building of this.model.buildings) {
+      if ((this.heights[building.id] ?? 0) <= 0) {
+        continue;
+      }
+      let district = this.layout.lots[this.layout.lotByFile[building.id] ?? -1]?.district ?? -1;
+      while (district >= 0 && occupied[district] === 0) {
+        occupied[district] = 1;
+        district = this.layout.districts[district]?.parent ?? -1;
+      }
+    }
+    occupied[0] = 1; // the city's base always stays
+    const key = occupied.join('');
+    if (key === this.districtVisibilityKey) {
+      return;
+    }
+    this.districtVisibilityKey = key;
+    this.layout.districts.forEach((district, index) => {
+      const visible = occupied[index] === 1;
+      matrix.makeScale(
+        visible ? district.w : 0,
+        visible ? district.topY - district.baseY : 0,
+        visible ? district.d : 0,
+      );
+      matrix.setPosition(district.x + district.w / 2, district.baseY, district.z + district.d / 2);
+      this.districtMesh.setMatrixAt(index, matrix);
+      // Hidden platforms must not catch the pointer either.
+      const box = this.model.buildings.length + index;
+      if (visible) {
+        this.picker.setHeight(box, district.baseY, district.topY);
+      } else {
+        this.picker.setHeight(box, -1e6, -1e6);
+      }
+    });
+    this.districtMesh.instanceMatrix.needsUpdate = true;
+  }
+
   private applyHeights(): void {
+    const state = this.timeState;
     for (const building of this.model.buildings) {
       const lot = this.layout.lots[this.layout.lotByFile[building.id] ?? -1];
       if (!lot) {
         continue;
       }
-      const height = buildingHeight(building.lines, this.heightScale, building.language.category);
+      const lines = state ? (state.lines[building.id] ?? 0) : building.lines;
+      const presence = state ? (state.presence[building.id] ?? 0) : building.atHead ? 1 : 0;
+      const height =
+        presence < 0.002
+          ? 0
+          : buildingHeight(lines, this.heightScale, building.language.category) * presence;
       this.heights[building.id] = height;
-      matrix.makeScale(lot.w, height, lot.d);
-      matrix.setPosition(lot.cx, lot.baseY, lot.cz);
+      if (height <= 0) {
+        matrix.makeScale(0, 0, 0);
+        matrix.setPosition(lot.cx, lot.baseY, lot.cz);
+        this.picker.setHeight(building.id, -1e6, -1e6);
+      } else {
+        matrix.makeScale(lot.w, height, lot.d);
+        matrix.setPosition(lot.cx, lot.baseY, lot.cz);
+        this.picker.setHeight(building.id, lot.baseY, lot.baseY + height);
+      }
       this.buildingMesh.setMatrixAt(building.id, matrix);
-      this.picker.setHeight(building.id, lot.baseY, lot.baseY + height);
     }
     this.buildingMesh.instanceMatrix.needsUpdate = true;
-    this.buildingMesh.computeBoundingSphere();
+    this.updateDistrictVisibility();
     this.placeOutline(this.hoverOutline, this.hovered, 0.15);
     this.placeOutline(this.selectOutline, this.selected, 0.3);
   }

@@ -24,6 +24,11 @@ export interface Building {
   /** Best known line count; estimated from size until exact counts arrive. */
   lines: number;
   linesExact: boolean;
+  /**
+   * False for files that only exist in history (time travel lays out every
+   * file that ever existed; deleted ones have an empty SHA).
+   */
+  readonly atHead: boolean;
 }
 
 export interface LanguageStat {
@@ -147,6 +152,7 @@ export function buildCityModel(
       footprint: footprintArea(file.size, language),
       lines: estimateLines(file.size, language),
       linesExact: false,
+      atHead: file.sha !== '',
     });
   });
 
@@ -180,6 +186,7 @@ export function buildCityModel(
       // A block is as tall as an average member, not the sum of them.
       lines: Math.round(lines / Math.max(1, members.length)),
       linesExact: false,
+      atHead: members.some((file) => file.sha !== ''),
     };
     buildings.push(block);
     for (const file of members) {
@@ -199,10 +206,13 @@ export function buildCityModel(
   };
 }
 
-/** Per-language totals, largest first. */
+/** Per-language totals of today's buildings, largest first. */
 export function languageStats(model: CityModel): LanguageStat[] {
   const stats = new Map<string, LanguageStat>();
   for (const building of model.buildings) {
+    if (!building.atHead) {
+      continue;
+    }
     const stat = stats.get(building.language.name) ?? {
       info: building.language,
       files: 0,

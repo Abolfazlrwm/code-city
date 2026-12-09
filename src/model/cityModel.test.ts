@@ -54,13 +54,27 @@ describe('buildCityModel', () => {
     expect(total).toBe(files.reduce((sum, f) => sum + f.size, 0));
   });
 
+  it('marks files without a SHA as existing only in history', () => {
+    const model = buildCityModel(REPO, [
+      file('kept.ts', 10),
+      { path: 'gone.ts', size: 10, sha: '' },
+    ]);
+    expect(model.buildingByPath.get('kept.ts')?.atHead).toBe(true);
+    expect(model.buildingByPath.get('gone.ts')?.atHead).toBe(false);
+  });
+
   it('builds a collapsed folder tree over building paths', () => {
     const model = buildCityModel(REPO, [file('a/b/c/x.ts', 1), file('a/b/c/y.ts', 1)]);
     expect(model.tree.children[0]?.name).toBe('a/b/c');
   });
 
-  it('summarizes languages', () => {
-    const model = buildCityModel(REPO, [file('a.ts', 320), file('b.ts', 320), file('c.py', 320)]);
+  it('summarizes languages of files that exist today', () => {
+    const model = buildCityModel(REPO, [
+      file('a.ts', 320),
+      file('b.ts', 320),
+      file('c.py', 320),
+      { path: 'deleted.go', size: 320, sha: '' },
+    ]);
     const stats = languageStats(model);
     expect(stats.map((s) => [s.info.name, s.files])).toEqual([
       ['TypeScript', 2],
