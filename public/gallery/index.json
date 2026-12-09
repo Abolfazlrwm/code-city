@@ -1,15 +1,15 @@
 {
-  "generatedAt": "2026-12-09T18:20:20.719Z",
+  "generatedAt": "2026-12-09T22:12:49.179Z",
   "repos": [
     {
       "slug": "react__react",
       "fullName": "react/react",
       "description": "The library for web and native user interfaces.",
-      "stars": 252546,
+      "stars": 252491,
       "files": 7304,
       "lines": 1115430,
       "roads": 5739,
-      "ci": "failing",
+      "ci": "passing",
       "languages": [
         {
           "name": "JavaScript",
@@ -147,23 +147,20 @@
         ]
       ],
       "headDate": "2026-12-07T21:52:44Z",
-      "snapshotDate": "2026-12-09T11:16:22.217Z",
-      "bytes": 1037447,
-      "plate": {
-        "head": "ec57b8ff4b6e9ae7f2de1f71968648c99b252130"
-      },
-      "pace": 16.8,
+      "snapshotDate": "2026-12-09T22:11:06.056Z",
+      "bytes": 1063367,
       "category": "ui",
-      "featured": true
+      "featured": true,
+      "pace": 16.8
     },
     {
       "slug": "golang__go",
       "fullName": "golang/go",
       "description": "The Go programming language",
-      "stars": 139495,
-      "files": 16774,
-      "lines": 4607933,
-      "roads": 9311,
+      "stars": 139499,
+      "files": 16779,
+      "lines": 4608391,
+      "roads": 9313,
       "ci": "failing",
       "languages": [
         {
@@ -301,25 +298,22 @@
           "#00add8"
         ]
       ],
-      "headDate": "2026-12-09T17:08:35Z",
-      "snapshotDate": "2026-12-09T18:12:23.985Z",
-      "bytes": 1220641,
+      "headDate": "2026-12-09T21:57:22Z",
+      "snapshotDate": "2026-12-09T22:12:48.837Z",
+      "bytes": 1240449,
       "category": "language",
       "featured": true,
-      "pace": 332.1,
-      "plate": {
-        "head": "bdd926c75a45e2ddec82a0eb80c32fd3a75b970c"
-      }
+      "pace": 338.7
     },
     {
       "slug": "django__django",
       "fullName": "django/django",
       "description": "The Web framework for perfectionists with deadlines.",
-      "stars": 91293,
+      "stars": 91292,
       "files": 7105,
-      "lines": 1131243,
+      "lines": 1131248,
       "roads": 8809,
-      "ci": "passing",
+      "ci": "failing",
       "languages": [
         {
           "name": "Python",
@@ -456,20 +450,17 @@
           "#3572a5"
         ]
       ],
-      "headDate": "2026-12-09T15:49:17Z",
-      "snapshotDate": "2026-12-09T18:14:16.460Z",
-      "bytes": 951327,
+      "headDate": "2026-12-09T18:55:07Z",
+      "snapshotDate": "2026-12-09T22:09:24.596Z",
+      "bytes": 979302,
       "category": "web",
-      "pace": 19.4,
-      "plate": {
-        "head": "f10b8bdb493e9dddea3cd3ac52ddf6a32cf35a1b"
-      }
+      "pace": 19.3
     },
     {
       "slug": "sveltejs__svelte",
       "fullName": "sveltejs/svelte",
       "description": "web development for the rest of us",
-      "stars": 90280,
+      "stars": 90283,
       "files": 10426,
       "lines": 271397,
       "roads": 3838,
@@ -611,19 +602,16 @@
         ]
       ],
       "headDate": "2026-12-09T14:16:33Z",
-      "snapshotDate": "2026-12-09T18:19:01.357Z",
-      "bytes": 1248935,
+      "snapshotDate": "2026-12-09T22:07:41.401Z",
+      "bytes": 1279438,
       "category": "ui",
-      "pace": 57.6,
-      "plate": {
-        "head": "101eb9d8f24012e9c8c9c6362ee25522177f5ce5"
-      }
+      "pace": 57.6
     },
     {
       "slug": "gin-gonic__gin",
       "fullName": "gin-gonic/gin",
       "description": "Gin is a high-performance HTTP web framework written in Go. It provides a Martini-like API but with significantly better performance—up to 40 times faster—thanks to httprouter. Gin is designed for building REST APIs, web applications, and microservices.",
-      "stars": 89780,
+      "stars": 89772,
       "files": 130,
       "lines": 27989,
       "roads": 31,
@@ -747,19 +735,16 @@
         ]
       ],
       "headDate": "2026-11-28T07:49:36Z",
-      "snapshotDate": "2026-12-09T11:11:32.136Z",
-      "bytes": 25993,
-      "plate": {
-        "head": "eb4d4b52e5a0cf794e915ac2a62f0b0e3c631fa8"
-      },
-      "pace": 1.9,
-      "category": "web"
+      "snapshotDate": "2026-12-09T21:58:19.877Z",
+      "bytes": 34417,
+      "category": "web",
+      "pace": 1.9
     },
     {
       "slug": "vitejs__vite",
       "fullName": "vitejs/vite",
       "description": "Next generation frontend tooling. It's fast!",
-      "stars": 84562,
+      "stars": 84576,
       "files": 3033,
       "lines": 208147,
       "roads": 2198,
@@ -901,22 +886,19 @@
         ]
       ],
       "headDate": "2026-12-09T05:16:27Z",
-      "snapshotDate": "2026-12-09T11:14:31.864Z",
-      "bytes": 303525,
-      "plate": {
-        "head": "f6409546af8c321e4c70bd8dbe2fa5391a529981"
-      },
-      "pace": 26.1,
+      "snapshotDate": "2026-12-09T22:02:47.657Z",
+      "bytes": 327796,
       "category": "tooling",
-      "featured": true
+      "featured": true,
+      "pace": 26.1
     },
     {
       "slug": "redis__redis",
       "fullName": "redis/redis",
       "description": "For developers, who are building real-time data-driven applications, Redis is the preferred, fastest, and most feature-rich cache, data structure server, and document and vector query engine.",
-      "stars": 78067,
+      "stars": 77986,
       "files": 1962,
-      "lines": 693419,
+      "lines": 693521,
       "roads": 2180,
       "ci": "passing",
       "languages": [
@@ -1051,25 +1033,22 @@
           "#8b949e"
         ],
         [
-          0.51,
+          0.52,
           "#8b949e"
         ]
       ],
-      "headDate": "2026-12-09T08:18:40Z",
-      "snapshotDate": "2026-12-09T11:12:38.580Z",
-      "bytes": 175122,
-      "plate": {
-        "head": "b5e642e03d7bc1206ebecdf1d911e8108cf58e3a"
-      },
-      "pace": 19,
+      "headDate": "2026-12-09T11:18:30Z",
+      "snapshotDate": "2026-12-09T21:59:20.112Z",
+      "bytes": 192391,
       "category": "data",
-      "featured": true
+      "featured": true,
+      "pace": 19.2
     },
     {
       "slug": "pallets__flask",
       "fullName": "pallets/flask",
       "description": "The Python micro framework for building web applications.",
-      "stars": 74793,
+      "stars": 74702,
       "files": 236,
       "lines": 36411,
       "roads": 214,
@@ -1203,19 +1182,16 @@
         ]
       ],
       "headDate": "2026-10-30T15:05:20Z",
-      "snapshotDate": "2026-12-09T11:11:02.777Z",
-      "bytes": 45563,
-      "plate": {
-        "head": "49943b5a94413a530761350f04e896f76e8d620e"
-      },
-      "pace": 1.7,
-      "category": "web"
+      "snapshotDate": "2026-12-09T21:57:51.962Z",
+      "bytes": 52303,
+      "category": "web",
+      "pace": 1.7
     },
     {
       "slug": "expressjs__express",
       "fullName": "expressjs/express",
       "description": "Fast, unopinionated, minimalist web framework for node.",
-      "stars": 69860,
+      "stars": 69784,
       "files": 216,
       "lines": 25380,
       "roads": 58,
@@ -1338,23 +1314,20 @@
         ]
       ],
       "headDate": "2026-11-02T20:15:26Z",
-      "snapshotDate": "2026-12-09T11:10:33.138Z",
-      "bytes": 39502,
-      "plate": {
-        "head": "43fca52d28a422c8be48fd489cbd4f2d6152bab6"
-      },
-      "pace": 1.8,
-      "category": "web"
+      "snapshotDate": "2026-12-09T21:57:23.936Z",
+      "bytes": 47589,
+      "category": "web",
+      "pace": 1.8
     },
     {
       "slug": "rails__rails",
       "fullName": "rails/rails",
       "description": "Ruby on Rails",
-      "stars": 59153,
-      "files": 5044,
-      "lines": 788385,
+      "stars": 59149,
+      "files": 5047,
+      "lines": 789284,
       "roads": 63,
-      "ci": "running",
+      "ci": "passing",
       "languages": [
         {
           "name": "Ruby",
@@ -1427,11 +1400,11 @@
           "#701516"
         ],
         [
-          0.44,
+          0.45,
           "#701516"
         ],
         [
-          0.3,
+          0.31,
           "#701516"
         ],
         [
@@ -1491,20 +1464,17 @@
           "#701516"
         ]
       ],
-      "headDate": "2026-12-09T18:07:00Z",
-      "snapshotDate": "2026-12-09T18:16:07.686Z",
-      "bytes": 693526,
+      "headDate": "2026-12-09T21:05:36Z",
+      "snapshotDate": "2026-12-09T22:05:50.006Z",
+      "bytes": 747777,
       "category": "web",
-      "pace": 239.4,
-      "plate": {
-        "head": "992a6c1165ef7c7757f6a88c9ae6447dc2dfde04"
-      }
+      "pace": 260.5
     },
     {
       "slug": "curl__curl",
       "fullName": "curl/curl",
       "description": "A command line tool and library for transferring data with URL syntax, supporting DICT, FILE, FTP, FTPS, GOPHER, GOPHERS, HTTP, HTTPS, IMAP, IMAPS, LDAP, LDAPS, MQTT, MQTTS, POP3, POP3S, RTSP, SCP, SFTP, SMTP, SMTPS, TELNET, TFTP, WS and WSS. libcurl offers a myriad of powerful features",
-      "stars": 43871,
+      "stars": 43876,
       "files": 4646,
       "lines": 525754,
       "roads": 3358,
@@ -1646,19 +1616,16 @@
         ]
       ],
       "headDate": "2026-12-09T14:58:05Z",
-      "snapshotDate": "2026-12-09T18:20:20.639Z",
-      "bytes": 512199,
+      "snapshotDate": "2026-12-09T22:04:01.995Z",
+      "bytes": 527851,
       "category": "systems",
-      "pace": 84.1,
-      "plate": {
-        "head": "952f9a4467b1238e5cd519101320ca909dbc9b53"
-      }
+      "pace": 84.1
     },
     {
       "slug": "tokio-rs__tokio",
       "fullName": "tokio-rs/tokio",
       "description": "A runtime for writing reliable asynchronous applications with Rust. Provides I/O, networking, scheduling, timers, ...",
-      "stars": 34008,
+      "stars": 34005,
       "files": 892,
       "lines": 201161,
       "roads": 0,
@@ -1785,13 +1752,10 @@
         ]
       ],
       "headDate": "2026-12-09T14:47:14Z",
-      "snapshotDate": "2026-12-09T18:17:06.482Z",
-      "bytes": 131759,
+      "snapshotDate": "2026-12-09T22:00:14.661Z",
+      "bytes": 144719,
       "category": "systems",
-      "pace": 14.2,
-      "plate": {
-        "head": "b1ad42971fd0ea99fbb189127131d7a38d7dd0d5"
-      }
+      "pace": 14.2
     }
   ]
 }
