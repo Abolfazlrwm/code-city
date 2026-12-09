@@ -36,6 +36,7 @@ describe('shortcutFor', () => {
   it('maps the documented keys', () => {
     expect(press('/')).toBe('search');
     expect(press('f')).toBe('find');
+    expect(press('i')).toBe('insights');
     expect(press('s')).toBe('settings');
     expect(press('j')).toBe('tour');
     expect(press('g')).toBe('gallery');

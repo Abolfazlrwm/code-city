@@ -522,6 +522,24 @@ export class CityScene {
     this.stage.requestRender();
   }
 
+  /** Outline a district and fly over it (any building selection is cleared). */
+  focusDistrict(instance: CityInstance, path: string): void {
+    this.select(null, null);
+    const index = instance.layout.districts.findIndex((district) => district.path === path);
+    const district = instance.layout.districts[index];
+    if (!district) return;
+    instance.view.markDistrict(index);
+    this.rig.focus({
+      minX: district.x + instance.offsetX,
+      maxX: district.x + district.w + instance.offsetX,
+      minY: district.baseY,
+      maxY: district.topY + Math.min(district.w, district.d) * 0.26,
+      minZ: district.z,
+      maxZ: district.z + district.d,
+    });
+    this.stage.requestRender();
+  }
+
   clearTourMarker(): void {
     this.beacon.hidden = true;
     this.anchor = null;

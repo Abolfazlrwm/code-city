@@ -21,6 +21,7 @@ const headFiles: TreeFile[] = [
   { path: 'src/util/d.ts', size: 960, sha: '7' },
   { path: 'test/a.test.ts', size: 1600, sha: '8' },
   { path: 'docs/guide.md', size: 600, sha: '9' },
+  { path: 'design/map.fig', size: 800_000, sha: '10' },
 ];
 const model = buildCityModel({ owner: 'o', name: 'r' }, [
   ...headFiles,
@@ -103,6 +104,7 @@ const input: InsightsInput = {
     ],
     ['gone.go', { commits: 1, lastChange: NOW - DAY, lastMessage: 'chore: z' }],
     ['docs/guide.md', { changedSince: t1, churn: 4 }],
+    ['package-lock.json', { commits: 9, churn: 900 }],
   ]),
   age,
   graph,
@@ -118,8 +120,8 @@ const paths = (ranking: RankingId, from = insights): string[] | null =>
 
 describe('computeInsights totals', () => {
   it('counts today’s files, every folder and the text lines', () => {
-    expect(insights.totals.files).toBe(9);
-    expect(insights.totals.directories).toBe(4);
+    expect(insights.totals.files).toBe(10);
+    expect(insights.totals.directories).toBe(5);
     expect(insights.totals.bytes).toBe(headFiles.reduce((sum, file) => sum + file.size, 0));
     expect(insights.totals.linesEstimated).toBe(true);
     expect(insights.totals.lines).toBeGreaterThan(0);
@@ -146,7 +148,13 @@ describe('computeInsights rankings', () => {
     expect(paths('tallest')?.[0]).toBe('src/a.ts');
     expect(paths('tallest')).not.toContain('package-lock.json');
     expect(paths('tallest')).not.toContain('logo.png');
-    expect(paths('largest')?.slice(0, 3)).toEqual(['package-lock.json', 'logo.png', 'src/a.ts']);
+    // An unknown format is not ranked by lines estimated from its size.
+    expect(paths('tallest')).not.toContain('design/map.fig');
+    expect(paths('largest')?.slice(0, 3)).toEqual([
+      'package-lock.json',
+      'design/map.fig',
+      'logo.png',
+    ]);
   });
 
   it('ranks districts by the files directly inside them', () => {
@@ -161,7 +169,7 @@ describe('computeInsights rankings', () => {
     expect(districts.every((d) => d.target === 'district')).toBe(true);
   });
 
-  it('ranks activity by sampled commits, ignoring files gone from the head', () => {
+  it('ranks activity by sampled commits, ignoring lockfiles and files gone from the head', () => {
     expect(paths('active')).toEqual(['src/a.ts', 'test/a.test.ts', 'src/b.ts']);
     expect(paths('neighborhoods')).toEqual(['src', 'test']);
     const src = insights.rankings.find((r) => r.id === 'neighborhoods')?.items?.[0];
@@ -190,8 +198,8 @@ describe('computeInsights rankings', () => {
 describe('computeInsights recent changes', () => {
   it('groups files by the commit that last changed them, newest first', () => {
     expect(insights.recent).toEqual([
-      { time: t2, message: 'feat: x', author: 'ann', paths: ['src/a.ts', 'src/b.ts'] },
-      { time: t1, message: 'fix: y', author: 'bob', paths: ['test/a.test.ts'] },
+      { time: t2, message: 'feat: x', author: 'ann', paths: ['src/a.ts', 'src/b.ts'], files: 2 },
+      { time: t1, message: 'fix: y', author: 'bob', paths: ['test/a.test.ts'], files: 1 },
     ]);
   });
 });
@@ -207,7 +215,7 @@ describe('computeInsights health', () => {
       ['tests', 'good', 1 / 5],
       ['docs', 'good', 2],
       ['fixes', 'good', 4 / 20],
-      ['dormancy', 'good', 3 / 9],
+      ['dormancy', 'good', 3 / 10],
     ]);
     expect(healthScore(insights.health)).toEqual({ good: 6, known: 6 });
   });

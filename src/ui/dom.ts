@@ -123,6 +123,9 @@ const ICONS = {
   link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
   play: 'M7 4v16l13-8z',
   pause: 'M7 4h4v16H7zM14 4h4v16h-4z',
+  close: 'M6 6l12 12M18 6 6 18',
+  pulse: 'M2 12h4l3-7 4 14 3-7h6',
+  commit: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2 12h7m6 0h7',
 } as const;
 
 export type IconName = keyof typeof ICONS;

@@ -87,8 +87,10 @@ export interface RecentChange {
   readonly time: number;
   readonly message: string;
   readonly author: string | null;
-  /** Today's files, largest first. */
+  /** Up to three of today's files, largest first. */
   readonly paths: readonly string[];
+  /** How many of today's files this commit changed last. */
+  readonly files: number;
 }
 
 export type HealthId = 'ci' | 'freshness' | 'tests' | 'docs' | 'fixes' | 'dormancy';
@@ -157,12 +159,17 @@ function byPath(a: { path: string }, b: { path: string }): number {
   return a.path < b.path ? -1 : a.path > b.path ? 1 : 0;
 }
 
-/** A single, inspectable file of today's city that is not generated or binary. */
+/**
+ * A single, hand-written text file of today's city. Unknown formats count
+ * only once their lines were actually counted: an estimate from the size of
+ * what may be a binary file (a design file, a database) means nothing.
+ */
 function isReadable(building: Building): boolean {
   return (
     building.atHead &&
     building.fileCount === 1 &&
     building.language.category !== 'binary' &&
+    (building.linesExact || building.language.name !== 'Other') &&
     !isGeneratedFile(building.path)
   );
 }
@@ -229,7 +236,8 @@ function activityRankings(
   const active: RankedItem[] = [];
   const folders = new Map<string, { value: number; extra: number }>();
   for (const [path, file] of activity.byPath) {
-    if (file.commits <= 0) continue;
+    // Lockfiles change with every dependency bump; they are not where the work happens.
+    if (file.commits <= 0 || isGeneratedFile(path)) continue;
     const building = model.buildingForFile.get(path);
     if (!building?.atHead) continue;
     if (building.fileCount === 1) {
@@ -292,6 +300,7 @@ function recentChanges(model: CityModel, activity: ActivityData | null): RecentC
           message: file.lastMessage ?? '',
           author: file.lastAuthor,
           paths: [],
+          files: 0,
         },
         files: [],
       };
@@ -302,6 +311,7 @@ function recentChanges(model: CityModel, activity: ActivityData | null): RecentC
   return top(
     [...groups.values()].map(({ change, files }) => ({
       ...change,
+      files: files.length,
       paths: files
         .sort((a, b) => b.size - a.size || byPath(a, b))
         .slice(0, 3)

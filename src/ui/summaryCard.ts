@@ -26,13 +26,19 @@ const ACTION_ICONS: Record<string, IconName> = {
   video: 'film',
   compare: 'compare',
   live: 'arrow',
+  insights: 'chart',
+};
+
+const LAUNCH_CLASSES: Record<string, string> = {
+  tour: 'button tour-launch',
+  insights: 'button insights-launch',
 };
 
 export function actionButton(action: SummaryAction): HTMLButtonElement {
   return h(
     'button',
     {
-      class: action.id === 'tour' ? 'button tour-launch' : 'button',
+      class: LAUNCH_CLASSES[action.id] ?? 'button',
       dataset: { action: action.id },
       attrs: { type: 'button', disabled: action.disabled, title: action.title },
       on: { click: action.onClick },
@@ -84,6 +90,11 @@ const HEIGHT_LABELS: Record<HeightScale, StringKey> = {
   linear: 'height.linear',
   log: 'height.log',
 };
+
+/** The two main experiences lead the action list. */
+function launchOrder(id: string): number {
+  return id === 'tour' ? 0 : id === 'insights' ? 1 : 2;
+}
 
 /** Card describing the loaded city: stats, legend, height scale and notes. */
 export class SummaryCard {
@@ -256,6 +267,17 @@ export class SummaryCard {
     }
   }
 
+  /** Mirror a disclosure (such as the insights panel) on its action button. */
+  setActionExpanded(id: string, expanded: boolean, controls: string): void {
+    const button = this.actionButtons.get(id);
+    button?.setAttribute('aria-expanded', String(expanded));
+    button?.setAttribute('aria-controls', controls);
+  }
+
+  focusAction(id: string): void {
+    this.actionButtons.get(id)?.focus();
+  }
+
   private renderActions(actions: readonly SummaryAction[]): HTMLElement | null {
     this.actionButtons.clear();
     if (actions.length === 0) {
@@ -265,7 +287,7 @@ export class SummaryCard {
       'div',
       { class: 'action-row city-actions' },
       ...[...actions]
-        .sort((a, b) => Number(b.id === 'tour') - Number(a.id === 'tour'))
+        .sort((a, b) => launchOrder(a.id) - launchOrder(b.id))
         .map((action) => {
           const button = actionButton(action);
           this.actionButtons.set(action.id, button);

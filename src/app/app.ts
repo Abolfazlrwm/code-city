@@ -24,6 +24,7 @@ import type { AgeInfo } from '../model/age.ts';
 import { compareWithProbe, deletedSinceProbe } from '../model/age.ts';
 import type { CityStats, Landmark } from '../model/awards.ts';
 import { cityAwards, cityLandmarks, computeCityStats } from '../model/awards.ts';
+import { computeInsights } from '../model/insights.ts';
 import type { CiState, CiStatus } from '../model/ci.ts';
 import { NO_CI, weatherFor } from '../model/ci.ts';
 import type { Building, CityModel } from '../model/cityModel.ts';
@@ -51,6 +52,7 @@ import { shortcutFor } from './shortcuts.ts';
 import { StatusCard } from '../ui/statusCard.ts';
 import type { CameraBookmark } from '../render/cameraRig.ts';
 import { TourPanel } from '../ui/tourPanel.ts';
+import { InsightsPanel } from '../ui/insightsPanel.ts';
 import type { SummaryAction } from '../ui/summaryCard.ts';
 import { SummaryCard } from '../ui/summaryCard.ts';
 import { TimeBar } from '../ui/timeBar.ts';
@@ -124,6 +126,11 @@ type Note = () => string;
 
 const NO_NOTE: Note = () => '';
 
+/** The phone layout: panels become bottom sheets (same query as the stylesheet). */
+function compactLayout(): boolean {
+  return window.matchMedia('(max-width: 800px), (max-height: 540px) and (pointer: coarse)').matches;
+}
+
 /** Everything known about a city on screen. */
 interface LoadedCity {
   readonly data: RepoData;
@@ -176,6 +183,8 @@ export class App {
   private readonly gallery = new GalleryLoader(import.meta.env.BASE_URL);
   private readonly galleryPage: GalleryPage;
   private readonly welcome: WelcomeCard;
+  private readonly insights: InsightsPanel;
+  private insightsOpen = false;
   private readonly root: HTMLElement;
   /** Increments per landing preview so a slow download cannot replace a newer one. */
   private landingToken = 0;
@@ -223,6 +232,24 @@ export class App {
       },
       onPreview: (entry) => {
         void this.showLandingCity(entry);
+      },
+    });
+    this.insights = new InsightsPanel({
+      onFocusBuilding: (path) => {
+        const city = this.cities.length === 1 ? this.cities[0] : undefined;
+        const building = city?.model.buildingByPath.get(path);
+        if (!city?.instance || !building) return;
+        if (compactLayout()) this.closeInsights();
+        this.scene.select(city.instance, building);
+      },
+      onFocusDistrict: (path) => {
+        const city = this.cities.length === 1 ? this.cities[0] : undefined;
+        if (!city?.instance) return;
+        if (compactLayout()) this.closeInsights();
+        this.scene.focusDistrict(city.instance, path);
+      },
+      onClose: () => {
+        this.closeInsights(true);
       },
     });
     this.client = new GitHubClient({ cache: this.cache });
@@ -403,6 +430,7 @@ export class App {
       this.welcome.element,
       this.galleryPage.element,
       this.panel,
+      this.insights.element,
       this.timeBar.element,
       this.tourPanel.element,
       this.recordingBar.element,
@@ -530,6 +558,10 @@ export class App {
         break;
       case 'find':
         this.findBuilding();
+        break;
+      case 'insights':
+        if (!city) return;
+        this.toggleInsights();
         break;
       case 'settings':
         this.openSettings();
@@ -722,6 +754,7 @@ export class App {
       this.updateWeather();
     }
     this.summary.hide();
+    this.closeInsights();
     this.compareCard.hide();
     this.selection.hide();
     this.hideStatus();
@@ -779,6 +812,7 @@ export class App {
   /** Show the gallery over whatever is on stage. */
   private openGallery(): void {
     this.panel.hidden = true;
+    this.closeInsights();
     this.scene.setCovered(true);
     this.welcome.hide();
     this.galleryPage.open();
@@ -1187,6 +1221,14 @@ export class App {
         },
         ...this.cityActions(),
         {
+          id: 'insights',
+          label: t('insights.button'),
+          title: t('insights.buttonTitle'),
+          onClick: () => {
+            this.toggleInsights();
+          },
+        },
+        {
           id: 'compare',
           label: t('compare.button'),
           title: t('compare.title'),
@@ -1215,13 +1257,77 @@ export class App {
       ],
     });
     this.summary.setCi(city.ci);
+    this.summary.setActionExpanded('insights', this.insightsOpen, this.insights.element.id);
     this.refreshNotes(city);
+    this.refreshInsights();
+  }
+
+  /** The insights panel belongs to a single city shown as it is today. */
+  private insightsCity(): LoadedCity | null {
+    const city = this.cities.length === 1 ? this.cities[0] : undefined;
+    return city?.instance && !this.timeTravel ? city : null;
+  }
+
+  private toggleInsights(): void {
+    if (this.insightsOpen) this.closeInsights(true);
+    else this.openInsights();
+  }
+
+  private openInsights(): void {
+    if (this.tour) this.endTour(false);
+    if (this.timeTravel) this.exitTimeTravel();
+    const city = this.insightsCity();
+    if (!city) return;
+    this.insightsOpen = true;
+    this.renderInsights(city);
+    this.summary.setActionExpanded('insights', true, this.insights.element.id);
+    if (compactLayout()) this.setPanelOpen(false);
+    this.insights.element.focus({ preventScroll: true });
+  }
+
+  private closeInsights(restoreFocus = false): void {
+    if (!this.insightsOpen) return;
+    this.insightsOpen = false;
+    this.insights.hide();
+    this.summary.setActionExpanded('insights', false, this.insights.element.id);
+    if (restoreFocus) this.summary.focusAction('insights');
+  }
+
+  /** Recompute after new data (activity, analysis, CI) or a language switch. */
+  private refreshInsights(): void {
+    if (!this.insightsOpen) return;
+    const city = this.insightsCity();
+    if (city) this.renderInsights(city);
+    else this.closeInsights();
+  }
+
+  private renderInsights(city: LoadedCity): void {
+    const snapshot = city.snapshotDate === null ? Number.NaN : Date.parse(city.snapshotDate);
+    const head = Date.parse(city.data.head.date);
+    const headTime = Number.isFinite(head) ? head : null;
+    const insights = measure('codecity:insights', () =>
+      computeInsights({
+        model: city.model,
+        files: city.data.tree.files,
+        activity: city.activity,
+        age: city.age,
+        graph:
+          city.analysis && !city.analysis.failed ? (city.instance?.dependencies ?? null) : null,
+        ci: city.ci,
+        headTime,
+        now: Number.isFinite(snapshot) ? snapshot : Date.now(),
+        archived: city.data.info.isArchived,
+        languages: city.data.languages,
+      }),
+    );
+    this.insights.show(insights, { repo: city.data.info.fullName, ci: city.ci, headTime });
   }
 
   /** Compare mode: two cities side by side on one stage, with a comparison table. */
   private presentCompare(): void {
     this.setPanelOpen(false);
     this.summary.hide();
+    this.closeInsights();
     const placements = this.cities.map((city) => ({
       model: city.model,
       layout: this.layoutOf(city.model),
@@ -1327,6 +1433,7 @@ export class App {
       this.refreshNotes(city);
       // A building selected while data was loading gets the new details.
       this.showSelection(city, city.instance?.selectedBuilding ?? null);
+      this.refreshInsights();
     }
   }
 
@@ -1435,6 +1542,7 @@ export class App {
     );
     if (stops.length === 0) return;
     this.selection.hide();
+    this.closeInsights();
     this.panel.hidden = true;
     this.tour = {
       stops,
@@ -1720,6 +1828,7 @@ export class App {
       return;
     }
     this.pendingHistory = city;
+    this.closeInsights();
     this.summary.setActionBusy('time', true);
     try {
       const history =
