@@ -148,6 +148,7 @@ export class ShareDialog {
             'button',
             {
               class: 'button',
+              dataset: { command: 'screenshot' },
               attrs: { type: 'button' },
               on: {
                 click: () => {
@@ -163,6 +164,7 @@ export class ShareDialog {
             'button',
             {
               class: 'button',
+              dataset: { command: 'video' },
               attrs: { type: 'button' },
               on: {
                 click: () => {

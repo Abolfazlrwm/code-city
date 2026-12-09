@@ -34,7 +34,8 @@
     "check": "npm run lint && npm run format:check && npm run typecheck && npm run test && npm run build",
     "snapshot": "node --experimental-strip-types scripts/snapshot.ts",
     "atlas:plates": "node scripts/render-plates.mjs",
-    "social:preview": "node scripts/render-social.mjs"
+    "social:preview": "node scripts/render-social.mjs",
+    "smoke": "node scripts/smoke.mjs"
   },
   "dependencies": {
     "three": "0.187.0"
