@@ -40,6 +40,7 @@ describe('shortcutFor', () => {
     expect(press('a')).toBe('architecture');
     expect(press('q')).toBe('quests');
     expect(press('c')).toBe('timeline');
+    expect(press('p')).toBe('photo');
     expect(press('ش', { code: 'KeyA' })).toBe('architecture');
     expect(press('s')).toBe('settings');
     expect(press('j')).toBe('tour');

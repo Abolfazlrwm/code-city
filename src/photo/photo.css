@@ -1,0 +1,103 @@
+/* Photo mode: loaded with its chunk on first use. */
+
+/* Everything but the city and the photo bar steps aside. */
+#app[data-photo='on'] > :not(.viewport, .photo-bar, dialog) {
+  display: none !important;
+}
+#app[data-photo='on'] .city-labels {
+  display: none;
+}
+body:has(#app[data-photo='on']) .tooltip {
+  display: none !important;
+}
+
+.photo-bar {
+  position: absolute;
+  z-index: 9;
+  inset-block-end: 16px;
+  inset-inline: max(16px, calc((100% - 760px) / 2));
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(8px);
+  opacity: 0.94;
+  transition: opacity 0.2s;
+}
+.photo-bar:hover,
+.photo-bar:focus-within {
+  opacity: 1;
+}
+.photo-bar:focus {
+  outline: none;
+}
+.photo-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+}
+.photo-title {
+  margin: 0;
+  font-size: 0.95rem;
+}
+.photo-hint {
+  flex: 1 1 260px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.74rem;
+}
+.photo-head .icon-only {
+  align-self: flex-start;
+}
+.photo-rows {
+  display: grid;
+  gap: 6px;
+}
+.photo-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+}
+.photo-label {
+  min-width: 64px;
+  color: var(--muted);
+  font-size: 0.74rem;
+}
+.photo-row .segment {
+  font-size: 0.76rem;
+}
+.photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+.photo-actions .button {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.photo-status {
+  min-height: 1em;
+  margin: 0;
+  color: var(--accent);
+  font-size: 0.76rem;
+  text-align: end;
+}
+
+@media (max-width: 800px), (max-height: 540px) and (pointer: coarse) {
+  .photo-bar {
+    inset-block-end: max(6px, env(safe-area-inset-bottom));
+    inset-inline: 8px;
+    max-height: 60dvh;
+    overflow: auto;
+  }
+  .photo-hint {
+    display: none;
+  }
+}

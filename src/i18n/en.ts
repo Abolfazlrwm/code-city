@@ -992,6 +992,31 @@ export const en = {
   'time.change.shrank': 'Shrank',
   'time.change.same': 'Unchanged',
   'setting.traffic': 'Traffic along dependency roads',
+  'photo.button': 'Photo',
+  'photo.buttonTitle':
+    'Photo mode: hide the interface, frame the city and export a captioned picture (P)',
+  'photo.title': 'Photo mode',
+  'photo.camera': 'Camera',
+  'photo.camera.classic': 'Classic',
+  'photo.camera.aerial': 'Aerial',
+  'photo.camera.skyline': 'Skyline',
+  'photo.camera.street': 'Street',
+  'photo.camera.top': 'Plan',
+  'photo.light': 'Light',
+  'photo.size': 'Size',
+  'photo.size.square': 'Square',
+  'photo.capture': 'Take photo',
+  'photo.taking': 'Rendering…',
+  'photo.copyView': 'Copy link to this view',
+  'photo.copied': 'Link to this view copied.',
+  'photo.copyFailed': 'Could not copy; the link is in the address bar.',
+  'photo.exit': 'Exit photo mode',
+  'photo.hint':
+    'Drag to frame the shot, scroll to zoom. Photos carry the repository name and the date of the data.',
+  'photo.caption': 'Code City · data of {date}',
+  'photo.alt': 'Photograph of {repo} as a 3D city',
+  'shortcuts.photo': 'Photo mode',
+  'photo.light.look': 'Your setting',
 } as const;
 
 export type StringKey = keyof typeof en;

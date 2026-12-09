@@ -31,6 +31,7 @@ const ACTION_ICONS: Record<string, IconName> = {
   quests: 'spark',
   timeline: 'commit',
   refresh: 'pulse',
+  photo: 'camera',
 };
 
 const LAUNCH_CLASSES: Record<string, string> = {

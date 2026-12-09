@@ -1,3 +1,4 @@
+import { Vector3 } from 'three';
 import type { CityAnalysis } from '../analysis/cityAnalysis.ts';
 import { applyExactLines, graphFromEdges, summarizeAnalysis } from '../analysis/cityAnalysis.ts';
 import { browserStorage, TieredCache } from '../github/cache.ts';
@@ -80,6 +81,7 @@ import type { QuestTarget } from './questControl.ts';
 import { QuestControl } from './questControl.ts';
 import type { TimelineTarget } from './timelineControl.ts';
 import { TimelineControl } from './timelineControl.ts';
+import { PhotoControl } from './photoControl.ts';
 import { loadActivity, planActivityBudget } from './loadActivity.ts';
 import { loadAnalysis } from './loadAnalysis.ts';
 import { loadCiStatus } from './loadCi.ts';
@@ -92,7 +94,8 @@ import type { LoadStep, RepoData } from './loadRepository.ts';
 import { loadRepository } from './loadRepository.ts';
 import { loadPreferences, savePreferences } from './preferences.ts';
 import type { Route } from './router.ts';
-import { formatRoute, parseRoute } from './router.ts';
+import type { CameraView } from './router.ts';
+import { formatRoute, parseRoute, parseView } from './router.ts';
 import { TimeTravel } from './timeTravel.ts';
 
 const STEP_MESSAGES: Record<LoadStep, StringKey> = {
@@ -211,6 +214,9 @@ export class App {
   private readonly explorer: ExplorerControl;
   private readonly quests: QuestControl;
   private readonly timeline: TimelineControl;
+  private readonly photo: PhotoControl;
+  /** A camera view from a shared link, applied once the city stands. */
+  private pendingView: CameraView | null = null;
   /** A refresh is checking GitHub or rebuilding the city. */
   private refreshing = false;
   private readonly insightsCache = new WeakMap<
@@ -564,6 +570,40 @@ export class App {
         }
       },
     });
+    this.photo = new PhotoControl({
+      root,
+      scene: this.scene,
+      target: () => {
+        const city = this.insightsCity();
+        if (!city?.instance) return null;
+        const snapshot = city.snapshotDate === null ? Number.NaN : Date.parse(city.snapshotDate);
+        return {
+          repo: city.data.info.fullName,
+          date: Number.isFinite(snapshot) ? snapshot : city.loadedAt,
+          instance: city.instance,
+        };
+      },
+      look: () => this.preferences.look,
+      onToggle: (open) => {
+        this.summary.setActionExpanded('photo', open, 'photo-bar');
+        if (!open) {
+          this.summary.focusAction('photo');
+          return;
+        }
+        if (this.tour) this.endTour(false);
+        this.closeInsights();
+        this.explorer.close();
+        this.quests.close();
+        this.timeline.close();
+        this.onboarding.stop();
+        this.selection.hide();
+        this.scene.select(null, null);
+      },
+      shareHash: () => this.shareHash(),
+      showImage: (blob, fileName, repo) => {
+        this.cardDialog.openImage(blob, fileName, t('photo.alt', { repo }), t('photo.title'));
+      },
+    });
     this.scene.stage.controls.addEventListener('start', () => {
       this.pauseTour();
     });
@@ -669,7 +709,7 @@ export class App {
       this.pauseTour();
     if (
       this.tour &&
-      ['reset', 'time', 'find', 'architecture', 'quests', 'timeline'].includes(action)
+      ['reset', 'time', 'find', 'architecture', 'quests', 'timeline', 'photo'].includes(action)
     )
       this.endTour(false);
     const [city] = this.cities;
@@ -679,7 +719,8 @@ export class App {
         this.input.select();
         break;
       case 'escape':
-        if (this.tour) this.endTour(true);
+        if (this.photo.open) this.photo.close();
+        else if (this.tour) this.endTour(true);
         else if (this.galleryPage.visible) this.closeGallery();
         else if (target === this.input) this.scene.stage.renderer.domElement.focus();
         else this.scene.select(null, null);
@@ -713,6 +754,10 @@ export class App {
       case 'timeline':
         if (!city) return;
         this.timeline.toggle();
+        break;
+      case 'photo':
+        if (!city) return;
+        this.photo.toggle();
         break;
       case 'settings':
         this.openSettings();
@@ -826,6 +871,7 @@ export class App {
       return;
     }
     this.currentRoute = key;
+    this.pendingView = parseView(window.location.hash);
     this.welcome.hide();
     switch (route.kind) {
       case 'repo':
@@ -1340,6 +1386,7 @@ export class App {
 
   /** Single-city mode: one city with the full summary card. */
   private presentCity(city: LoadedCity): void {
+    this.photo.close();
     this.explorer.close();
     this.quests.close();
     this.timeline.close();
@@ -1352,6 +1399,12 @@ export class App {
     this.applyKnown(city);
     this.updateWeather();
     this.showSummary(city);
+    // A shared link can carry the exact camera view it was made from.
+    const view = this.pendingView;
+    if (view) {
+      this.pendingView = null;
+      this.scene.rig.goTo(new Vector3(...view.position), new Vector3(...view.target), false);
+    }
   }
 
   /** The summary card of a single city (redrawn when the language changes). */
@@ -1423,6 +1476,14 @@ export class App {
           title: t('timeline.buttonTitle'),
           onClick: () => {
             this.timeline.toggle();
+          },
+        },
+        {
+          id: 'photo',
+          label: t('photo.button'),
+          title: t('photo.buttonTitle'),
+          onClick: () => {
+            void this.photo.show();
           },
         },
         ...(city.snapshotDate === null
@@ -2254,11 +2315,15 @@ export class App {
 
   /** The address of what is on screen, without the tour. */
   private shareUrl(): string {
+    return `${window.location.origin}${window.location.pathname}${this.shareHash()}`;
+  }
+
+  /** The hash of what is on screen, without the tour (or a camera view). */
+  private shareHash(): string {
     const route = parseRoute(window.location.hash);
-    const base = `${window.location.origin}${window.location.pathname}`;
     const clean: Route =
       route.kind === 'gallery' && route.repo ? { kind: 'gallery', repo: route.repo } : route;
-    return `${base}${formatRoute(clean)}`;
+    return formatRoute(clean);
   }
 
   /** The current view at 4K (2.5K on phones), offered as a PNG. */

@@ -289,7 +289,6 @@ export class Stage {
     this.dirty = true;
   }
 
-  /** Register a per-frame callback. Returns an unsubscribe function. */
   /** Called with false when the WebGL context is lost and true once it is restored. */
   onContextChange(listener: (available: boolean) => void): () => void {
     this.contextListeners.add(listener);
@@ -298,6 +297,7 @@ export class Stage {
     };
   }
 
+  /** Register a per-frame callback. Returns an unsubscribe function. */
   onFrame(callback: FrameCallback): () => void {
     this.frameCallbacks.add(callback);
     this.dirty = true;
@@ -365,6 +365,37 @@ export class Stage {
     this.renderer.setPixelRatio(previous);
     this.renderer.setSize(width, height, false);
     this.dirty = true;
+    return copy;
+  }
+
+  /**
+   * Render the current view once at exactly `width` × `height` pixels
+   * (scaled down within the GPU's limits, aspect kept), for photographs
+   * whose shape does not follow the window's.
+   */
+  captureFrameAt(width: number, height: number): HTMLCanvasElement {
+    const gl = this.renderer.getContext();
+    const limit = Math.min(
+      this.renderer.capabilities.maxTextureSize,
+      Number(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE)) || 4096,
+    );
+    const scale = Math.min(1, limit / Math.max(width, height));
+    const w = Math.max(1, Math.round(width * scale));
+    const h = Math.max(1, Math.round(height * scale));
+    const previousRatio = this.renderer.getPixelRatio();
+    this.camera.clearViewOffset();
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setPixelRatio(1);
+    this.renderer.setSize(w, h, false);
+    this.renderer.render(this.scene, this.camera);
+    const copy = document.createElement('canvas');
+    copy.width = w;
+    copy.height = h;
+    copy.getContext('2d')?.drawImage(this.renderer.domElement, 0, 0);
+    this.renderer.setPixelRatio(previousRatio);
+    // Restores the canvas size, the aspect ratio and any view shift.
+    this.resize();
     return copy;
   }
 

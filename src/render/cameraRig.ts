@@ -53,6 +53,11 @@ export class CameraRig {
     this.flyTo(bookmark.position, bookmark.target, 0.85);
   }
 
+  /** Move the camera to a position looking at a target (a photo preset, a shared view). */
+  goTo(position: Vector3, target: Vector3, animate = true): void {
+    this.flyTo(position, target, animate ? 1.2 : 0);
+  }
+
   get isFlying(): boolean {
     return this.flight !== null;
   }
