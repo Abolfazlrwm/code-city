@@ -9,3 +9,4 @@ Short architecture decision records (ADRs) for the choices that shape Code City.
 | [0003](adr/0003-rendering-strategy.md)              | Instancing, on-demand rendering and grid picking    |
 | [0004](adr/0004-dependency-roads.md)                | Regex-extracted imports drawn as bundled roads      |
 | [0005](adr/0005-time-travel-sampling.md)            | Time travel from evenly sampled snapshots           |
+| [0006](adr/0006-gallery-snapshots.md)               | A gallery of static city snapshots                  |

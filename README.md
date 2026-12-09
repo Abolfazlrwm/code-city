@@ -50,7 +50,9 @@ Code City is being built in public, phase by phase (see the [roadmap](#roadmap))
 - [x] City card: a 1200×630 PNG with stats and awards (tallest tower, biggest district, ghost-town
       score, hottest spot, busiest crossroads…), downloadable or copyable
 - [x] Video export: record one turn around the city as WebM (MP4 on Safari) with MediaRecorder
-- [ ] Gallery of precomputed famous repositories
+- [x] Gallery: six famous repositories (express, flask, gin, redis, vite and react) frozen into
+      static JSON snapshots — they open instantly with **zero** API requests, time travel
+      included, so the demo works even when the hourly quota is gone (`#/gallery`)
 - [ ] Persian + English UI, mobile layout, keyboard shortcuts
 
 ## Run locally
@@ -74,6 +76,19 @@ npm run dev        # http://localhost:5173
 | `npm run typecheck`    | TypeScript in strict mode, no emit                    |
 | `npm run format:check` | Prettier check                                        |
 | `npm run check`        | Everything CI runs, in order                          |
+| `npm run snapshot`     | Freeze repositories into gallery snapshots (below)    |
+
+### Refreshing the gallery
+
+Gallery cities are static files in `public/gallery/`, written by a Node script that runs the same
+loaders as the browser. A token is optional but strongly recommended (about 130 requests per
+repository); it is read from the environment and never written anywhere.
+
+```bash
+export GITHUB_TOKEN=$(gh auth token)      # PowerShell: $env:GITHUB_TOKEN = gh auth token
+npm run snapshot -- expressjs/express pallets/flask
+npm run snapshot                          # only rebuild public/gallery/index.json
+```
 
 ## Architecture
 
@@ -87,10 +102,13 @@ src/
   model/    file tree, city model (buildings, metrics, aggregation), languages, activity, glow
   layout/   squarified treemap, nested city layout (districts, streets, lots), road routing
   export/   City card (2D canvas) and video recording (MediaRecorder)
+  snapshot/ gallery snapshot format (compact, versioned JSON) and gallery index
   render/   Three.js stage, instanced city view, camera rig, grid-accelerated picking
   ui/       DOM helper and widgets (cards, tooltip, token dialog, quota pill, error messages)
   i18n/     string tables, plural rules and Intl formatting
   util/     formatting, deterministic PRNG, semaphore
+scripts/
+  snapshot.ts  Node script that freezes repositories into public/gallery/
 ```
 
 Data flows one way: **GitHub → `RepoData` → `CityModel` → `CityLayout` → `CityView`**. The
@@ -99,8 +117,9 @@ where it stands, and the view only draws. Design decisions are recorded in [`doc
 [rate limits and caching](docs/adr/0001-rate-limit-and-caching-strategy.md),
 [layout algorithm](docs/adr/0002-city-layout-algorithm.md),
 [rendering strategy](docs/adr/0003-rendering-strategy.md),
-[dependency roads](docs/adr/0004-dependency-roads.md) and
-[time travel](docs/adr/0005-time-travel-sampling.md).
+[dependency roads](docs/adr/0004-dependency-roads.md),
+[time travel](docs/adr/0005-time-travel-sampling.md) and
+[gallery snapshots](docs/adr/0006-gallery-snapshots.md).
 
 ## Performance notes
 
@@ -115,6 +134,8 @@ where it stands, and the view only draws. Design decisions are recorded in [`doc
 - Rain, flames and stars animate on the GPU; the render loop only runs continuously while
   something moves (storm, clouds, fire) and everything is frozen for `prefers-reduced-motion`.
 - All dependency roads are a single draw call; at most 12,000 are drawn.
+- Gallery snapshots store each path once, front-coded: the biggest one (React: 7,300 files and
+  5,700 roads) is 1 MB, about 340 KB gzipped, and opens in about 1.5 s from a cold page load.
 
 ## Limitations
 
@@ -136,6 +157,8 @@ where it stands, and the view only draws. Design decisions are recorded in [`doc
   is available for single cities only.
 - Recorded WebM files carry no duration metadata (a MediaRecorder limitation), so some players
   cannot seek in them; Safari records MP4 instead.
+- Gallery cities are frozen on the date shown on their card; "Build it live" loads today's
+  version from GitHub (with the usual API cost).
 - City life is approximate by design: "abandoned" means identical to the tree from the first day
   of the month a year ago; ruins cover files deleted since then (or during time travel); fires
   need two sampled bug-fix commits ("fix"/"bug" in the message); the weather reflects the head
