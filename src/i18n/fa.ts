@@ -856,4 +856,77 @@ export const fa: StringTable = {
   'coach.architecture.title': 'کاوشگر معماری',
   'coach.architecture.body':
     'لایه‌ها، چرخه‌های import، هاب‌ها، نقاط داغ و بیشتر، هرکدام با شواهدش و این‌که سنجیده است یا برآوردی — به‌همراه نقشهٔ شهر، گراف ماژول‌ها و درخت پوشه‌ها که به شهر سه‌بعدی وصل‌اند. میان‌بر: A.',
+  'quest.button': 'مأموریت‌ها',
+  'quest.buttonTitle': 'مأموریت‌های شهر: با پیدا کردن نشانه‌های این کدبیس با آن آشنا شوید (Q)',
+  'quest.eyebrow': 'مأموریت‌های شهر',
+  'quest.close': 'بستن مأموریت‌ها',
+  'quest.intro':
+    'چالش‌هایی ساخته‌شده از داده‌های خود این مخزن. با انتخاب ساختمان‌ها در شهر پاسخ دهید.',
+  'quest.loading': 'در حال آماده‌سازی مأموریت‌ها…',
+  'quest.none': 'برای این شهر مأموریتی نیست: هنوز دادهٔ کافی از کدش در دست نیست.',
+  'quest.progress': '{done} از {total} حل شده',
+  'quest.list': 'همهٔ مأموریت‌ها',
+  'quest.hint': 'راهنمایی',
+  'quest.hintMore': 'راهنمایی بیشتر',
+  'quest.reveal': 'نشانم بده',
+  'quest.revealed': 'در شهر نشان داده شد: برای حل، یکی از ساختمان‌های روشن را انتخاب کنید.',
+  'quest.solved': 'حل شد',
+  'quest.next': 'مأموریت بعدی',
+  'quest.reset': 'از نو',
+  'quest.all': 'همهٔ مأموریت‌ها حل شد: حالا راه‌های این شهر را می‌شناسید.',
+  'quest.wrong': 'این نیست: {file}',
+  'quest.found': 'پیدا شد: {file}',
+  'quest.step': 'گام {step} از {total}',
+  'quest.tallest.title': 'بلندترین برج',
+  'quest.tallest.prompt': 'طولانی‌ترین فایل منبع دست‌نویسِ محصول را پیدا کنید.',
+  'quest.tallest.hint1': 'ارتفاع یعنی تعداد خط‌های کد: بلندترین بام را پیدا کنید.',
+  'quest.tallest.hint2': 'در {area} قرار دارد.',
+  'quest.tallest.done':
+    '{file} {lines} خط دارد. فایل‌های بلند اغلب چند مسئولیت را با هم دارند: جای خوبی برای شروع خواندن و فکر کردن به تقسیم.',
+  'quest.connected.title': 'شلوغ‌ترین چهارراه',
+  'quest.connected.prompt': 'فایلی را پیدا کنید که بیشترین فایل‌ها آن را import می‌کنند.',
+  'quest.connected.hint1':
+    'جاده‌ها همان importها هستند: ساختمانی را بیابید که بیشترین جاده‌ها به آن می‌رسند (سر کهربایی جاده‌ها).',
+  'quest.connected.hint2':
+    'در {area} است. لنز «import‌کننده‌ها» در نقشهٔ معماری آن را داغ‌ترین رنگ می‌کند.',
+  'quest.connected.done':
+    '{file} را {importers} فایل مستقیم import می‌کنند و {dependents} فایل مستقیم یا غیرمستقیم به آن وابسته‌اند. تغییر در آن دور می‌رود: زود بخوانیدش.',
+  'quest.largest-module.title': 'بزرگ‌ترین محله',
+  'quest.largest-module.prompt': 'به هر فایلی از ماژولی که بیشترین خط کد را دارد سر بزنید.',
+  'quest.largest-module.hint1':
+    'ماژول‌ها بخش‌های اصلی محصول‌اند: پوشه‌هایی که هرجا یکی بیشتر کد را داشته، ریزتر شده‌اند.',
+  'quest.largest-module.hint2': 'نامش {area} است.',
+  'quest.largest-module.done':
+    '{module} {files} فایل و {lines} خط دارد: بزرگ‌ترین بخش محصول، در لایهٔ {layer}.',
+  'quest.largest-module.doneNoLayer':
+    '{module} {files} فایل و {lines} خط دارد: بزرگ‌ترین بخش محصول.',
+  'quest.active-district.title': 'کار کجا انجام می‌شود',
+  'quest.active-district.prompt':
+    'فایلی در پوشه‌ای پیدا کنید که در commitهای اخیر بیشترین تغییر را داشته.',
+  'quest.active-district.hint1': 'پنجره‌های روشن یعنی commitهای اخیر: روشن‌ترین محله را پیدا کنید.',
+  'quest.active-district.hint2': 'پوشه {area} است.',
+  'quest.active-district.done':
+    '{folder} در {sampled} commit نمونه {commits} بار تغییر کرده. نواحی پرکار جایی‌اند که بازبینی، تداخل و باگ‌های تازه بیشتر رخ می‌دهد.',
+  'quest.cycle.title': 'دور خود چرخیدن',
+  'quest.cycle.prompt': 'فایلی را پیدا کنید که بخشی از یک چرخهٔ import است.',
+  'quest.cycle.hint1':
+    'برخی فایل‌ها مستقیم یا در یک حلقه یکدیگر را import می‌کنند. کاوشگر معماری چرخه‌ها را فهرست می‌کند.',
+  'quest.cycle.hint2': 'در {area} بگردید.',
+  'quest.cycle.done':
+    'یک حلقه از آن: {loop}. فایل‌های یک چرخه با هم فهمیده و تغییر داده می‌شوند؛ کد تحلیل‌شده {cycles} چرخه دارد.',
+  'quest.isolated.title': 'گوشهٔ دنج',
+  'quest.isolated.prompt':
+    'فایل منبعی را پیدا کنید که هیچ پیوند importی با بقیهٔ کد تحلیل‌شده ندارد.',
+  'quest.isolated.hint1': 'هیچ جاده‌ای به آن نمی‌رسد و از آن بیرون نمی‌رود.',
+  'quest.isolated.hint2': '{area} را امتحان کنید.',
+  'quest.isolated.done':
+    'نه چیزی import می‌کند و نه فایل تحلیل‌شده‌ای آن را import می‌کند ({count} فایل این‌گونه‌اند). ممکن است نقطهٔ ورود، اسکریپت یا کدی بلااستفاده باشد: ارزش نگاه دارد.',
+  'quest.chain.title': 'دنبال زنجیره',
+  'quest.chain.prompt':
+    'عمیق‌ترین زنجیرهٔ import را بپیمایید: از {first} شروع کنید و به هر فایلی که به آن می‌رسد سر بزنید.',
+  'quest.chain.hint1': 'هر فایل فایل بعدی را import می‌کند: جاده‌هایش را دنبال کنید.',
+  'quest.chain.hint2': 'بعدی: {next}.',
+  'quest.chain.done':
+    '{steps} فایل از زنجیره‌ای {length}-فایلی را دنبال کردید. تغییری در {last} می‌تواند تا {first} بالا برود.',
+  'shortcuts.quests': 'مأموریت‌های شهر',
 };

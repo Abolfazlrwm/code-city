@@ -72,6 +72,8 @@ import { SettingsDialog } from '../ui/settingsDialog.ts';
 import { CityScene } from './cityScene.ts';
 import type { ExplorerTarget } from './explorerControl.ts';
 import { ExplorerControl } from './explorerControl.ts';
+import type { QuestTarget } from './questControl.ts';
+import { QuestControl } from './questControl.ts';
 import { loadActivity, planActivityBudget } from './loadActivity.ts';
 import { loadAnalysis } from './loadAnalysis.ts';
 import { loadCiStatus } from './loadCi.ts';
@@ -201,6 +203,7 @@ export class App {
   private readonly insights: InsightsPanel;
   private insightsOpen = false;
   private readonly explorer: ExplorerControl;
+  private readonly quests: QuestControl;
   private readonly insightsCache = new WeakMap<
     LoadedCity,
     { deps: readonly unknown[]; value: CityInsights }
@@ -493,12 +496,35 @@ export class App {
         if (open) {
           if (this.tour) this.endTour(false);
           this.closeInsights();
-          if (compactLayout()) this.setPanelOpen(false);
+          if (compactLayout()) {
+            this.setPanelOpen(false);
+            this.quests.close();
+          }
         } else if (restoreFocus) {
           this.summary.focusAction('architecture');
         }
       },
       compact: compactLayout,
+    });
+    this.quests = new QuestControl({
+      mount: (element) => {
+        root.append(element);
+      },
+      scene: this.scene,
+      target: () => this.questTarget(),
+      onToggle: (open, restoreFocus) => {
+        this.summary.setActionExpanded('quests', open, this.quests.elementId);
+        if (open) {
+          if (this.tour) this.endTour(false);
+          if (compactLayout()) {
+            this.setPanelOpen(false);
+            this.closeInsights();
+            this.explorer.close();
+          }
+        } else if (restoreFocus) {
+          this.summary.focusAction('quests');
+        }
+      },
     });
     this.scene.stage.controls.addEventListener('start', () => {
       this.pauseTour();
@@ -510,6 +536,7 @@ export class App {
       if (this.tour) this.endTour(false, false);
       this.showSelection(this.cityOf(instance), building);
       this.explorer.reveal(building?.fileCount === 1 ? building.path : null);
+      this.quests.check(building?.fileCount === 1 ? building.path : null);
     };
     this.scene.stage.onContextChange((available) => {
       if (available) {
@@ -602,7 +629,7 @@ export class App {
       )
     )
       this.pauseTour();
-    if (this.tour && ['reset', 'time', 'find', 'architecture'].includes(action))
+    if (this.tour && ['reset', 'time', 'find', 'architecture', 'quests'].includes(action))
       this.endTour(false);
     const [city] = this.cities;
     switch (action) {
@@ -637,6 +664,10 @@ export class App {
       case 'architecture':
         if (!city) return;
         this.explorer.toggle();
+        break;
+      case 'quests':
+        if (!city) return;
+        this.quests.toggle();
         break;
       case 'settings':
         this.openSettings();
@@ -831,6 +862,7 @@ export class App {
     this.summary.hide();
     this.closeInsights();
     this.explorer.close();
+    this.quests.close();
     this.onboarding.stop();
     this.compareCard.hide();
     this.selection.hide();
@@ -891,6 +923,7 @@ export class App {
     this.panel.hidden = true;
     this.closeInsights();
     this.explorer.close();
+    this.quests.close();
     this.onboarding.stop();
     this.scene.setCovered(true);
     this.welcome.hide();
@@ -1055,6 +1088,7 @@ export class App {
       this.showSelection(selected, selected.instance?.selectedBuilding ?? null);
     }
     this.explorer.refresh();
+    this.quests.refresh();
     this.updateTitle();
   }
 
@@ -1255,6 +1289,7 @@ export class App {
   /** Single-city mode: one city with the full summary card. */
   private presentCity(city: LoadedCity): void {
     this.explorer.close();
+    this.quests.close();
     this.setPanelOpen(false);
     this.compareCard.hide();
     const layout = this.layoutOf(city.model);
@@ -1322,6 +1357,14 @@ export class App {
           },
         },
         {
+          id: 'quests',
+          label: t('quest.button'),
+          title: t('quest.buttonTitle'),
+          onClick: () => {
+            this.quests.toggle();
+          },
+        },
+        {
           id: 'compare',
           label: t('compare.button'),
           title: t('compare.title'),
@@ -1352,6 +1395,7 @@ export class App {
     this.summary.setCi(city.ci);
     this.summary.setActionExpanded('insights', this.insightsOpen, this.insights.element.id);
     this.summary.setActionExpanded('architecture', this.explorer.open, this.explorer.elementId);
+    this.summary.setActionExpanded('quests', this.quests.open, this.quests.elementId);
     this.refreshNotes(city);
     this.refreshInsights();
   }
@@ -1407,6 +1451,14 @@ export class App {
         activity: city.activity,
       },
     };
+  }
+
+  /** Quests, like the explorer, are about a single city as it is today. */
+  private questTarget(): QuestTarget | null {
+    const target = this.explorerTarget();
+    if (!target) return null;
+    const { repo, model, files, analysis, activity } = target.city;
+    return { instance: target.instance, city: { repo, model, files, analysis, activity } };
   }
 
   /** The insights panel belongs to a single city shown as it is today. */
@@ -1494,6 +1546,7 @@ export class App {
   /** Compare mode: two cities side by side on one stage, with a comparison table. */
   private presentCompare(): void {
     this.explorer.close();
+    this.quests.close();
     this.setPanelOpen(false);
     this.summary.hide();
     this.closeInsights();
@@ -1604,6 +1657,7 @@ export class App {
       this.showSelection(city, city.instance?.selectedBuilding ?? null);
       this.refreshInsights();
       this.explorer.refresh();
+      this.quests.refresh();
     }
   }
 
@@ -1724,6 +1778,7 @@ export class App {
     this.selection.hide();
     this.closeInsights();
     this.explorer.close();
+    this.quests.close();
     this.panel.hidden = true;
     this.tour = {
       stops,
@@ -2111,6 +2166,7 @@ export class App {
     this.pendingHistory = city;
     this.closeInsights();
     this.explorer.close();
+    this.quests.close();
     this.onboarding.stop();
     this.summary.setActionBusy('time', true);
     try {

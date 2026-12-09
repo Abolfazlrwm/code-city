@@ -1,0 +1,153 @@
+/* City Quests: loaded with its chunk on first use. */
+
+.quest-panel {
+  position: absolute;
+  z-index: 7;
+  inset-block-end: 16px;
+  inset-inline: max(16px, calc((100% - 600px) / 2));
+  display: flex;
+  flex-direction: column;
+  max-height: min(46%, 420px);
+  overflow: hidden;
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(8px);
+}
+.quest-panel:focus {
+  outline: none;
+}
+.quest-panel:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.quest-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px 4px 16px;
+}
+.quest-head .atlas-eyebrow {
+  margin: 0;
+}
+.quest-progress {
+  color: var(--muted);
+  font-size: 0.74rem;
+}
+.quest-list {
+  display: flex;
+  gap: 6px;
+  padding: 4px 16px 8px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.quest-chip {
+  display: inline-flex;
+  flex: none;
+  gap: 6px;
+  align-items: center;
+  padding: 4px 10px 4px 5px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.74rem;
+  cursor: pointer;
+}
+.quest-chip[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--text);
+}
+.quest-chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.quest-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 8%);
+  font: 650 0.7rem var(--mono);
+}
+.quest-chip[data-done='true'] .quest-mark {
+  background: var(--mint);
+  color: #0a211b;
+}
+.quest-body {
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 16px 14px;
+  border-block-start: 1px solid var(--rule);
+}
+.quest-title {
+  margin: 10px 0 4px;
+  font-size: 1rem;
+}
+.quest-prompt {
+  margin: 0 0 8px;
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+.quest-step {
+  margin: 0 0 8px;
+  color: var(--accent);
+  font: 600 0.72rem var(--mono);
+}
+.quest-hints {
+  margin: 0 0 8px;
+  padding-inline-start: 18px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+.quest-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.quest-actions .button {
+  padding: 6px 12px;
+  font-size: 0.8rem;
+}
+.quest-badge {
+  display: inline-block;
+  margin: 0 0 6px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--mint);
+  color: #0a211b;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.quest-explanation {
+  margin: 0 0 10px;
+  font-size: 0.84rem;
+  line-height: 1.55;
+}
+.quest-feedback {
+  min-height: 1.2em;
+  margin: 8px 0 0;
+  color: var(--accent);
+  font-size: 0.78rem;
+}
+.quest-note {
+  margin: 8px 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+@media (max-width: 800px), (max-height: 540px) and (pointer: coarse) {
+  .quest-panel {
+    z-index: 8;
+    inset-block-end: max(6px, env(safe-area-inset-bottom));
+    inset-inline: 8px;
+    max-height: min(52dvh, calc(100% - var(--topbar-height, 136px) - 18px));
+    background: var(--panel-solid);
+  }
+}

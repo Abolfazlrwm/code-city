@@ -38,6 +38,7 @@ describe('shortcutFor', () => {
     expect(press('f')).toBe('find');
     expect(press('i')).toBe('insights');
     expect(press('a')).toBe('architecture');
+    expect(press('q')).toBe('quests');
     expect(press('ش', { code: 'KeyA' })).toBe('architecture');
     expect(press('s')).toBe('settings');
     expect(press('j')).toBe('tour');

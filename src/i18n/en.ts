@@ -852,6 +852,80 @@ export const en = {
   'coach.architecture.title': 'Architecture explorer',
   'coach.architecture.body':
     'Layers, import cycles, hubs, hotspots and more, each with its evidence and whether it is measured or a heuristic — plus a city map, a module graph and a folder tree linked to the 3D city. Shortcut: A.',
+  'quest.button': 'Quests',
+  'quest.buttonTitle': 'City Quests: get to know this codebase by finding its landmarks (Q)',
+  'quest.eyebrow': 'City quests',
+  'quest.close': 'Close quests',
+  'quest.intro':
+    'Challenges built from this repository’s own data. Answer by selecting buildings in the city.',
+  'quest.loading': 'Preparing quests…',
+  'quest.none': 'No quests for this city: there is too little data about its code yet.',
+  'quest.progress': '{done} of {total} solved',
+  'quest.list': 'All quests',
+  'quest.hint': 'Hint',
+  'quest.hintMore': 'Another hint',
+  'quest.reveal': 'Show me',
+  'quest.revealed': 'Highlighted in the city: select one of the lit buildings to solve it.',
+  'quest.solved': 'Solved',
+  'quest.next': 'Next quest',
+  'quest.reset': 'Start over',
+  'quest.all': 'Every quest solved: you know your way around this city.',
+  'quest.wrong': 'Not this one: {file}',
+  'quest.found': 'Found: {file}',
+  'quest.step': 'Step {step} of {total}',
+  'quest.tallest.title': 'The tallest tower',
+  'quest.tallest.prompt': 'Find the longest hand-written source file of the product.',
+  'quest.tallest.hint1': 'Height is lines of code: look for the highest roof.',
+  'quest.tallest.hint2': 'It stands in {area}.',
+  'quest.tallest.done':
+    '{file} has {lines} lines. Long files often mix several responsibilities: a good place to start reading, and to consider splitting.',
+  'quest.connected.title': 'The busiest crossing',
+  'quest.connected.prompt': 'Find the file that the most other files import.',
+  'quest.connected.hint1':
+    'Roads are imports: look for the building where the most roads arrive (their amber ends).',
+  'quest.connected.hint2':
+    'It belongs to {area}. The Importers lens of the architecture map colours it hottest.',
+  'quest.connected.done':
+    '{file} is imported directly by {importers} files, and {dependents} depend on it directly or not. A change there travels far: read it early.',
+  'quest.largest-module.title': 'The biggest district',
+  'quest.largest-module.prompt': 'Visit any file of the module with the most lines of code.',
+  'quest.largest-module.hint1':
+    'Modules are the main parts of the product: folders, refined where one holds most of the code.',
+  'quest.largest-module.hint2': 'Its name is {area}.',
+  'quest.largest-module.done':
+    '{module} holds {files} files and {lines} lines: the largest part of the product, in layer {layer}.',
+  'quest.largest-module.doneNoLayer':
+    '{module} holds {files} files and {lines} lines: the largest part of the product.',
+  'quest.active-district.title': 'Where the work happens',
+  'quest.active-district.prompt':
+    'Find a file in the folder that changed most in the recent commits.',
+  'quest.active-district.hint1':
+    'Lit windows mean recent commits: look for the brightest neighbourhood.',
+  'quest.active-district.hint2': 'The folder is {area}.',
+  'quest.active-district.done':
+    '{folder} was changed {commits} times in the {sampled} sampled commits. Busy areas are where reviews, conflicts and fresh bugs tend to be.',
+  'quest.cycle.title': 'Going in circles',
+  'quest.cycle.prompt': 'Find a file that is part of an import cycle.',
+  'quest.cycle.hint1':
+    'Some files import each other, directly or around a loop. The architecture explorer lists the cycles.',
+  'quest.cycle.hint2': 'Look in {area}.',
+  'quest.cycle.done':
+    'One loop of it: {loop}. Files in a cycle are understood and changed together; the analyzed code has {cycles} cycles.',
+  'quest.isolated.title': 'The quiet corner',
+  'quest.isolated.prompt':
+    'Find a source file with no import links to the rest of the analyzed code.',
+  'quest.isolated.hint1': 'No roads lead to or from it.',
+  'quest.isolated.hint2': 'Try {area}.',
+  'quest.isolated.done':
+    'It neither imports nor is imported by analyzed files ({count} files are like it). It may be an entry point, a script, or code nobody uses any more: worth a look.',
+  'quest.chain.title': 'Follow the chain',
+  'quest.chain.prompt':
+    'Walk the deepest import chain: start at {first}, then visit each file it leads to.',
+  'quest.chain.hint1': 'Each file imports the next one: follow its roads.',
+  'quest.chain.hint2': 'Next: {next}.',
+  'quest.chain.done':
+    'You followed {steps} files of a chain {length} files long. A change in {last} can ripple all the way up to {first}.',
+  'shortcuts.quests': 'City quests',
 } as const;
 
 export type StringKey = keyof typeof en;
