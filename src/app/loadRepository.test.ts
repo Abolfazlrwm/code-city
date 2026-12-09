@@ -23,12 +23,14 @@ function routes(commits: unknown[]): Record<string, unknown> {
       tree: [{ path: 'a.ts', type: 'blob', sha: 'abc', size: 10 }],
     },
     '/repos/octo/city/languages': { TypeScript: 10 },
+    // The year-old probe: the branch looked the same a year ago.
+    '/repos/octo/city/commits?sha=main&until=2025-01-01T00%3A00%3A00.000Z&per_page=1': commits,
   };
 }
 
 const commit = {
   sha: 's1',
-  commit: { message: 'init', tree: { sha: 't1' }, committer: { date: '2026-01-01T00:00:00Z' } },
+  commit: { message: 'init', tree: { sha: 't1' }, committer: { date: '2026-01-15T00:00:00Z' } },
 };
 
 function client(table: Record<string, unknown>) {
@@ -44,14 +46,17 @@ function client(table: Record<string, unknown>) {
 }
 
 describe('loadRepository', () => {
-  it('loads metadata, head commit, tree and languages with 4 requests', async () => {
+  it('loads metadata, head commit, tree, languages and the year-old probe', async () => {
     const github = client(routes([commit]));
     const steps: LoadStep[] = [];
     const data = await loadRepository(github, REPO, { onStep: (step) => steps.push(step) });
     expect(data.head.sha).toBe('s1');
     expect(data.tree.files).toHaveLength(1);
     expect(data.languages).toEqual({ TypeScript: 10 });
-    expect(data.apiRequests).toBe(4);
+    expect(data.probe?.commit.sha).toBe('s1');
+    expect(data.probe?.files).toHaveLength(1);
+    // repo, commits, tree, languages, probe lookup (the probe tree is the same tree, cached).
+    expect(data.apiRequests).toBe(5);
     expect(steps).toEqual(['repo', 'commits', 'tree', 'languages']);
 
     const again = await loadRepository(github, REPO);

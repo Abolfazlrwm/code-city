@@ -1,8 +1,16 @@
-import { fetchCommitPage, fetchLanguages, fetchRepoInfo, fetchTree } from '../github/api.ts';
+import {
+  fetchCommitAt,
+  fetchCommitPage,
+  fetchLanguages,
+  fetchRepoInfo,
+  fetchTree,
+} from '../github/api.ts';
 import type { GitHubClient } from '../github/client.ts';
 import { GitHubError } from '../github/errors.ts';
 import type { RepoRef } from '../github/repoRef.ts';
 import type { CommitSummary, LanguageBytes, RepoInfo, RepoTree } from '../github/types.ts';
+import type { AgeProbe } from '../model/age.ts';
+import { probeTime } from '../model/age.ts';
 
 /** Everything fetched from GitHub for one repository. */
 export interface RepoData {
@@ -15,6 +23,8 @@ export interface RepoData {
   readonly commitPages: number;
   readonly tree: RepoTree;
   readonly languages: LanguageBytes;
+  /** The tree from about a year ago (null for younger repositories or on failure). */
+  readonly probe: AgeProbe | null;
   /** api.github.com requests that actually hit the network for this load. */
   readonly apiRequests: number;
 }
@@ -27,8 +37,37 @@ export interface LoadOptions {
 }
 
 /**
- * Fetch the data a basic city needs: 4 API requests on a cold cache, 0 when
- * everything is cached (trees are immutable and cached indefinitely).
+ * The branch as it was about a year ago, to tell untouched files and deleted
+ * ones apart. Optional: any failure just means no probe.
+ */
+async function loadAgeProbe(
+  client: GitHubClient,
+  ref: RepoRef,
+  branch: string,
+  head: CommitSummary,
+  signal?: AbortSignal,
+): Promise<AgeProbe | null> {
+  const headTime = Date.parse(head.date);
+  if (Number.isNaN(headTime)) {
+    return null;
+  }
+  try {
+    const until = new Date(probeTime(headTime)).toISOString();
+    const commit = await fetchCommitAt(client, ref, branch, until, signal);
+    if (!commit) {
+      return null; // the repository is younger than the probe
+    }
+    const tree = await fetchTree(client, ref, commit.treeSha, signal);
+    return { date: Date.parse(commit.date), commit, files: tree.files };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Fetch the data a basic city needs: 6 API requests on a cold cache (the
+ * year-old probe included), 0 when everything is cached (trees and
+ * point-in-time lookups are immutable and cached indefinitely).
  */
 export async function loadRepository(
   client: GitHubClient,
@@ -50,9 +89,10 @@ export async function loadRepository(
 
   onStep?.('tree');
   const languagesPromise = fetchLanguages(client, ref, signal);
+  const probePromise = loadAgeProbe(client, ref, info.defaultBranch, head, signal);
   const tree = await fetchTree(client, ref, head.treeSha, signal);
   onStep?.('languages');
-  const languages = await languagesPromise;
+  const [languages, probe] = await Promise.all([languagesPromise, probePromise]);
 
   return {
     ref: { owner: info.owner || ref.owner, name: info.name || ref.name },
@@ -62,6 +102,7 @@ export async function loadRepository(
     commitPages: page.lastPage ?? 1,
     tree,
     languages,
+    probe,
     apiRequests: client.networkRequests - before,
   };
 }
