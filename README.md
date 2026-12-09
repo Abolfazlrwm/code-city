@@ -28,7 +28,11 @@ Code City is being built in public, phase by phase (see the [roadmap](#roadmap))
 - [x] Two-level cache (memory + localStorage); SHA-addressed data is cached forever
 - [x] Optional personal access token, kept in memory only
 - [x] Shareable links: `#/repo/owner/name`
-- [ ] 3D city: folders as neighborhoods, files as buildings
+- [x] 3D city: folders become terraced neighborhoods (nested squarified treemap), files become
+      buildings colored by language; height follows lines of code (√, linear or log scale)
+- [x] Hover any building for path, size, lines and last change; click to fly to it and open it on
+      GitHub; click a district to zoom into it
+- [x] Smooth on 10k+ files: instanced rendering, on-demand frames, grid picking, building cap
 - [ ] Dependency roads and glowing windows from commit activity
 - [ ] Time travel through the commit history
 - [ ] Weather from CI, fires on bug-fix hotspots, abandoned buildings and ruins
@@ -64,21 +68,31 @@ Everything runs in the browser; there is no server.
 
 ```
 src/
-  app/      application controller, hash router, repository loader
+  app/      application controller, scene controller, router, repository/activity loaders
   github/   REST client, tiered cache, typed errors, rate-limit parsing, response mappers
-  model/    language detection (Linguist colors, categories, import families)
-  render/   Three.js stage with on-demand rendering
-  ui/       DOM helper and widgets (status card, token dialog, quota pill, error messages)
+  model/    file tree, city model (buildings, metrics, aggregation), languages, commit activity
+  layout/   squarified treemap and the nested city layout (districts, streets, lots)
+  render/   Three.js stage, instanced city view, camera rig, grid-accelerated picking
+  ui/       DOM helper and widgets (cards, tooltip, token dialog, quota pill, error messages)
   i18n/     string tables, plural rules and Intl formatting
   util/     formatting, deterministic PRNG, semaphore
 ```
 
-Design decisions are recorded in [`docs/`](docs/README.md), starting with the
-[rate-limit and caching strategy](docs/adr/0001-rate-limit-and-caching-strategy.md).
+Data flows one way: **GitHub → `RepoData` → `CityModel` → `CityLayout` → `CityView`**. The
+model decides what a building is (file or merged block, lines, footprint), the layout decides
+where it stands, and the view only draws. Design decisions are recorded in [`docs/`](docs/README.md):
+[rate limits and caching](docs/adr/0001-rate-limit-and-caching-strategy.md),
+[layout algorithm](docs/adr/0002-city-layout-algorithm.md) and
+[rendering strategy](docs/adr/0003-rendering-strategy.md).
 
 ## Performance notes
 
-_To be documented._
+- Measured on `golang/go` (16,771 files): building the model takes ~100 ms, the layout ~80 ms and
+  the scene ~90 ms on a desktop browser. Open DevTools → Performance to see the `codecity:*` marks.
+- The whole city is drawn with two instanced draw calls; idle cities render **no** frames.
+- Picking uses a ground-plane grid instead of testing every instance per pointer move.
+- More than 30,000 buildings (12,000 on touch devices) are capped by merging each folder's
+  smallest files into a block.
 
 ## Limitations
 
