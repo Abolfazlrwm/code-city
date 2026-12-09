@@ -1784,3 +1784,111 @@ a.button {
     font-size: 0.68rem;
   }
 }
+
+.tour-panel {
+  position: absolute;
+  z-index: 7;
+  inset-block-end: max(16px, env(safe-area-inset-bottom));
+  inset-inline: max(16px, calc((100% - 880px) / 2));
+  overflow: auto;
+  max-height: 42dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px 22px;
+  padding: 16px 20px;
+  background: rgb(10 24 32 / 96%);
+  border: 1px solid #53776f;
+  border-radius: 12px;
+  box-shadow: 0 12px 48px rgb(0 0 0 / 40%);
+}
+.tour-panel:focus-visible {
+  outline: 1px solid var(--mint);
+}
+.tour-meter {
+  display: flex;
+  grid-column: 1/-1;
+  height: 3px;
+  gap: 4px;
+}
+.tour-meter span {
+  flex: 1;
+  background: #31424b;
+  font-size: 0;
+  border-radius: 2px;
+}
+.tour-meter span[data-state='past'] {
+  background: #4a887d;
+}
+.tour-meter span[data-state='current'] {
+  background: var(--mint);
+}
+.tour-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--mint);
+  font: 600 0.73rem var(--mono);
+}
+:lang(fa) .tour-meta {
+  font-family: var(--font);
+}
+.tour-meta bdi {
+  color: var(--muted);
+  font-weight: 450;
+}
+.tour-title {
+  margin: 7px 0 4px;
+  font-size: 1.3rem;
+  letter-spacing: -0.02em;
+}
+.tour-path {
+  margin: 0;
+  font: 600 0.8rem var(--mono);
+  color: var(--accent);
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+[dir='rtl'] .tour-path {
+  text-align: right;
+}
+.tour-facts {
+  padding: 0;
+  margin: 6px 0 0;
+  list-style: none;
+  color: #c2d1d4;
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+.tour-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+}
+.tour-nav .button {
+  min-height: 38px;
+  font-size: 0.84rem;
+  padding: 7px 10px;
+}
+.tour-play[aria-pressed='true'],
+.tour-launch {
+  border-color: #5b978c;
+  color: var(--mint);
+  background: #17312f;
+}
+[dir='rtl'] .tour-step .glyph {
+  transform: scaleX(-1);
+}
+@media (max-width: 740px) {
+  .tour-panel {
+    inset-inline: 8px;
+    inset-block-end: max(8px, env(safe-area-inset-bottom));
+    grid-template-columns: 1fr;
+    padding: 12px 15px;
+    gap: 9px;
+  }
+  .tour-nav .button:last-child {
+    margin-inline-start: auto;
+  }
+}

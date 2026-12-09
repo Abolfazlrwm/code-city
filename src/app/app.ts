@@ -14,8 +14,8 @@ import type { ActivityData } from '../model/activity.ts';
 import { NO_ACTIVITY } from '../model/activity.ts';
 import type { AgeInfo } from '../model/age.ts';
 import { compareWithProbe, deletedSinceProbe } from '../model/age.ts';
-import type { CityStats } from '../model/awards.ts';
-import { cityAwards, computeCityStats } from '../model/awards.ts';
+import type { CityStats, Landmark } from '../model/awards.ts';
+import { cityAwards, cityLandmarks, computeCityStats } from '../model/awards.ts';
 import type { CiState, CiStatus } from '../model/ci.ts';
 import { NO_CI, weatherFor } from '../model/ci.ts';
 import type { Building, CityModel } from '../model/cityModel.ts';
@@ -41,6 +41,9 @@ import { FileFinder, SelectionCard } from '../ui/selectionCard.ts';
 import { ShortcutsDialog } from '../ui/shortcutsDialog.ts';
 import { shortcutFor } from './shortcuts.ts';
 import { StatusCard } from '../ui/statusCard.ts';
+import type { CameraBookmark } from '../render/cameraRig.ts';
+import { TourPanel } from '../ui/tourPanel.ts';
+import type { SummaryAction } from '../ui/summaryCard.ts';
 import { SummaryCard } from '../ui/summaryCard.ts';
 import { TimeBar } from '../ui/timeBar.ts';
 import { TokenDialog } from '../ui/tokenDialog.ts';
@@ -168,6 +171,25 @@ export class App {
   private currentLoad: AbortController | null = null;
   private currentRoute: string | null = null;
   private cities: LoadedCity[] = [];
+
+  private tour: {
+    stops: { city: LoadedCity; landmark: Landmark }[];
+    index: number;
+    bookmark: CameraBookmark;
+    playing: boolean;
+    timer: number | null;
+  } | null = null;
+  private readonly tourPanel = new TourPanel({
+    step: (direction) => {
+      this.stepTour(direction);
+    },
+    playPause: () => {
+      this.toggleTourPlayback();
+    },
+    exit: () => {
+      this.endTour(true);
+    },
+  });
 
   constructor(root: HTMLElement) {
     this.client = new GitHubClient({ cache: this.cache });
@@ -335,6 +357,7 @@ export class App {
       this.galleryPage.element,
       this.panel,
       this.timeBar.element,
+      this.tourPanel.element,
       this.recordingBar.element,
       this.tokenDialog.element,
       this.compareDialog.element,
@@ -354,7 +377,14 @@ export class App {
     if (header) chrome.observe(header);
     chrome.observe(this.timeBar.element);
     this.scene = new CityScene(viewport);
+    this.scene.stage.controls.addEventListener('start', () => {
+      this.pauseTour();
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.pauseTour();
+    });
     this.scene.onSelect = (instance, building) => {
+      if (this.tour) this.endTour(false, false);
       this.showSelection(this.cityOf(instance), building);
     };
     this.scene.setRoadsVisible(this.preferences.roads);
@@ -410,10 +440,18 @@ export class App {
     )
       return;
     if (
-      this.galleryPage.visible &&
+      (this.galleryPage.visible || this.welcome.visible) &&
       !['gallery', 'escape', 'search', 'help', 'language'].includes(action)
     )
       return;
+    if (
+      this.tour &&
+      ['orbit-left', 'orbit-right', 'tilt-up', 'tilt-down', 'zoom-in', 'zoom-out', 'help'].includes(
+        action,
+      )
+    )
+      this.pauseTour();
+    if (this.tour && ['reset', 'time', 'find'].includes(action)) this.endTour(false);
     const [city] = this.cities;
     switch (action) {
       case 'search':
@@ -421,7 +459,8 @@ export class App {
         this.input.select();
         break;
       case 'escape':
-        if (this.galleryPage.visible) this.closeGallery();
+        if (this.tour) this.endTour(true);
+        else if (this.galleryPage.visible) this.closeGallery();
         else if (target === this.input) this.scene.stage.renderer.domElement.focus();
         else this.scene.select(null, null);
         break;
@@ -431,6 +470,10 @@ export class App {
         break;
       case 'language':
         this.switchLocale();
+        break;
+      case 'tour':
+        if (this.tour) this.endTour(true);
+        else this.startTour();
         break;
       case 'find':
         this.findBuilding();
@@ -464,13 +507,15 @@ export class App {
         else void this.startTimeTravel();
         break;
       case 'play':
-        if (!this.timeTravel) return;
-        this.timeTravel.togglePlay();
+        if (this.tour) this.toggleTourPlayback();
+        else if (this.timeTravel) this.timeTravel.togglePlay();
+        else return;
         break;
       case 'step-back':
       case 'step-forward':
-        if (!this.timeTravel) return;
-        this.timeTravel.step(action === 'step-back' ? -1 : 1);
+        if (this.tour) this.stepTour(action === 'step-back' ? -1 : 1);
+        else if (this.timeTravel) this.timeTravel.step(action === 'step-back' ? -1 : 1);
+        else return;
         break;
       case 'roads':
       case 'life':
@@ -516,6 +561,7 @@ export class App {
 
   private applyRoute(): void {
     const route = parseRoute(window.location.hash);
+    if (this.tour) this.endTour(false);
     if (route.kind === 'gallery' && route.repo === null) {
       this.openGallery();
       return;
@@ -733,6 +779,7 @@ export class App {
     this.rate.refresh();
     this.welcome.refresh();
     this.timeBar.refresh();
+    this.showTourStop(false);
     this.galleryPage.refresh();
     this.statusPresenter?.();
     const [first] = this.cities;
@@ -1125,6 +1172,7 @@ export class App {
     const city = this.cities[0];
     if (city) {
       this.summary.setCi(city.ci);
+      this.summary.setActionBusy('tour', !this.canTour());
       this.refreshNotes(city);
       // A building selected while data was loading gets the new details.
       this.showSelection(city, city.instance?.selectedBuilding ?? null);
@@ -1211,9 +1259,116 @@ export class App {
     });
   }
 
+  private canTour(): boolean {
+    return (
+      !this.pendingHistory &&
+      this.cities.length > 0 &&
+      this.cities.every(
+        (city) => city.instance && (city.snapshotDate !== null || (city.activity && city.analysis)),
+      )
+    );
+  }
+
+  private startTour(): void {
+    if (this.tour || this.recording || !this.canTour()) return;
+    if (this.timeTravel) this.exitTimeTravel();
+    const stops = this.cities.flatMap((city) =>
+      cityLandmarks(city.model, this.statsOf(city)).map((landmark) => ({ city, landmark })),
+    );
+    if (stops.length === 0) return;
+    this.selection.hide();
+    this.panel.hidden = true;
+    this.tour = {
+      stops,
+      index: 0,
+      bookmark: this.scene.rig.bookmark(),
+      playing: false,
+      timer: null,
+    };
+    this.showTourStop(true);
+  }
+
+  private showTourStop(fly: boolean): void {
+    const session = this.tour;
+    const stop = session?.stops[session.index];
+    if (!session || !stop?.city.instance) return;
+    if (fly) this.scene.visitLandmark(stop.city.instance, stop.landmark.target, stop.landmark.path);
+    this.tourPanel.show(
+      stop.city.data.info.fullName,
+      stop.landmark,
+      session.index,
+      session.stops.length,
+      session.playing,
+    );
+  }
+
+  private stepTour(direction: -1 | 1): void {
+    const session = this.tour;
+    if (!session) return;
+    this.pauseTour();
+    session.index = Math.max(0, Math.min(session.stops.length - 1, session.index + direction));
+    this.showTourStop(true);
+  }
+
+  private pauseTour(): void {
+    const session = this.tour;
+    if (!session?.playing) return;
+    if (session.timer !== null) window.clearTimeout(session.timer);
+    session.timer = null;
+    session.playing = false;
+    this.showTourStop(false);
+  }
+
+  private toggleTourPlayback(): void {
+    const session = this.tour;
+    if (!session || session.stops.length < 2) return;
+    if (session.playing) {
+      this.pauseTour();
+      return;
+    }
+    const last = session.stops.length - 1;
+    const rewind = session.index === last;
+    if (rewind) session.index = 0;
+    session.playing = true;
+    this.showTourStop(rewind);
+    const advance = (): void => {
+      if (this.tour !== session || !session.playing) return;
+      session.index++;
+      session.playing = session.index < last;
+      this.showTourStop(true);
+      session.timer = session.playing ? window.setTimeout(advance, 6500) : null;
+    };
+    session.timer = window.setTimeout(advance, 6500);
+  }
+
+  private endTour(restore: boolean, clearSelection = true): void {
+    const session = this.tour;
+    if (!session) return;
+    if (session.timer !== null) window.clearTimeout(session.timer);
+    this.tour = null;
+    this.tourPanel.hide();
+    this.panel.hidden = false;
+    if (clearSelection) this.scene.select(null, null);
+    if (restore) {
+      this.scene.rig.returnTo(session.bookmark);
+      const button = this.panel.querySelector<HTMLButtonElement>('[data-action="tour"]');
+      if (button?.getClientRects().length) button.focus({ preventScroll: true });
+      else this.scene.stage.renderer.domElement.focus({ preventScroll: true });
+    }
+  }
+
   /** Actions shared by the summary and compare cards. */
-  private cityActions(): { id: string; label: string; title?: string; onClick: () => void }[] {
+  private cityActions(): SummaryAction[] {
     return [
+      {
+        id: 'tour',
+        label: t('tour.button'),
+        title: t('tour.hint'),
+        disabled: !this.canTour(),
+        onClick: () => {
+          this.startTour();
+        },
+      },
       {
         id: 'find',
         label: t('find.button'),

@@ -13,6 +13,7 @@ export interface SummaryAction {
   readonly id: string;
   readonly label: string;
   readonly title?: string;
+  readonly disabled?: boolean;
   readonly onClick: () => void;
 }
 
@@ -214,9 +215,14 @@ export class SummaryCard {
       { class: 'action-row' },
       ...actions.map((action) => {
         const button = h('button', {
-          class: 'button',
+          class: action.id === 'tour' ? 'button tour-launch' : 'button',
           text: action.label,
-          attrs: { type: 'button', ...(action.title ? { title: action.title } : {}) },
+          dataset: { action: action.id },
+          attrs: {
+            type: 'button',
+            disabled: action.disabled,
+            ...(action.title ? { title: action.title } : {}),
+          },
           on: { click: action.onClick },
         });
         this.actionButtons.set(action.id, button);

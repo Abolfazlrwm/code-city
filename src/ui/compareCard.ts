@@ -123,9 +123,14 @@ export class CompareCard {
             { class: 'action-row' },
             ...actions.map((action) =>
               h('button', {
-                class: 'button',
+                class: action.id === 'tour' ? 'button tour-launch' : 'button',
                 text: action.label,
-                attrs: { type: 'button', ...(action.title ? { title: action.title } : {}) },
+                dataset: { action: action.id },
+                attrs: {
+                  type: 'button',
+                  disabled: action.disabled,
+                  ...(action.title ? { title: action.title } : {}),
+                },
                 on: { click: action.onClick },
               }),
             ),
