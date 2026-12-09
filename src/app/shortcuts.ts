@@ -2,6 +2,7 @@
 export type ShortcutAction =
   | 'search'
   | 'find'
+  | 'settings'
   | 'tour'
   | 'gallery'
   | 'escape'
@@ -72,6 +73,7 @@ export function normalizeKey(key: string, code: string, shiftKey: boolean): stri
 const BY_KEY: Readonly<Record<string, ShortcutAction>> = {
   '/': 'search',
   f: 'find',
+  s: 'settings',
   j: 'tour',
   g: 'gallery',
   r: 'reset',

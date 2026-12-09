@@ -27,7 +27,7 @@ import { cityAwards, cityLandmarks, computeCityStats } from '../model/awards.ts'
 import type { CiState, CiStatus } from '../model/ci.ts';
 import { NO_CI, weatherFor } from '../model/ci.ts';
 import type { Building, CityModel } from '../model/cityModel.ts';
-import { buildCityModel, DEFAULT_MAX_BUILDINGS } from '../model/cityModel.ts';
+import { buildCityModel } from '../model/cityModel.ts';
 import type { HeightScale } from '../model/metrics.ts';
 import { HEIGHT_SCALES } from '../model/metrics.ts';
 import { buildTimeline, unionFiles } from '../model/timeline.ts';
@@ -57,7 +57,11 @@ import { TimeBar } from '../ui/timeBar.ts';
 import { TokenDialog } from '../ui/tokenDialog.ts';
 import { WelcomeCard } from '../ui/welcomeCard.ts';
 import type { CityInstance } from './cityInstance.ts';
+import type { Density } from '../render/look.ts';
+import { buildingBudget } from '../render/look.ts';
 import { reducedMotion, setMotionMode } from '../render/motion.ts';
+import type { SettingsState } from '../ui/settingsDialog.ts';
+import { SettingsDialog } from '../ui/settingsDialog.ts';
 import { CityScene } from './cityScene.ts';
 import { loadActivity, planActivityBudget } from './loadActivity.ts';
 import { loadAnalysis } from './loadAnalysis.ts';
@@ -87,8 +91,8 @@ const HOME_TITLE = 'Code City · شهر کد';
 const CI_SEVERITY: readonly CiState[] = ['failing', 'running', 'passing', 'none'];
 
 /** Coarse pointers usually mean phones/tablets: keep the building count lower there. */
-function maxBuildingsForDevice(): number {
-  return window.matchMedia('(pointer: coarse)').matches ? 12_000 : DEFAULT_MAX_BUILDINGS;
+function maxBuildingsForDevice(density: Density): number {
+  return buildingBudget(density, window.matchMedia('(pointer: coarse)').matches);
 }
 
 /** Run `work` inside a User Timing measure (visible in the browser's performance panel). */
@@ -133,6 +137,8 @@ interface LoadedCity {
   readonly age: AgeInfo;
   /** When the gallery snapshot was taken (null for cities loaded live). */
   readonly snapshotDate: string | null;
+  /** Files deleted since the age probe; they stand as ruins. */
+  readonly ghosts: readonly TreeFile[];
   readonly notes: {
     base: Note[];
     activity: Note;
@@ -163,6 +169,7 @@ export class App {
   private readonly cardDialog = new CardDialog();
   private readonly recordingBar = new RecordingBar();
   private readonly help = new ShortcutsDialog();
+  private readonly settings = new SettingsDialog();
   private pendingHistory: LoadedCity | null = null;
   private headModel: CityModel | null = null;
   private readonly gallery = new GalleryLoader(import.meta.env.BASE_URL);
@@ -347,6 +354,20 @@ export class App {
               },
             },
           }),
+          h(
+            'button',
+            {
+              class: 'button ghost icon-only',
+              attrs: { type: 'button', 'aria-haspopup': 'dialog', 'aria-keyshortcuts': 'S' },
+              i18nAttrs: { title: 'settings.button', 'aria-label': 'settings.button' },
+              on: {
+                click: () => {
+                  this.openSettings();
+                },
+              },
+            },
+            icon('gear'),
+          ),
           h('button', {
             class: 'button ghost help-button',
             text: '?',
@@ -372,6 +393,7 @@ export class App {
       this.compareDialog.element,
       this.cardDialog.element,
       this.help.element,
+      this.settings.element,
       this.finder.element,
     );
 
@@ -488,6 +510,9 @@ export class App {
         break;
       case 'find':
         this.findBuilding();
+        break;
+      case 'settings':
+        this.openSettings();
         break;
       case 'help':
         this.help.open();
@@ -617,6 +642,49 @@ export class App {
   private setPanelOpen(open: boolean): void {
     this.panel.dataset.open = String(open);
     this.panelToggle.setAttribute('aria-expanded', String(open));
+  }
+
+  private openSettings(): void {
+    const { look, heightScale, roads, life } = this.preferences;
+    this.settings.open({ look, heightScale, roads, life }, (next) => {
+      this.applySettings(next);
+    });
+  }
+
+  /** Apply settings live; density needs the cities rebuilt with a new building budget. */
+  private applySettings(next: SettingsState): void {
+    const before = this.preferences;
+    const rebuild = before.look.density !== next.look.density;
+    if (before.heightScale !== next.heightScale) this.setHeightScale(next.heightScale);
+    if (before.roads !== next.roads) this.scene.setRoadsVisible(next.roads);
+    if (before.life !== next.life) this.scene.setLifeEffects(next.life);
+    this.preferences.look = next.look;
+    this.preferences.roads = next.roads;
+    this.preferences.life = next.life;
+    savePreferences(this.preferences);
+    setMotionMode(next.look.motion);
+    this.scene.setLook(next.look);
+    if (rebuild) {
+      this.rebuildCities();
+    } else if (this.cities.length === 1 && this.cities[0]) {
+      this.showSummary(this.cities[0]);
+    }
+  }
+
+  /** Rebuild every city on stage with the current building budget. */
+  private rebuildCities(): void {
+    if (this.cities.length === 0) return;
+    if (this.tour) this.endTour(false);
+    this.exitTimeTravel(false);
+    for (const city of this.cities) {
+      city.model = buildCityModel(city.data.ref, [...city.data.tree.files, ...city.ghosts], {
+        maxBuildings: maxBuildingsForDevice(this.preferences.look.density),
+      });
+    }
+    this.selection.hide();
+    if (this.cities.length > 1) this.presentCompare();
+    else if (this.cities[0]) this.presentCity(this.cities[0]);
+    this.cityUpdated();
   }
 
   /** The start screen: the demo skyline and the welcome card. */
@@ -790,6 +858,7 @@ export class App {
     relabel(document.body);
     this.rate.refresh();
     this.welcome.refresh();
+    this.settings.refresh();
     this.timeBar.refresh();
     this.showTourStop(false);
     this.galleryPage.refresh();
@@ -940,7 +1009,7 @@ export class App {
     const ghosts = frozen?.ghosts ?? deletedSinceProbe(data.tree.files, data.probe);
     const model = measure('codecity:model', () =>
       buildCityModel(data.ref, [...data.tree.files, ...ghosts], {
-        maxBuildings: maxBuildingsForDevice(),
+        maxBuildings: maxBuildingsForDevice(this.preferences.look.density),
       }),
     );
     const base: Note[] = [];
@@ -948,12 +1017,10 @@ export class App {
     if (data.tree.truncated) {
       base.push(() => t('load.truncated'));
     }
-    if (model.aggregatedFiles > 0) {
-      base.push(() => t('city.blocks', { count: model.aggregatedFiles }));
-    }
-    return {
+    const city: LoadedCity = {
       data,
       model,
+      ghosts,
       activity: null,
       analysis: null,
       history: null,
@@ -970,6 +1037,11 @@ export class App {
         time: null,
       },
     };
+    // The building budget can change later (density setting): read it when shown.
+    base.push(() =>
+      city.model.aggregatedFiles > 0 ? t('city.blocks', { count: city.model.aggregatedFiles }) : '',
+    );
+    return city;
   }
 
   private layoutOf(model: CityModel): CityLayout {
@@ -1607,7 +1679,7 @@ export class App {
       // Lay out every file that ever existed so nothing moves while history plays.
       this.headModel = city.model;
       city.model = buildCityModel(city.data.ref, unionFiles(history.snapshots), {
-        maxBuildings: maxBuildingsForDevice(),
+        maxBuildings: maxBuildingsForDevice(this.preferences.look.density),
       });
       this.selection.hide();
       this.presentCity(city);
