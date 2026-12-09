@@ -3,6 +3,8 @@ import { lastPageNumber } from './client.ts';
 import { GitHubError } from './errors.ts';
 import type { RepoRef } from './repoRef.ts';
 import type {
+  CiCheck,
+  CombinedStatus,
   CommitDetail,
   CommitSummary,
   Comparison,
@@ -282,6 +284,97 @@ export async function fetchLanguages(
   const { data } = await client.request(`${repoPath(repo)}/languages`, {
     ttlMs: 24 * HOUR,
     transform: toLanguages,
+    persist: true,
+    signal,
+  });
+  return data;
+}
+
+export function toCheckRuns(raw: unknown): CiCheck[] {
+  if (!isObject(raw) || !Array.isArray(raw.check_runs)) {
+    throw unexpected('check runs');
+  }
+  return (raw.check_runs as unknown[]).filter(isObject).map((run) => ({
+    name: str(run.name, 'check'),
+    status: str(run.status, 'completed'),
+    conclusion: strOrNull(run.conclusion),
+    url: strOrNull(run.html_url) ?? strOrNull(run.details_url),
+  }));
+}
+
+export function toCombinedStatus(raw: unknown): CombinedStatus {
+  if (!isObject(raw)) {
+    throw unexpected('commit status');
+  }
+  const statuses = Array.isArray(raw.statuses) ? (raw.statuses as unknown[]) : [];
+  const first = statuses.find(isObject);
+  return {
+    state: str(raw.state, 'pending'),
+    totalCount: num(raw.total_count, statuses.length),
+    url: first ? strOrNull(first.target_url) : null,
+  };
+}
+
+/** Newest run of each workflow on a branch. */
+export function toLatestWorkflowRuns(raw: unknown): CiCheck[] {
+  if (!isObject(raw) || !Array.isArray(raw.workflow_runs)) {
+    throw unexpected('workflow runs');
+  }
+  const newest = new Map<string, CiCheck>();
+  for (const run of (raw.workflow_runs as unknown[]).filter(isObject)) {
+    // The API lists runs newest first, so the first one per workflow wins.
+    const workflow =
+      typeof run.workflow_id === 'number' ? String(run.workflow_id) : str(run.name, 'workflow');
+    if (!newest.has(workflow)) {
+      newest.set(workflow, {
+        name: str(run.name, 'workflow'),
+        status: str(run.status, 'completed'),
+        conclusion: strOrNull(run.conclusion),
+        url: strOrNull(run.html_url),
+      });
+    }
+  }
+  return [...newest.values()];
+}
+
+const CI_TTL = 5 * MINUTE;
+
+export async function fetchCheckRuns(
+  client: GitHubClient,
+  repo: RepoRef,
+  sha: string,
+  signal?: AbortSignal,
+): Promise<CiCheck[]> {
+  const { data } = await client.request(
+    `${repoPath(repo)}/commits/${encodeURIComponent(sha)}/check-runs?per_page=100`,
+    { ttlMs: CI_TTL, transform: toCheckRuns, persist: true, signal },
+  );
+  return data;
+}
+
+export async function fetchCombinedStatus(
+  client: GitHubClient,
+  repo: RepoRef,
+  sha: string,
+  signal?: AbortSignal,
+): Promise<CombinedStatus> {
+  const { data } = await client.request(
+    `${repoPath(repo)}/commits/${encodeURIComponent(sha)}/status`,
+    { ttlMs: CI_TTL, transform: toCombinedStatus, persist: true, signal },
+  );
+  return data;
+}
+
+export async function fetchLatestWorkflowRuns(
+  client: GitHubClient,
+  repo: RepoRef,
+  branch: string,
+  signal?: AbortSignal,
+): Promise<CiCheck[]> {
+  const query = `branch=${encodeURIComponent(branch)}&per_page=30&exclude_pull_requests=true`;
+  const { data } = await client.request(`${repoPath(repo)}/actions/runs?${query}`, {
+    ttlMs: CI_TTL,
+    transform: toLatestWorkflowRuns,
     persist: true,
     signal,
   });

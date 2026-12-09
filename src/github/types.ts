@@ -67,6 +67,22 @@ export interface CommitDetail extends CommitSummary {
   readonly files: readonly FileChange[];
 }
 
+/** A CI check run, commit status or workflow run, reduced to what decides the weather. */
+export interface CiCheck {
+  readonly name: string;
+  /** queued | in_progress | completed (commit statuses map pending → in_progress). */
+  readonly status: string;
+  readonly conclusion: string | null;
+  readonly url: string | null;
+}
+
+/** Legacy combined commit status (GET /repos/{o}/{r}/commits/{ref}/status). */
+export interface CombinedStatus {
+  readonly state: string;
+  readonly totalCount: number;
+  readonly url: string | null;
+}
+
 /** Files changed between two commits (GET /repos/{o}/{r}/compare/{base}...{head}). */
 export interface Comparison {
   readonly base: string;
