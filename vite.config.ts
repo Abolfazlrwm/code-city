@@ -18,6 +18,9 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
+    // Avoid timing the 10k-file layout while dozens of workers fight over the CPU.
+    // Keep test isolation and the performance thresholds unchanged.
+    maxWorkers: 4,
     include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'],
   },
 });
