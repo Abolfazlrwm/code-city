@@ -279,6 +279,15 @@ export const en = {
   'webgl.title': 'This browser cannot show 3D',
   'webgl.body':
     'Code City draws with WebGL, which is turned off or unsupported here. Try a recent Chrome, Edge, Firefox or Safari, or turn on hardware acceleration in the browser settings.',
+
+  'find.button': 'Find a file',
+  'find.title': 'Find a building by file path',
+  'find.query': 'Search paths',
+  'find.placeholder': 'e.g. src/main',
+  'find.results': 'Matching files',
+  'find.count': 'Showing up to {count} matches. Type more to narrow the list.',
+  'find.empty': 'No visible file matches this path.',
+  'find.inspect': 'Focus building',
 } as const;
 
 export type StringKey = keyof typeof en;

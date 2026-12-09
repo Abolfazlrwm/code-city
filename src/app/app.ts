@@ -36,7 +36,8 @@ import type { ErrorContext } from '../ui/errorMessages.ts';
 import { describeError, InvalidInputError } from '../ui/errorMessages.ts';
 import { RateIndicator } from '../ui/rateIndicator.ts';
 import { RecordingBar } from '../ui/recordingBar.ts';
-import { SelectionCard } from '../ui/selectionCard.ts';
+import type { FileChoice } from '../ui/selectionCard.ts';
+import { FileFinder, SelectionCard } from '../ui/selectionCard.ts';
 import { ShortcutsDialog } from '../ui/shortcutsDialog.ts';
 import { shortcutFor } from './shortcuts.ts';
 import { StatusCard } from '../ui/statusCard.ts';
@@ -143,6 +144,7 @@ export class App {
   private readonly summary = new SummaryCard();
   private readonly compareCard = new CompareCard();
   private readonly selection = new SelectionCard();
+  private readonly finder = new FileFinder();
   private readonly rate = new RateIndicator();
   private readonly tokenDialog: TokenDialog;
   private readonly compareDialog = new CompareDialog();
@@ -335,6 +337,7 @@ export class App {
       this.compareDialog.element,
       this.cardDialog.element,
       this.help.element,
+      this.finder.element,
     );
 
     // Measure wrapped chrome instead of guessing its height (language, zoom, safe areas).
@@ -425,6 +428,9 @@ export class App {
         break;
       case 'language':
         this.switchLocale();
+        break;
+      case 'find':
+        this.findBuilding();
         break;
       case 'help':
         this.help.open();
@@ -687,6 +693,16 @@ export class App {
 
   /** The tab title follows what is on screen (and the language). */
   private updateTitle(): void {
+    const [left, right] = this.cities;
+    const name =
+      left && right
+        ? t('a11y.compare', { left: left.data.info.fullName, right: right.data.info.fullName })
+        : left
+          ? t('a11y.city', { repo: left.data.info.fullName, files: left.model.buildings.length })
+          : t('a11y.home');
+    const canvas = this.scene.stage.renderer.domElement;
+    canvas.setAttribute('role', 'img');
+    canvas.setAttribute('aria-label', name);
     if (this.galleryPage.visible) {
       document.title = `${t('gallery.title')} · ${t('app.name')}`;
     } else if (this.cities.length > 0) {
@@ -954,7 +970,7 @@ export class App {
             void this.startTimeTravel();
           },
         },
-        ...this.exportActions(),
+        ...this.cityActions(),
         {
           id: 'compare',
           label: t('compare.button'),
@@ -1150,13 +1166,44 @@ export class App {
           ? left.notes.requests()
           : t('load.activity'),
       ],
-      this.exportActions(),
+      this.cityActions(),
     );
   }
 
+  private findBuilding(): void {
+    if (!this.cities.length) return;
+    this.finder.open((query, limit) => {
+      const hits: FileChoice[] = [];
+      for (const city of this.cities) {
+        const instance = city.instance;
+        if (!instance) continue;
+        for (const b of city.model.buildings) {
+          if (!b.path.toLowerCase().includes(query)) continue;
+          if (instance.view.heightOf(b.id) <= 0 && !instance.view.isRuin(b.id)) continue;
+          hits.push({
+            label: this.cities.length > 1 ? `${city.data.info.fullName}: ${b.path}` : b.path,
+            inspect: () => {
+              this.scene.select(instance, b);
+              this.scene.stage.renderer.domElement.focus();
+            },
+          });
+          if (hits.length === limit) return hits;
+        }
+      }
+      return hits;
+    });
+  }
+
   /** Actions shared by the summary and compare cards. */
-  private exportActions(): { id: string; label: string; title?: string; onClick: () => void }[] {
+  private cityActions(): { id: string; label: string; title?: string; onClick: () => void }[] {
     return [
+      {
+        id: 'find',
+        label: t('find.button'),
+        onClick: () => {
+          this.findBuilding();
+        },
+      },
       {
         id: 'card',
         label: t('card.button'),

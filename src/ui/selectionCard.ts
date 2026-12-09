@@ -67,3 +67,126 @@ export class SelectionCard {
     this.onClose = null;
   }
 }
+
+/** A keyboard and screen-reader alternative to picking a box on the canvas. */
+export interface FileChoice {
+  label: string;
+  inspect: () => void;
+}
+export class FileFinder {
+  readonly element: HTMLDialogElement;
+  private readonly query: HTMLInputElement;
+  private readonly list: HTMLSelectElement;
+  private readonly note: HTMLElement;
+  private readonly go: HTMLButtonElement;
+  private matches: FileChoice[] = [];
+  private search: ((text: string, limit: number) => FileChoice[]) | null = null;
+
+  constructor() {
+    this.query = h('input', {
+      class: 'text-input',
+      id: 'file-query',
+      attrs: { type: 'search', autocomplete: 'off', dir: 'auto' },
+      i18nAttrs: { placeholder: 'find.placeholder' },
+      on: {
+        input: () => {
+          this.update();
+        },
+        keydown: (e) => {
+          if (e.key === 'ArrowDown' && this.matches.length) {
+            e.preventDefault();
+            this.list.focus();
+          }
+        },
+      },
+    });
+    this.list = h('select', {
+      class: 'file-matches',
+      attrs: { size: 7, dir: 'ltr' },
+      i18nAttrs: { 'aria-label': 'find.results' },
+      on: {
+        dblclick: () => {
+          this.inspect();
+        },
+        keydown: (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            this.inspect();
+          }
+        },
+      },
+    });
+    this.note = h('p', { class: 'dialog-status', attrs: { role: 'status' } });
+    this.go = h('button', {
+      class: 'button primary',
+      i18n: 'find.inspect',
+      attrs: { type: 'submit' },
+    });
+    this.element = h(
+      'dialog',
+      { class: 'dialog file-dialog', attrs: { 'aria-labelledby': 'finder-title' } },
+      h(
+        'form',
+        {
+          class: 'dialog-body',
+          on: {
+            submit: (e) => {
+              e.preventDefault();
+              this.inspect();
+            },
+          },
+        },
+        h('h2', { class: 'dialog-title', id: 'finder-title', i18n: 'find.title' }),
+        h('label', { attrs: { for: 'file-query' }, i18n: 'find.query' }),
+        this.query,
+        this.list,
+        this.note,
+        h(
+          'div',
+          { class: 'dialog-actions' },
+          h('button', {
+            class: 'button',
+            attrs: { type: 'button' },
+            i18n: 'info.close',
+            on: {
+              click: () => {
+                this.element.close();
+              },
+            },
+          }),
+          this.go,
+        ),
+      ),
+    );
+    this.element.addEventListener('close', () => {
+      this.matches = [];
+      this.search = null;
+    });
+  }
+
+  open(search: (text: string, limit: number) => FileChoice[]): void {
+    this.search = search;
+    this.query.value = '';
+    this.update();
+    this.element.showModal();
+    this.query.focus();
+  }
+
+  private update(): void {
+    const limit = 40;
+    this.matches = this.search?.(this.query.value.trim().toLowerCase(), limit) ?? [];
+    this.list.replaceChildren(...this.matches.map((hit) => h('option', { text: hit.label })));
+    this.list.selectedIndex = this.matches.length ? 0 : -1;
+    this.go.disabled = !this.matches.length;
+    this.note.textContent = this.matches.length
+      ? t('find.count', { count: limit })
+      : t('find.empty');
+  }
+
+  private inspect(): void {
+    const match = this.matches[this.list.selectedIndex];
+    if (!match) return;
+    this.element.close();
+    match.inspect();
+  }
+}

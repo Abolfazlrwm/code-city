@@ -1247,3 +1247,21 @@ a.button {
     max-width: min(270px, calc(100vw - 16px));
   }
 }
+
+.file-matches {
+  width: 100%;
+  padding: 4px;
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font:
+    0.86rem ui-monospace,
+    monospace;
+}
+.file-matches option {
+  padding: 5px;
+}
+.file-matches:focus-visible {
+  outline: 2px solid var(--accent);
+}

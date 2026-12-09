@@ -5,6 +5,7 @@ import { h } from './dom.ts';
 const SHORTCUTS: readonly (readonly [keys: readonly string[], action: StringKey])[] = [
   [['/'], 'shortcuts.search'],
   [['G'], 'shortcuts.gallery'],
+  [['F'], 'find.title'],
   [['Esc'], 'shortcuts.escape'],
   [['←', '→', '↑', '↓'], 'shortcuts.orbit'],
   [['+', '−'], 'shortcuts.zoom'],

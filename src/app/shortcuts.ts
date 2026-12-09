@@ -1,6 +1,7 @@
 /** What a key press asks the app to do. */
 export type ShortcutAction =
   | 'search'
+  | 'find'
   | 'gallery'
   | 'escape'
   | 'reset'
@@ -69,6 +70,7 @@ export function normalizeKey(key: string, code: string, shiftKey: boolean): stri
 
 const BY_KEY: Readonly<Record<string, ShortcutAction>> = {
   '/': 'search',
+  f: 'find',
   g: 'gallery',
   r: 'reset',
   t: 'time',

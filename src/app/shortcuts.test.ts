@@ -35,6 +35,7 @@ describe('normalizeKey', () => {
 describe('shortcutFor', () => {
   it('maps the documented keys', () => {
     expect(press('/')).toBe('search');
+    expect(press('f')).toBe('find');
     expect(press('g')).toBe('gallery');
     expect(press('R')).toBe('reset');
     expect(press('t')).toBe('time');
