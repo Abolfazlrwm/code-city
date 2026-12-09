@@ -27,6 +27,8 @@ export interface Peer {
 export interface Bookmark {
   readonly id: string;
   readonly by: string;
+  /** The city it was saved in (a route such as `#/gallery/redis/redis`). */
+  readonly city: string;
   readonly name: string;
   readonly camera: Camera;
   /** File selected when the bookmark was made. */
@@ -37,6 +39,8 @@ export interface Bookmark {
 export interface Annotation {
   readonly id: string;
   readonly by: string;
+  /** The city of the annotated file. */
+  readonly city: string;
   readonly path: string;
   readonly text: string;
   readonly at: number;
@@ -168,12 +172,13 @@ function bookmark(value: unknown): Bookmark | null {
   if (!raw) return null;
   const id = text(raw.id, LIMITS.id);
   const by = text(raw.by, LIMITS.id);
+  const city = text(raw.city, LIMITS.path);
   const name = text(raw.name, LIMITS.name);
   const view = camera(raw.camera);
   const path = optionalPath(raw.path);
   const at = timestamp(raw.at);
-  if (!id || !by || !name || !view || path === undefined || at === null) return null;
-  return { id, by, name, camera: view, path, at };
+  if (!id || !by || !city || !name || !view || path === undefined || at === null) return null;
+  return { id, by, city, name, camera: view, path, at };
 }
 
 function annotation(value: unknown): Annotation | null {
@@ -181,11 +186,12 @@ function annotation(value: unknown): Annotation | null {
   if (!raw) return null;
   const id = text(raw.id, LIMITS.id);
   const by = text(raw.by, LIMITS.id);
+  const city = text(raw.city, LIMITS.path);
   const path = text(raw.path, LIMITS.path);
   const note = text(raw.text, LIMITS.text);
   const at = timestamp(raw.at);
-  if (!id || !by || !path || !note || at === null) return null;
-  return { id, by, path, text: note, at };
+  if (!id || !by || !city || !path || !note || at === null) return null;
+  return { id, by, city, path, text: note, at };
 }
 
 /** A message from the network, or null when it is not one we understand. */

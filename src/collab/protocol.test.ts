@@ -14,6 +14,7 @@ import {
 const ana: Peer = { id: 'ana-1', name: 'Ana', color: '#81dcc6' };
 const bo: Peer = { id: 'bo-2', name: 'Bo', color: '#f5c778' };
 const camera = { position: { x: 10, y: 20, z: 30 }, target: { x: 0, y: 1, z: 0 } };
+const city = '#/gallery/redis/redis';
 
 const roundTrip = (message: Message): Message | null => parseMessage(encodeMessage(message));
 
@@ -33,12 +34,19 @@ describe('parseMessage', () => {
       {
         type: 'bookmark',
         peer: ana,
-        bookmark: { id: 'b1', by: ana.id, name: 'Core', camera, path: null, at: 5 },
+        bookmark: { id: 'b1', by: ana.id, city, name: 'Core', camera, path: null, at: 5 },
       },
       {
         type: 'annotation',
         peer: bo,
-        annotation: { id: 'n1', by: bo.id, path: 'src/server.c', text: 'Start here', at: 6 },
+        annotation: {
+          id: 'n1',
+          by: bo.id,
+          city,
+          path: 'src/server.c',
+          text: 'Start here',
+          at: 6,
+        },
       },
       { type: 'remove', peer: bo, kind: 'annotation', id: 'n1' },
       { type: 'state', peer: ana, bookmarks: [], annotations: [] },
@@ -52,7 +60,14 @@ describe('parseMessage', () => {
     expect(parseMessage({ v: 2, type: 'bye', peer: ana })).toBeNull();
     expect(parseMessage({ v: 1, type: 'bye', peer: { ...ana, color: 'red' } })).toBeNull();
     expect(parseMessage({ v: 1, type: 'shout', peer: ana })).toBeNull();
-    const longNote = { id: 'n', by: 'x', path: 'a.ts', text: 'x'.repeat(LIMITS.text + 1), at: 1 };
+    const longNote = {
+      id: 'n',
+      by: 'x',
+      city,
+      path: 'a.ts',
+      text: 'x'.repeat(LIMITS.text + 1),
+      at: 1,
+    };
     expect(parseMessage({ v: 1, type: 'annotation', peer: ana, annotation: longNote })).toBeNull();
     const farAway = { position: { x: 1e9, y: 0, z: 0 }, target: camera.target };
     expect(
@@ -70,9 +85,11 @@ describe('parseMessage', () => {
 
   it('accepts real Date.now() timestamps but not nonsense times', () => {
     const at = Date.UTC(2026, 11, 9, 23, 0, 0);
-    const bookmark = { id: 'b1', by: ana.id, name: 'Core', camera, path: null, at };
+    const bookmark = { id: 'b1', by: ana.id, city, name: 'Core', camera, path: null, at };
     const message: Message = { type: 'bookmark', peer: ana, bookmark };
     expect(roundTrip(message)).toEqual(message);
+    const { city: _dropped, ...homeless } = bookmark;
+    expect(parseMessage({ v: 1, type: 'bookmark', peer: ana, bookmark: homeless })).toBeNull();
     for (const bad of [-1, 1.5, 1e17, Number.NaN]) {
       expect(
         parseMessage({ v: 1, type: 'bookmark', peer: ana, bookmark: { ...bookmark, at: bad } }),
@@ -117,7 +134,7 @@ describe('applyMessage', () => {
   });
 
   it('shares bookmarks and notes, replacing by id and removing on request', () => {
-    const bookmark = { id: 'b1', by: ana.id, name: 'Core', camera, path: null, at: 5 };
+    const bookmark = { id: 'b1', by: ana.id, city, name: 'Core', camera, path: null, at: 5 };
     let state = applyMessage(EMPTY_SESSION, { type: 'bookmark', peer: ana, bookmark }, 1);
     state = applyMessage(
       state,
@@ -125,7 +142,7 @@ describe('applyMessage', () => {
       2,
     );
     expect(state.bookmarks.map((b) => b.name)).toEqual(['Kernel']);
-    const note = { id: 'n1', by: bo.id, path: 'a.ts', text: 'Read me', at: 3 };
+    const note = { id: 'n1', by: bo.id, city, path: 'a.ts', text: 'Read me', at: 3 };
     state = applyMessage(state, { type: 'annotation', peer: bo, annotation: note }, 3);
     state = applyMessage(
       state,

@@ -25,7 +25,7 @@ export interface SessionClientOptions {
  * bookmarks and notes, and forgets explorers who went quiet.
  */
 export class SessionClient {
-  readonly self: Peer;
+  private me: Peer;
   private readonly transport: Transport;
   private city: string;
   private readonly now: () => number;
@@ -39,7 +39,7 @@ export class SessionClient {
   private readonly timer: ReturnType<typeof setInterval>;
 
   constructor(options: SessionClientOptions) {
-    this.self = options.self;
+    this.me = options.self;
     this.transport = options.transport;
     this.city = options.city;
     this.now = options.now ?? Date.now;
@@ -51,7 +51,7 @@ export class SessionClient {
     this.stopStatus = this.transport.onStatus((status) => {
       this.status = status;
       if (status === 'open') {
-        this.transport.send({ type: 'hello', peer: this.self, city: this.city });
+        this.transport.send({ type: 'hello', peer: this.me, city: this.city });
         this.sendPresence();
       }
       for (const listener of this.statusListeners) listener(status);
@@ -61,6 +61,19 @@ export class SessionClient {
       const expired = expirePeers(this.state, this.now());
       if (expired !== this.state) this.update(expired);
     }, options.heartbeatMs ?? 5000);
+  }
+
+  get self(): Peer {
+    return this.me;
+  }
+
+  /** A new display name; the others learn it from the next message. */
+  rename(name: string): void {
+    const clean = name.trim().slice(0, LIMITS.name);
+    if (clean === '' || clean === this.me.name) return;
+    this.me = { ...this.me, name: clean };
+    this.transport.send({ type: 'hello', peer: this.me, city: this.city });
+    this.sendPresence();
   }
 
   get snapshot(): SessionState {
@@ -100,13 +113,14 @@ export class SessionClient {
   addBookmark(name: string, camera: Camera, path: string | null): Bookmark {
     const bookmark: Bookmark = {
       id: randomId(),
-      by: this.self.id,
+      by: this.me.id,
+      city: this.city,
       name: name.trim().slice(0, LIMITS.name) || '…',
       camera,
       path,
       at: this.now(),
     };
-    this.share({ type: 'bookmark', peer: this.self, bookmark });
+    this.share({ type: 'bookmark', peer: this.me, bookmark });
     return bookmark;
   }
 
@@ -115,23 +129,24 @@ export class SessionClient {
     if (note === '') return null;
     const annotation: Annotation = {
       id: randomId(),
-      by: this.self.id,
+      by: this.me.id,
+      city: this.city,
       path,
       text: note,
       at: this.now(),
     };
-    this.share({ type: 'annotation', peer: this.self, annotation });
+    this.share({ type: 'annotation', peer: this.me, annotation });
     return annotation;
   }
 
   remove(kind: 'bookmark' | 'annotation', id: string): void {
-    this.share({ type: 'remove', peer: this.self, kind, id });
+    this.share({ type: 'remove', peer: this.me, kind, id });
   }
 
   /** Leave the session and stop listening. */
   close(): void {
     clearInterval(this.timer);
-    this.transport.send({ type: 'bye', peer: this.self });
+    this.transport.send({ type: 'bye', peer: this.me });
     this.stopListening();
     this.stopStatus();
     this.transport.close();
@@ -142,23 +157,25 @@ export class SessionClient {
   private sendPresence(): void {
     const presence = this.presence;
     if (!presence) return;
-    this.transport.send({ type: 'presence', peer: this.self, city: this.city, ...presence });
+    this.transport.send({ type: 'presence', peer: this.me, city: this.city, ...presence });
   }
 
   /** Apply our own change locally and send it to everyone else. */
   private share(message: Message): void {
-    this.update(applyMessage(this.state, message, this.now()));
+    const next = applyMessage(this.state, message, this.now());
+    // Our own messages change what is shared, never who else is here.
+    this.update({ ...next, peers: this.state.peers });
     this.transport.send(message);
   }
 
   private receive(message: Message): void {
-    if (message.peer.id === this.self.id) return;
+    if (message.peer.id === this.me.id) return;
     this.update(applyMessage(this.state, message, this.now()));
     if (message.type === 'hello') {
       // Bring the newcomer up to date with what this session already shares.
       this.transport.send({
         type: 'state',
-        peer: this.self,
+        peer: this.me,
         bookmarks: this.state.bookmarks,
         annotations: this.state.annotations,
       });

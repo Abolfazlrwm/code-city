@@ -124,6 +124,7 @@ describe('SessionClient', () => {
     const bookmark = ana.addBookmark('  Event loop  ', camera, 'src/ae.c');
     const note = ben.addAnnotation('src/ae.c', 'Start reading here.');
     expect(bookmark.name).toBe('Event loop');
+    expect(bookmark.city).toBe(city);
     expect(note).not.toBeNull();
     expect(ben.addAnnotation('src/ae.c', '   ')).toBeNull();
     expect(ben.snapshot.bookmarks.map((item) => item.name)).toEqual(['Event loop']);
@@ -137,6 +138,9 @@ describe('SessionClient', () => {
     ana.remove('bookmark', bookmark.id);
     expect(ben.snapshot.bookmarks).toEqual([]);
     expect(cleo.snapshot.bookmarks).toEqual([]);
+    // Sharing never lists the sharer among the others.
+    expect(ana.snapshot.peers.has('ana')).toBe(false);
+    expect(ben.snapshot.peers.has('ben')).toBe(false);
   });
 
   it('keeps names and notes within the protocol limits', () => {
@@ -172,6 +176,18 @@ describe('SessionClient', () => {
     clock += 5000;
     vi.advanceTimersByTime(5000);
     expect(ana.snapshot.peers.has('ben')).toBe(false);
+  });
+
+  it('tells the others about a new name', () => {
+    const room = new Room();
+    const ana = explorer(room, 'ana', 'Ana');
+    const ben = explorer(room, 'ben', 'Ben');
+    open.push(ana, ben);
+    ana.rename('  Ana K.  ');
+    expect(ana.self.name).toBe('Ana K.');
+    expect(ben.snapshot.peers.get('ana')?.name).toBe('Ana K.');
+    ana.rename('   ');
+    expect(ana.self.name).toBe('Ana K.');
   });
 
   it('removes an explorer at once when they leave', () => {
