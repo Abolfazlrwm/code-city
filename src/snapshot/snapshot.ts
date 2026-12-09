@@ -30,8 +30,8 @@ type ActivityRow = [
 ];
 
 /**
- * A city frozen into JSON for the gallery. Every path is stored once in
- * `paths` (today's files first) and referenced by index everywhere else.
+ * A city frozen into JSON for the gallery. Every path is stored once
+ * (today's files first) and referenced by its index everywhere else.
  */
 export interface CitySnapshot {
   readonly v: typeof SNAPSHOT_VERSION;
@@ -39,8 +39,13 @@ export interface CitySnapshot {
   readonly repo: RepoInfo;
   readonly head: CommitSummary;
   readonly languages: Record<string, number>;
-  readonly paths: string[];
-  /** paths[0 … headCount) are today's files. */
+  /**
+   * The paths, front-coded: path i is the first `prefixes[i]` characters of
+   * path i-1 followed by `suffixes[i]` (neighbouring paths share folders).
+   */
+  readonly prefixes: number[];
+  readonly suffixes: string[];
+  /** Paths [0, headCount) are today's files. */
   readonly headCount: number;
   /** Size per path (today's size, or the last known size of deleted files). */
   readonly sizes: number[];
@@ -86,6 +91,34 @@ export interface RestoredCity {
   readonly ci: CiStatus | null;
   readonly history: HistoryResult | null;
   readonly createdAt: string;
+}
+
+/** Front coding: store only what differs from the previous path. */
+export function encodePaths(paths: readonly string[]): { prefixes: number[]; suffixes: string[] } {
+  const prefixes: number[] = [];
+  const suffixes: string[] = [];
+  let previous = '';
+  for (const path of paths) {
+    const limit = Math.min(previous.length, path.length);
+    let shared = 0;
+    while (shared < limit && previous.charCodeAt(shared) === path.charCodeAt(shared)) {
+      shared++;
+    }
+    prefixes.push(shared);
+    suffixes.push(path.slice(shared));
+    previous = path;
+  }
+  return { prefixes, suffixes };
+}
+
+export function decodePaths(prefixes: readonly number[], suffixes: readonly string[]): string[] {
+  const paths: string[] = [];
+  let previous = '';
+  suffixes.forEach((suffix, i) => {
+    previous = previous.slice(0, prefixes[i] ?? 0) + suffix;
+    paths.push(previous);
+  });
+  return paths;
 }
 
 /** Freeze everything known about a city into a snapshot. */
@@ -149,7 +182,7 @@ export function createSnapshot(input: SnapshotInput): CitySnapshot {
     repo: input.data.info,
     head: input.data.head,
     languages: { ...input.data.languages },
-    paths,
+    ...encodePaths(paths),
     headCount,
     sizes,
     ghosts,
@@ -211,25 +244,30 @@ export function readSnapshot(json: unknown): RestoredCity {
     fail(`unsupported version ${String(json.v)}`);
   }
   const snapshot = json as unknown as CitySnapshot;
-  if (!Array.isArray(snapshot.paths) || !snapshot.paths.every((p) => typeof p === 'string')) {
-    fail('paths must be a list of strings');
+  if (!Array.isArray(snapshot.suffixes) || !snapshot.suffixes.every((s) => typeof s === 'string')) {
+    fail('suffixes must be a list of strings');
   }
+  const prefixes = numbers(snapshot.prefixes, 'prefixes');
+  if (prefixes.length !== snapshot.suffixes.length) {
+    fail('prefixes and suffixes differ in length');
+  }
+  const paths = decodePaths(prefixes, snapshot.suffixes);
   const sizes = numbers(snapshot.sizes, 'sizes');
-  if (sizes.length !== snapshot.paths.length) {
+  if (sizes.length !== paths.length) {
     fail('sizes and paths differ in length');
   }
   if (!isRecord(snapshot.repo) || !isRecord(snapshot.head)) {
     fail('repo and head are required');
   }
   const pathAt = (i: number): string => {
-    const path = snapshot.paths[i];
+    const path = paths[i];
     if (path === undefined) {
       fail(`path index ${i} out of range`);
     }
     return path;
   };
 
-  const files: TreeFile[] = snapshot.paths
+  const files: TreeFile[] = paths
     .slice(0, snapshot.headCount)
     .map((path, i) => ({ path, size: sizes[i] ?? 0, sha: `snapshot-${i}` }));
   const ghosts: TreeFile[] = numbers(snapshot.ghosts, 'ghosts').map((i) => ({

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { RepoData } from '../app/loadRepository.ts';
 import type { CommitSummary, RepoInfo } from '../github/types.ts';
 import type { SnapshotInput } from './snapshot.ts';
-import { createSnapshot, readSnapshot } from './snapshot.ts';
+import { createSnapshot, decodePaths, encodePaths, readSnapshot } from './snapshot.ts';
 
 const info: RepoInfo = {
   owner: 'octo',
@@ -101,7 +101,12 @@ const snapshot = createSnapshot(input);
 
 describe('createSnapshot', () => {
   it('stores every path once, today’s files first', () => {
-    expect(snapshot.paths).toEqual(['src/a.ts', 'src/b.ts', 'old/gone.ts', 'ancient.ts']);
+    expect(decodePaths(snapshot.prefixes, snapshot.suffixes)).toEqual([
+      'src/a.ts',
+      'src/b.ts',
+      'old/gone.ts',
+      'ancient.ts',
+    ]);
     expect(snapshot.headCount).toBe(2);
     expect(snapshot.sizes).toEqual([320, 640, 100, 50]);
     expect(snapshot.edges).toEqual([0, 1]);
@@ -149,6 +154,16 @@ describe('createSnapshot', () => {
   });
 });
 
+describe('encodePaths', () => {
+  it('stores only what differs from the previous path', () => {
+    const paths = ['src/app/a.ts', 'src/app/b.ts', 'src/util/c.ts', 'README.md', 'src/🏙️/d.ts'];
+    const encoded = encodePaths(paths);
+    expect(encoded.prefixes).toEqual([0, 8, 4, 0, 0]);
+    expect(encoded.suffixes.slice(0, 3)).toEqual(['src/app/a.ts', 'b.ts', 'util/c.ts']);
+    expect(decodePaths(encoded.prefixes, encoded.suffixes)).toEqual(paths);
+  });
+});
+
 describe('readSnapshot', () => {
   const restored = readSnapshot(JSON.parse(JSON.stringify(snapshot)));
 
@@ -182,6 +197,7 @@ describe('readSnapshot', () => {
     expect(() => readSnapshot(null)).toThrow(/not an object/);
     expect(() => readSnapshot({ ...snapshot, v: 2 })).toThrow(/unsupported version 2/);
     expect(() => readSnapshot({ ...snapshot, sizes: [1] })).toThrow(/differ in length/);
+    expect(() => readSnapshot({ ...snapshot, prefixes: [0] })).toThrow(/differ in length/);
     expect(() => readSnapshot({ ...snapshot, edges: [0, 99] })).toThrow(/out of range/);
   });
 });
