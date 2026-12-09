@@ -34,6 +34,8 @@ export interface GalleryEntry {
   readonly snapshotDate: string;
   /** Size of the snapshot file in bytes. */
   readonly bytes: number;
+  /** Optional capture in the six-tile atlas. Refreezing this entry drops the old capture. */
+  readonly plate?: { readonly tile: number; readonly head: string };
 }
 
 export interface GalleryIndex {
@@ -116,6 +118,21 @@ function isBar(value: unknown): value is [number, string] {
   );
 }
 
+function readPlate(raw: unknown): GalleryEntry['plate'] {
+  if (!isRecord(raw)) return undefined;
+  const { tile, head } = raw;
+  if (
+    typeof tile !== 'number' ||
+    !Number.isInteger(tile) ||
+    tile < 0 ||
+    tile >= 6 ||
+    typeof head !== 'string' ||
+    !/^[a-f0-9]{40}$/i.test(head)
+  )
+    return undefined;
+  return { tile, head };
+}
+
 function readEntry(value: unknown): GalleryEntry | null {
   if (!isRecord(value)) {
     return null;
@@ -133,6 +150,7 @@ function readEntry(value: unknown): GalleryEntry | null {
     return null;
   }
   const str = (field: unknown): string => (typeof field === 'string' ? field : '');
+  const plate = readPlate(value.plate);
   return {
     slug,
     fullName,
@@ -153,6 +171,7 @@ function readEntry(value: unknown): GalleryEntry | null {
     headDate: str(value.headDate),
     snapshotDate: str(value.snapshotDate),
     bytes: typeof value.bytes === 'number' ? value.bytes : 0,
+    ...(plate ? { plate } : {}),
   };
 }
 

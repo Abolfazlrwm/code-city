@@ -91,6 +91,15 @@ describe('readGalleryIndex', () => {
     expect(index.repos[0]?.ci).toBe('passing');
   });
 
+  it('keeps only well-formed references to actual atlas frames', () => {
+    const plate = { tile: 5, head: 'a'.repeat(40) };
+    const entryWith = (candidate: unknown) =>
+      readGalleryIndex({ repos: [{ ...entry, plate: candidate }] }).repos[0];
+    expect(entryWith(plate)?.plate).toEqual(plate);
+    expect(entryWith({ ...plate, tile: 6 })?.plate).toBeUndefined();
+    expect(entryWith({ ...plate, head: 'not-a-sha' })?.plate).toBeUndefined();
+  });
+
   it('falls back for unknown CI states and rejects non-indexes', () => {
     const index = readGalleryIndex({ repos: [{ ...entry, ci: 'sideways' }] });
     expect(index.repos[0]?.ci).toBe('none');
