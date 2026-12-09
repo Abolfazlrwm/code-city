@@ -16,6 +16,8 @@ export interface ErrorContext {
   readonly hasToken: boolean;
   /** Known quota size, for the message (60 anonymous, 5000 with a token). */
   readonly limit?: number | undefined;
+  /** Whether the API-free gallery can be suggested as an alternative. */
+  readonly galleryAvailable?: boolean;
 }
 
 /** Raised for input that cannot name a repository. */
@@ -52,7 +54,10 @@ export function describeError(error: unknown, context: ErrorContext): FriendlyEr
     case 'rate-limited': {
       const resetAt = error.resetAt ?? now + 60 * 60_000;
       const limit = context.limit ?? (context.hasToken ? 5000 : 60);
-      const hints: string[] = [t('error.rate-limited.hint.gallery')];
+      const hints: string[] = [];
+      if (context.galleryAvailable === true) {
+        hints.push(t('error.rate-limited.hint.gallery'));
+      }
       if (!context.hasToken) {
         hints.push(t('error.rate-limited.hint.token'));
       }

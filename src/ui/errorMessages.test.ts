@@ -12,7 +12,7 @@ describe('describeError', () => {
       status: 403,
       resetAt: NOW + 23 * 60_000,
     });
-    const friendly = describeError(error, anon);
+    const friendly = describeError(error, { ...anon, galleryAvailable: true });
     expect(friendly.title).toMatch(/hourly limit/);
     expect(friendly.body).toContain('60 GitHub API requests per hour');
     expect(friendly.body).toContain('in 23 minutes');
@@ -20,6 +20,12 @@ describe('describeError', () => {
     expect(friendly.hints).toHaveLength(3);
     expect(friendly.hints.join(' ')).toMatch(/gallery/);
     expect(friendly.hints.join(' ')).toMatch(/token/);
+  });
+
+  it('only suggests the gallery when it exists', () => {
+    const error = new GitHubError('rate-limited', 'x', { resetAt: NOW + 60_000 });
+    const friendly = describeError(error, anon);
+    expect(friendly.hints.some((hint) => hint.includes('gallery'))).toBe(false);
   });
 
   it('does not suggest a token to someone who already has one', () => {
