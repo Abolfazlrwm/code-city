@@ -379,6 +379,7 @@ export const en = {
   'landing.enter': 'Enter {repo}',
   'landing.preview': 'Show {repo} in the background',
   'landing.offline': 'Built from a stored snapshot: no GitHub requests.',
+  'setting.labels': 'District names',
 } as const;
 
 export type StringKey = keyof typeof en;

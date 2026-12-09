@@ -388,4 +388,5 @@ export const fa: StringTable = {
   'landing.enter': 'ورود به {repo}',
   'landing.preview': 'نمایش {repo} در پس‌زمینه',
   'landing.offline': 'ساخته‌شده از نسخهٔ ذخیره‌شده؛ بدون درخواست به گیت‌هاب.',
+  'setting.labels': 'نام محله‌ها',
 };

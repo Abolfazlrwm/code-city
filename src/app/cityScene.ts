@@ -8,6 +8,8 @@ import { joinList, t } from '../i18n/i18n.ts';
 import { CameraRig } from '../render/cameraRig.ts';
 import type { PickTarget } from '../render/cityView.ts';
 import { createPlaceholderSkyline } from '../render/placeholder.ts';
+import { landmarkDistricts, placeLabels } from '../render/districtLabels.ts';
+import type { ScreenBox } from '../render/districtLabels.ts';
 import type { Look } from '../render/look.ts';
 import { DEFAULT_LOOK, QUALITY, resolveQuality } from '../render/look.ts';
 import { onMotionChange, reducedMotion } from '../render/motion.ts';
@@ -58,6 +60,17 @@ function rowsTable(rows: readonly InfoRow[]): HTMLElement {
   );
 }
 
+interface DistrictLabel {
+  readonly element: HTMLElement;
+  /** Center of the district's platform. */
+  readonly anchor: Vector3;
+  /** Mid-points of two platform edges, to judge the district's size on screen. */
+  readonly edges: readonly [Vector3, Vector3];
+  /** Measured once, the first time the label is shown. */
+  width: number;
+  height: number;
+}
+
 /**
  * Owns the 3D stage, the shared sky and camera, and the cities standing on
  * it (one normally, two side by side in compare mode). Turns pointer input
@@ -78,6 +91,8 @@ export class CityScene {
   private anchor: Vector3 | null = null;
   private cities: CityInstance[] = [];
   private labels: { element: HTMLElement; anchor: Vector3 }[] = [];
+  /** Folder names over the largest districts of a single city, in priority order. */
+  private districtLabels: DistrictLabel[] = [];
   private river: Mesh<PlaneGeometry, MeshStandardMaterial> | null = null;
   private placeholder: InstancedMesh | null;
   private pointer: { x: number; y: number } | null = null;
@@ -236,6 +251,9 @@ export class CityScene {
       this.labelLayer.appendChild(element);
       return { element, anchor: new Vector3(city.offsetX, 0, -city.layout.size / 2) };
     });
+    // Twin cities already carry their own names; district names would crowd them.
+    const single = this.cities.length === 1 ? this.cities[0] : undefined;
+    if (single) this.createDistrictLabels(single);
 
     const radius = this.radius();
     const skyline = Math.max(...this.cities.map((city) => city.view.radius)) * 0.5;
@@ -269,6 +287,10 @@ export class CityScene {
       label.element.remove();
     }
     this.labels = [];
+    for (const label of this.districtLabels) {
+      label.element.remove();
+    }
+    this.districtLabels = [];
     if (this.river) {
       this.river.geometry.dispose();
       this.river.material.dispose();
@@ -291,6 +313,7 @@ export class CityScene {
     controls.autoRotate = on && !this.reducedMotion;
     controls.autoRotateSpeed = 0.32;
     this.stage.setViewShift(on ? shift : 0);
+    this.pointerDirty = true;
     if (on) {
       this.pointer = null;
       this.tooltip.hide();
@@ -333,6 +356,7 @@ export class CityScene {
     this.weather.setPalette(look.palette);
     this.weather.setWeather(this.effectiveWeather());
     this.rig.setSpeed(look.cameraSpeed);
+    this.pointerDirty = true;
     const controls = this.stage.controls;
     controls.rotateSpeed = look.cameraSpeed;
     controls.zoomSpeed = look.cameraSpeed;
@@ -557,6 +581,7 @@ export class CityScene {
       this.beacon.style.left = `${((p.x + 1) * this.stage.width) / 2}px`;
       this.beacon.style.top = `${((1 - p.y) * this.stage.height) / 2}px`;
     }
+    this.updateDistrictLabels();
     if (this.labels.length < 2) {
       return;
     }
@@ -569,6 +594,81 @@ export class CityScene {
       }px, ${((1 - projected.y) / 2) * this.stage.height}px)`;
       label.element.style.opacity = visible ? '1' : '0';
     }
+  }
+
+  private createDistrictLabels(city: CityInstance): void {
+    for (const index of landmarkDistricts(city.layout)) {
+      const district = city.layout.districts[index];
+      if (!district) continue;
+      const element = h(
+        'div',
+        { class: 'district-label' },
+        h('bdi', { text: district.name, attrs: { dir: 'ltr' } }),
+      );
+      element.hidden = true;
+      this.labelLayer.appendChild(element);
+      const x = city.offsetX + district.x + district.w / 2;
+      const z = district.z + district.d / 2;
+      this.districtLabels.push({
+        element,
+        anchor: new Vector3(x, district.topY, z),
+        edges: [
+          new Vector3(x + district.w / 2, district.topY, z),
+          new Vector3(x, district.topY, z + district.d / 2),
+        ],
+        width: 0,
+        height: 0,
+      });
+    }
+    this.pointerDirty = true;
+  }
+
+  /**
+   * Name the districts that are on screen and big enough to matter, without
+   * overlaps; a district filling the view (the visitor is inside it) or a
+   * speck in the distance goes unnamed.
+   */
+  private updateDistrictLabels(): void {
+    if (this.districtLabels.length === 0) return;
+    const enabled = this.look.labels && !this.showcase;
+    const { width, height, camera } = this.stage;
+    const point = new Vector3();
+    const edge = new Vector3();
+    const spots: ({ x: number; y: number } | null)[] = [];
+    const boxes: (ScreenBox | null)[] = this.districtLabels.map((label) => {
+      spots.push(null);
+      if (!enabled) return null;
+      point.copy(label.anchor).project(camera);
+      if (point.z > 1 || Math.abs(point.x) > 1.02 || Math.abs(point.y) > 1.02) return null;
+      let span = 0;
+      for (const corner of label.edges) {
+        edge.copy(corner).project(camera);
+        span = Math.max(
+          span,
+          (Math.abs(edge.x - point.x) * width) / 2,
+          (Math.abs(edge.y - point.y) * height) / 2,
+        );
+      }
+      if (span < 34 || span > Math.min(width, height) * 0.55) return null;
+      if (label.width === 0) {
+        label.element.hidden = false;
+        label.width = label.element.offsetWidth;
+        label.height = label.element.offsetHeight;
+      }
+      const x = ((point.x + 1) / 2) * width;
+      const y = ((1 - point.y) / 2) * height;
+      spots[spots.length - 1] = { x, y };
+      return { x: x - label.width / 2, y: y - label.height, w: label.width, h: label.height };
+    });
+    const kept = placeLabels(boxes);
+    this.districtLabels.forEach((label, index) => {
+      const spot = spots[index];
+      const show = kept[index] === true && spot !== null && spot !== undefined;
+      label.element.hidden = !show;
+      if (show) {
+        label.element.style.transform = `translate(${spot.x}px, ${spot.y}px) translate(-50%, -100%)`;
+      }
+    });
   }
 
   private pickAt(clientX: number, clientY: number): Hit | null {

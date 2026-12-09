@@ -119,6 +119,11 @@ export class SettingsDialog {
           (s) => s.roads,
           (s, v) => ({ ...s, roads: v }),
         ),
+        this.switch(
+          'setting.labels',
+          (s) => s.look.labels,
+          (s, v) => this.withLook(s, { labels: v }),
+        ),
       ),
       h(
         'fieldset',

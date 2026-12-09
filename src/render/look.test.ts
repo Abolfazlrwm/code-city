@@ -29,6 +29,8 @@ describe('look presets', () => {
     expect(neon).toMatchObject({ quality: 'low', cameraSpeed: 1.6, density: 'compact' });
     expect(matchPreset({ ...neon, windows: 'off' })).toBe('custom');
     expect(matchPreset(neon)).toBe('cyberpunk');
+    // Map labels are an information choice: turning them off keeps the preset.
+    expect(matchPreset({ ...neon, labels: false })).toBe('cyberpunk');
   });
 });
 
@@ -44,6 +46,8 @@ describe('sanitizeLook', () => {
     expect(look.timeOfDay).toBe(DEFAULT_LOOK.timeOfDay);
     expect(look.cameraSpeed).toBe(2);
     expect(look.streets).toBe(DEFAULT_LOOK.streets);
+    expect(sanitizeLook({ labels: false }).labels).toBe(false);
+    expect(sanitizeLook({ labels: 'no' }).labels).toBe(true);
     expect(sanitizeLook(null)).toEqual(DEFAULT_LOOK);
     expect(sanitizeLook({ ...PRESETS.minimal }).preset).toBe('minimal');
   });

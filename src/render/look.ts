@@ -23,6 +23,8 @@ export interface Look {
   streets: boolean;
   /** Drifting light motes in the air. */
   atmosphere: boolean;
+  /** Folder names floating over the largest districts. */
+  labels: boolean;
   density: Density;
   /** Multiplier for orbit, zoom, keyboard and camera flights (0.5–2). */
   cameraSpeed: number;
@@ -83,6 +85,7 @@ export const PRESET_IDS = Object.keys(PRESETS) as PresetId[];
 export const DEFAULT_LOOK: Look = {
   preset: 'cinematic',
   ...PRESETS.cinematic,
+  labels: true,
   density: 'full',
   cameraSpeed: 1,
   quality: 'auto',
@@ -128,6 +131,7 @@ export function sanitizeLook(raw: unknown): Look {
     windows: pick(value.windows, CHOICES.windows, DEFAULT_LOOK.windows),
     streets: typeof value.streets === 'boolean' ? value.streets : DEFAULT_LOOK.streets,
     atmosphere: typeof value.atmosphere === 'boolean' ? value.atmosphere : DEFAULT_LOOK.atmosphere,
+    labels: typeof value.labels === 'boolean' ? value.labels : DEFAULT_LOOK.labels,
     density: pick(value.density, CHOICES.density, DEFAULT_LOOK.density),
     cameraSpeed: Number.isFinite(speed) ? Math.min(2, Math.max(0.5, speed)) : 1,
     quality: pick(value.quality, CHOICES.quality, DEFAULT_LOOK.quality),
