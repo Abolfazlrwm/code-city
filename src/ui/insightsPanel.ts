@@ -95,7 +95,7 @@ export class InsightsPanel {
         attrs: { 'aria-labelledby': 'insights-title', tabindex: '-1' },
         on: {
           keydown: (event) => {
-            if ((event).key === 'Escape') {
+            if (event.key === 'Escape') {
               event.preventDefault();
               event.stopPropagation();
               this.handlers.onClose();
@@ -403,7 +403,7 @@ export class InsightsPanel {
         i18nAttrs: { 'aria-label': 'insights.rankings' },
         on: {
           keydown: (event) => {
-            const key = (event).key;
+            const key = event.key;
             const rtl = getComputedStyle(tablist).direction === 'rtl';
             const steps: Record<string, number> = {
               ArrowRight: rtl ? -1 : 1,
