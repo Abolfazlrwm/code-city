@@ -87,11 +87,16 @@ export class CityScene {
     document.body.appendChild(this.tooltip.element);
     window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', (event) => {
       this.reducedMotion = event.matches;
+      if (this.placeholder) {
+        this.stage.controls.autoRotate = !event.matches;
+        this.stage.stopInertia();
+      }
+      this.stage.requestRender();
     });
 
     this.placeholder = createPlaceholderSkyline();
     this.stage.scene.add(this.placeholder);
-    this.stage.controls.autoRotate = true;
+    this.stage.controls.autoRotate = !this.reducedMotion;
     this.stage.controls.autoRotateSpeed = 0.4;
 
     const canvas = this.stage.renderer.domElement;
@@ -224,7 +229,7 @@ export class CityScene {
     }
     this.weather.setCitySize(PLACEHOLDER_RADIUS, 40);
     this.rig.frame(new Vector3(0, 0, 0), PLACEHOLDER_RADIUS);
-    this.stage.controls.autoRotate = true;
+    this.stage.controls.autoRotate = !this.reducedMotion;
     this.stage.requestRender();
   }
 
@@ -323,6 +328,8 @@ export class CityScene {
     if (this.placeholder) {
       this.placeholder.removeFromParent();
       this.placeholder.geometry.dispose();
+      const material = this.placeholder.material;
+      for (const item of Array.isArray(material) ? material : [material]) item.dispose();
       this.placeholder.dispose();
       this.placeholder = null;
     }

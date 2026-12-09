@@ -1410,7 +1410,9 @@ export class App {
       instance.setTimeTravelActive(true);
       this.timeTravel = new TimeTravel(this.scene.stage, instance.view, timeline, this.timeBar);
       this.timeBar.show();
-      this.timeTravel.play();
+      // Leave playback at the first moment for reduced-motion visitors. The
+      // same controls are available; the visitor decides when to start it.
+      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) this.timeTravel.play();
       const from = history.snapshots[0]?.date ?? 0;
       const to = history.snapshots[history.snapshots.length - 1]?.date ?? 0;
       const count = history.snapshots.length;
