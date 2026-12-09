@@ -109,3 +109,9 @@ export function fileUrl(owner: string, name: string, commitSha: string, path: st
   const encoded = path.split('/').map(encodeURIComponent).join('/');
   return `https://github.com/${owner}/${name}/blob/${commitSha}/${encoded}`;
 }
+
+/** Link to a path's commit history (works for deleted files too). */
+export function historyUrl(owner: string, name: string, commitSha: string, path: string): string {
+  const encoded = path.split('/').map(encodeURIComponent).join('/');
+  return `https://github.com/${owner}/${name}/commits/${commitSha}/${encoded}`;
+}

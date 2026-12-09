@@ -17,7 +17,7 @@ import type { Building, CityModel } from '../model/cityModel.ts';
 import { buildCityModel, DEFAULT_MAX_BUILDINGS } from '../model/cityModel.ts';
 import type { HeightScale } from '../model/metrics.ts';
 import { buildTimeline, unionFiles } from '../model/timeline.ts';
-import { buildingRows, fileUrl } from '../ui/buildingInfo.ts';
+import { buildingRows, fileUrl, historyUrl } from '../ui/buildingInfo.ts';
 import { h } from '../ui/dom.ts';
 import type { ErrorContext } from '../ui/errorMessages.ts';
 import { describeError, InvalidInputError } from '../ui/errorMessages.ts';
@@ -627,7 +627,9 @@ export class App {
         url:
           building.fileCount > 1
             ? `https://github.com/${owner}/${name}/tree/${city.data.head.sha}/${building.dir}`
-            : fileUrl(owner, name, city.data.head.sha, building.path),
+            : building.atHead
+              ? fileUrl(owner, name, city.data.head.sha, building.path)
+              : historyUrl(owner, name, city.data.head.sha, building.path),
       },
       () => {
         this.scene.select(null);
