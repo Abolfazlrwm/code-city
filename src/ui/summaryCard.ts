@@ -1,0 +1,129 @@
+import type { RepoData } from '../app/loadRepository.ts';
+import type { StringKey } from '../i18n/en.ts';
+import { formatNumber, t, tn } from '../i18n/i18n.ts';
+import type { CityModel } from '../model/cityModel.ts';
+import { languageStats } from '../model/cityModel.ts';
+import { languageByName } from '../model/languages.ts';
+import type { HeightScale } from '../model/metrics.ts';
+import { HEIGHT_SCALES } from '../model/metrics.ts';
+import { h, replaceChildren } from './dom.ts';
+
+export interface SummaryOptions {
+  readonly data: RepoData;
+  readonly model: CityModel;
+  readonly heightScale: HeightScale;
+  readonly onHeightScale: (scale: HeightScale) => void;
+}
+
+const HEIGHT_LABELS: Record<HeightScale, StringKey> = {
+  sqrt: 'height.sqrt',
+  linear: 'height.linear',
+  log: 'height.log',
+};
+
+/** Card describing the loaded city: stats, legend, height scale and notes. */
+export class SummaryCard {
+  readonly element: HTMLElement;
+  private readonly notes: HTMLElement;
+
+  constructor() {
+    this.element = h('section', { class: 'card summary-card' });
+    this.notes = h('div', { class: 'card-notes', attrs: { 'aria-live': 'polite' } });
+    this.element.hidden = true;
+  }
+
+  show(options: SummaryOptions): void {
+    const { data, model } = options;
+    const apiLanguages = Object.entries(data.languages).sort((a, b) => b[1] - a[1]);
+    const totalBytes = apiLanguages.reduce((sum, [, bytes]) => sum + bytes, 0) || 1;
+    const legend = languageStats(model).slice(0, 8);
+
+    const heightButtons = HEIGHT_SCALES.map((scale) =>
+      h('button', {
+        class: 'segment',
+        text: t(HEIGHT_LABELS[scale]),
+        attrs: { type: 'button', 'aria-pressed': String(scale === options.heightScale) },
+        on: {
+          click: (event) => {
+            for (const button of heightGroup.querySelectorAll('button')) {
+              button.setAttribute('aria-pressed', String(button === event.currentTarget));
+            }
+            options.onHeightScale(scale);
+          },
+        },
+      }),
+    );
+    const heightGroup = h(
+      'div',
+      { class: 'segmented', attrs: { role: 'group', 'aria-label': t('height.label') } },
+      ...heightButtons,
+    );
+
+    replaceChildren(
+      this.element,
+      h(
+        'h2',
+        { class: 'card-title' },
+        h('a', {
+          text: data.info.fullName,
+          attrs: { href: data.info.htmlUrl, target: '_blank', rel: 'noopener noreferrer' },
+        }),
+      ),
+      data.info.description ? h('p', { class: 'card-text', text: data.info.description }) : null,
+      h(
+        'p',
+        { class: 'card-stats' },
+        tn('summary.files', model.totalFiles),
+        ' · ',
+        tn('summary.languages', apiLanguages.length),
+        ' · ',
+        tn('summary.stars', data.info.stars),
+      ),
+      apiLanguages.length > 0
+        ? h(
+            'div',
+            { class: 'language-bar', attrs: { role: 'img', 'aria-label': t('summary.bytes') } },
+            ...apiLanguages.slice(0, 8).map(([name, bytes]) =>
+              h('span', {
+                class: 'language-segment',
+                title: `${name} ${formatNumber(bytes / totalBytes, { style: 'percent' })}`,
+                attrs: {
+                  style: `flex-grow:${bytes};background:${languageByName(name)?.color ?? '#8b949e'}`,
+                },
+              }),
+            ),
+          )
+        : null,
+      h('h3', { class: 'card-subtitle', text: t('city.legend') }),
+      h(
+        'ul',
+        { class: 'language-legend' },
+        ...legend.map((stat) =>
+          h(
+            'li',
+            {},
+            h('span', { class: 'swatch', attrs: { style: `background:${stat.info.color}` } }),
+            `${stat.info.name} `,
+            h('span', { class: 'muted', text: formatNumber(stat.files) }),
+          ),
+        ),
+      ),
+      h(
+        'div',
+        { class: 'control-row' },
+        h('span', { class: 'control-label', text: t('height.label') }),
+        heightGroup,
+      ),
+      this.notes,
+    );
+    this.element.hidden = false;
+  }
+
+  setNotes(notes: readonly string[]): void {
+    replaceChildren(this.notes, ...notes.map((note) => h('p', { class: 'card-note', text: note })));
+  }
+
+  hide(): void {
+    this.element.hidden = true;
+  }
+}
