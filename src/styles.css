@@ -2192,7 +2192,32 @@ a.button {
 .landing-featured {
   position: absolute;
   inset-inline: clamp(20px, 6vw, 112px);
-  inset-block-end: max(20px, env(safe-area-inset-bottom));
+  inset-block-end: calc(max(12px, env(safe-area-inset-bottom)) + 26px);
+}
+.landing-foot {
+  position: absolute;
+  inset-inline: clamp(20px, 6vw, 112px);
+  inset-block-end: max(10px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+.landing-foot p {
+  margin: 0;
+}
+.landing-credit {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+.landing-credit a {
+  color: #c2ced3;
+  text-underline-offset: 3px;
+  text-decoration-color: rgb(129 220 198 / 45%);
+}
+.landing-credit a:hover {
+  color: var(--mint);
 }
 .landing-featured-head {
   display: flex;
@@ -2235,7 +2260,6 @@ a.button {
   gap: 8px;
 }
 .landing-note {
-  margin: 8px 0 0;
   color: var(--muted);
   font-size: 0.72rem;
 }
@@ -2326,6 +2350,10 @@ a.button {
     display: none;
   }
   .landing-featured {
+    inset-inline: 12px;
+    inset-block-end: calc(max(10px, env(safe-area-inset-bottom)) + 46px);
+  }
+  .landing-foot {
     inset-inline: 12px;
   }
   .landing-shelf {

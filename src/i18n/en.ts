@@ -630,6 +630,8 @@ export const en = {
   'coach.settings.body':
     'Styles from cinematic to wireframe, time of day, weather, quality and motion live in Settings. Shortcut: S. Press ? to see every shortcut.',
   'shortcuts.replay': 'Show the introduction again',
+  'landing.credit': 'Code City by',
+  'landing.source': 'Source on GitHub',
 } as const;
 
 export type StringKey = keyof typeof en;

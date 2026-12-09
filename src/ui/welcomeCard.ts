@@ -35,6 +35,7 @@ export class WelcomeCard {
   private readonly tour: HTMLAnchorElement;
   private readonly handlers: LandingHandlers;
   private readonly featured: HTMLElement;
+  private readonly note: HTMLElement;
   private entries: readonly GalleryEntry[] = [];
   private chosen = -1;
 
@@ -78,8 +79,8 @@ export class WelcomeCard {
         this.enter,
       ),
       this.shelf,
-      h('p', { class: 'landing-note', i18n: 'landing.offline' }),
     );
+    this.note = h('p', { class: 'landing-note', i18n: 'landing.offline', attrs: { hidden: true } });
     const form = h(
       'form',
       {
@@ -155,6 +156,34 @@ export class WelcomeCard {
         ),
       ),
       this.featured,
+      h(
+        'footer',
+        { class: 'landing-foot' },
+        this.note,
+        h(
+          'p',
+          { class: 'landing-credit' },
+          h('span', { i18n: 'landing.credit' }),
+          ' ',
+          h('a', {
+            text: 'Abolfazl Ranjbaran',
+            attrs: {
+              href: 'https://github.com/Abolfazlrwm',
+              rel: 'author noopener',
+              target: '_blank',
+            },
+          }),
+          ' · ',
+          h('a', {
+            i18n: 'landing.source',
+            attrs: {
+              href: 'https://github.com/Abolfazlrwm/code-city',
+              rel: 'noopener',
+              target: '_blank',
+            },
+          }),
+        ),
+      ),
     );
     this.element.hidden = true;
   }
@@ -174,6 +203,7 @@ export class WelcomeCard {
     const entries = discover(all, DEFAULT_QUERY).slice(0, SHELF_SIZE);
     this.entries = entries;
     this.featured.hidden = entries.length === 0;
+    this.note.hidden = entries.length === 0;
     this.chosen = Math.max(
       0,
       entries.findIndex((entry) => entry.slug === slug),
