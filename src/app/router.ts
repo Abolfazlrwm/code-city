@@ -7,7 +7,7 @@ export type Route =
   | { readonly kind: 'repo'; readonly repo: RepoRef }
   | { readonly kind: 'compare'; readonly left: RepoRef; readonly right: RepoRef }
   /** The gallery page, or one of its precomputed cities. */
-  | { readonly kind: 'gallery'; readonly repo: RepoRef | null };
+  | { readonly kind: 'gallery'; readonly repo: RepoRef | null; readonly tour?: true };
 
 function repoAt(segments: readonly string[], index: number): RepoRef | null {
   const owner = segments[index];
@@ -43,7 +43,9 @@ function routeOf(segments: readonly string[]): Route {
     }
     const repo = repoAt(segments, 1);
     if (repo) {
-      return { kind: 'gallery', repo };
+      return segments.length === 4 && segments[3] === 'tour'
+        ? { kind: 'gallery', repo, tour: true }
+        : { kind: 'gallery', repo };
     }
   }
   if (segments[0] === 'repo') {
@@ -75,6 +77,8 @@ export function formatRoute(route: Route): string {
     case 'compare':
       return `#/compare/${repoPath(route.left)}/${repoPath(route.right)}`;
     case 'gallery':
-      return route.repo ? `#/gallery/${repoPath(route.repo)}` : '#/gallery';
+      return route.repo
+        ? `#/gallery/${repoPath(route.repo)}${route.tour ? '/tour' : ''}`
+        : '#/gallery';
   }
 }

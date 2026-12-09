@@ -17,6 +17,11 @@ export class WelcomeCard {
   private readonly preview: HTMLElement;
   private readonly shelf: HTMLElement;
   private readonly enter: HTMLAnchorElement;
+  private readonly tour = h('a', {
+    class: 'cover-link',
+    i18n: 'tour.openSample',
+    attrs: { href: '#/gallery' },
+  });
   private entries: readonly GalleryEntry[] = [];
   private chosen = 0;
 
@@ -63,12 +68,7 @@ export class WelcomeCard {
               h('em', { i18n: 'atlas.cover.b' }),
             ),
             h('p', { class: 'cover-blurb', i18n: 'atlas.cover.text' }),
-            h(
-              'div',
-              { class: 'cover-actions' },
-              this.enter,
-              h('a', { class: 'cover-link', attrs: { href: '#/gallery' }, i18n: 'atlas.browse' }),
-            ),
+            h('div', { class: 'cover-actions' }, this.enter, this.tour),
             h(
               'dl',
               { class: 'cover-key', i18nAttrs: { 'aria-label': 'atlas.guide' } },
@@ -93,6 +93,12 @@ export class WelcomeCard {
             i18n: 'atlas.collection',
           }),
           this.shelf,
+          h(
+            'a',
+            { class: 'collection-link', attrs: { href: '#/gallery' } },
+            h('span', { i18n: 'atlas.browse' }),
+            icon('arrow', 15),
+          ),
         ),
       ),
     );
@@ -153,6 +159,7 @@ export class WelcomeCard {
       button.setAttribute('aria-pressed', String(index === i));
     }
     this.enter.hidden = !entry;
+    this.tour.hidden = !entry;
     if (!entry) {
       replaceChildren(
         this.preview,
@@ -167,6 +174,7 @@ export class WelcomeCard {
     }
     const href = galleryHref(entry) ?? '#/gallery';
     this.enter.href = href;
+    this.tour.href = `${href}/tour`;
     this.enter.setAttribute('aria-label', `${t('atlas.enter')}: ${entry.fullName}`);
     const date = Date.parse(entry.snapshotDate);
     replaceChildren(

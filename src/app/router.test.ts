@@ -47,6 +47,7 @@ describe('router', () => {
       { kind: 'compare', left: { owner: 'x', name: 'y' }, right: { owner: 'z', name: 'w' } },
       { kind: 'gallery', repo: null },
       { kind: 'gallery', repo: { owner: 'redis', name: 'redis' } },
+      { kind: 'gallery', repo: { owner: 'pallets', name: 'flask' }, tour: true },
     ];
     for (const route of routes) {
       expect(parseRoute(formatRoute(route))).toEqual(route);

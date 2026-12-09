@@ -101,7 +101,7 @@ function routeKey(route: Route): string {
     case 'compare':
       return `compare:${repoKey(route.left)}|${repoKey(route.right)}`;
     case 'gallery':
-      return route.repo ? `gallery:${repoKey(route.repo)}` : 'gallery';
+      return route.repo ? `gallery:${repoKey(route.repo)}${route.tour ? ':tour' : ''}` : 'gallery';
   }
 }
 
@@ -597,7 +597,7 @@ export class App {
       case 'gallery':
         if (route.repo) {
           this.input.value = formatRepo(route.repo);
-          void this.loadGalleryCity(route.repo);
+          void this.loadGalleryCity(route.repo, route.tour);
         }
         break;
     }
@@ -655,7 +655,7 @@ export class App {
   }
 
   /** Open a precomputed city from the gallery: no GitHub API requests at all. */
-  private async loadGalleryCity(ref: RepoRef): Promise<void> {
+  private async loadGalleryCity(ref: RepoRef, enterTour = false): Promise<void> {
     this.currentLoad?.abort();
     this.exitTimeTravel(false);
     const controller = new AbortController();
@@ -688,6 +688,7 @@ export class App {
       this.hideStatus();
       this.updateTitle();
       this.cityUpdated();
+      if (enterTour) this.startTour();
     } catch (error) {
       if (cancelled()) {
         return;
@@ -720,7 +721,7 @@ export class App {
             hints: [],
           },
           () => {
-            void this.loadGalleryCity(ref);
+            void this.loadGalleryCity(ref, enterTour);
           },
         );
       });
@@ -1285,7 +1286,24 @@ export class App {
       playing: false,
       timer: null,
     };
+    this.syncTourLink(true);
     this.showTourStop(true);
+  }
+
+  /** Shareable entry into the tour. In-place mode changes do not cause
+   * a hashchange, reload the snapshot, or fill the browser's Back stack. */
+  private syncTourLink(active: boolean): void {
+    const route = parseRoute(window.location.hash);
+    if (route.kind !== 'gallery' || !route.repo || routeKey(route) !== this.currentRoute) return;
+    const next: Route = {
+      kind: 'gallery',
+      repo: route.repo,
+      ...(active ? { tour: true as const } : {}),
+    };
+    if (routeKey(next) === this.currentRoute) return;
+    history.replaceState(history.state, '', formatRoute(next));
+    this.currentRoute = routeKey(next);
+    this.galleryReturn = window.location.hash;
   }
 
   private showTourStop(fly: boolean): void {
@@ -1346,6 +1364,7 @@ export class App {
     if (!session) return;
     if (session.timer !== null) window.clearTimeout(session.timer);
     this.tour = null;
+    this.syncTourLink(false);
     this.tourPanel.hide();
     this.panel.hidden = false;
     if (clearSelection) this.scene.select(null, null);
