@@ -93,4 +93,23 @@ describe('RelayTransport', () => {
     vi.advanceTimersByTime(60_000);
     expect(sockets).toHaveLength(2);
   });
+
+  it('keeps retrying when the browser refuses to open the socket', () => {
+    vi.useFakeTimers();
+    let attempts = 0;
+    const statuses: string[] = [];
+    const transport = new RelayTransport('ws://relay.example/ws', 'abc', () => {
+      attempts++;
+      throw new DOMException('insecure', 'SecurityError');
+    });
+    transport.onStatus((status) => statuses.push(status));
+    expect(statuses).toEqual(['closed']);
+    vi.advanceTimersByTime(1000);
+    expect(attempts).toBe(2);
+    vi.advanceTimersByTime(2000);
+    expect(attempts).toBe(3);
+    transport.close();
+    vi.advanceTimersByTime(60_000);
+    expect(attempts).toBe(3);
+  });
 });

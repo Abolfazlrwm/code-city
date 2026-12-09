@@ -131,7 +131,15 @@ export class RelayTransport implements Transport {
   private open(): void {
     if (this.closed) return;
     this.setStatus('connecting');
-    const socket = this.connect(this.url);
+    let socket: SocketLike;
+    try {
+      socket = this.connect(this.url);
+    } catch {
+      // Refused before connecting (blocked address, mixed content): try again later.
+      this.setStatus('closed');
+      this.retry();
+      return;
+    }
     this.socket = socket;
     socket.onopen = () => {
       this.backoff = 1000;
@@ -149,11 +157,16 @@ export class RelayTransport implements Transport {
       if (this.socket !== socket || this.closed) return;
       this.socket = null;
       this.setStatus('closed');
-      this.timer = setTimeout(() => {
-        this.open();
-      }, this.backoff);
-      this.backoff = Math.min(MAX_BACKOFF_MS, this.backoff * 2);
+      this.retry();
     };
+  }
+
+  private retry(): void {
+    if (this.closed) return;
+    this.timer = setTimeout(() => {
+      this.open();
+    }, this.backoff);
+    this.backoff = Math.min(MAX_BACKOFF_MS, this.backoff * 2);
   }
 
   private setStatus(status: TransportStatus): void {
