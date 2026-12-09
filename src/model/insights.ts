@@ -151,8 +151,26 @@ export function countDirectories(files: readonly TreeFile[]): number {
   return dirs.size;
 }
 
-function top<T>(items: T[], compare: (a: T, b: T) => number, size = RANK_SIZE): T[] {
-  return items.sort(compare).slice(0, size);
+/**
+ * The first `size` items in `compare` order, in one pass: keeping a short
+ * sorted list beats sorting a whole city (tens of thousands of buildings)
+ * to read five entries.
+ */
+function top<T>(items: Iterable<T>, compare: (a: T, b: T) => number, size = RANK_SIZE): T[] {
+  const best: T[] = [];
+  for (const item of items) {
+    const last = best[best.length - 1];
+    if (best.length === size && last !== undefined && compare(item, last) >= 0) continue;
+    let index = best.length;
+    while (index > 0) {
+      const previous = best[index - 1];
+      if (previous === undefined || compare(item, previous) >= 0) break;
+      index--;
+    }
+    best.splice(index, 0, item);
+    if (best.length > size) best.pop();
+  }
+  return best;
 }
 
 function byPath(a: { path: string }, b: { path: string }): number {
@@ -420,7 +438,7 @@ export function computeInsights(input: InsightsInput): CityInsights {
   const rankings: Ranking[] = [
     {
       id: 'tallest',
-      items: top([...readable], (a, b) => b.lines - a.lines || byPath(a, b)).map((building) => ({
+      items: top(readable, (a, b) => b.lines - a.lines || byPath(a, b)).map((building) => ({
         target: 'building',
         path: building.path,
         value: building.lines,

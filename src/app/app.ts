@@ -190,6 +190,10 @@ export class App {
   private readonly welcome: WelcomeCard;
   private readonly insights: InsightsPanel;
   private insightsOpen = false;
+  private readonly insightsCache = new WeakMap<
+    LoadedCity,
+    { deps: readonly unknown[]; value: CityInsights }
+  >();
   /** The browser took the WebGL context away; a status card says so until it returns. */
   private graphicsLost = false;
   private readonly root: HTMLElement;
@@ -1341,6 +1345,16 @@ export class App {
   }
 
   private insightsOf(city: LoadedCity): CityInsights {
+    // Re-renders (settings, language, panels) reuse the result until the data changes.
+    const deps = [city.model, city.activity, city.analysis, city.ci, city.instance?.dependencies];
+    const cached = this.insightsCache.get(city);
+    if (cached?.deps.every((dep, index) => dep === deps[index])) return cached.value;
+    const value = this.computeCityInsights(city);
+    this.insightsCache.set(city, { deps, value });
+    return value;
+  }
+
+  private computeCityInsights(city: LoadedCity): CityInsights {
     const snapshot = city.snapshotDate === null ? Number.NaN : Date.parse(city.snapshotDate);
     return measure('codecity:insights', () =>
       computeInsights({
