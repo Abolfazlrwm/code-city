@@ -35,7 +35,8 @@
     "snapshot": "node --experimental-strip-types scripts/snapshot.ts",
     "atlas:plates": "node scripts/render-plates.mjs",
     "social:preview": "node scripts/render-social.mjs",
-    "smoke": "node scripts/smoke.mjs"
+    "smoke": "node scripts/smoke.mjs",
+    "relay": "node --experimental-strip-types scripts/relay.ts"
   },
   "dependencies": {
     "three": "0.187.0"
