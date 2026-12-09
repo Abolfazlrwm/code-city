@@ -1,5 +1,5 @@
-import { buildDependencyGraph } from '../analysis/dependencyGraph.ts';
-import { ImportResolver } from '../analysis/resolve.ts';
+import type { CityAnalysis } from '../analysis/cityAnalysis.ts';
+import { applyExactLines, graphFromEdges, summarizeAnalysis } from '../analysis/cityAnalysis.ts';
 import { browserStorage, TieredCache } from '../github/cache.ts';
 import { GitHubClient } from '../github/client.ts';
 import type { RepoRef } from '../github/repoRef.ts';
@@ -40,7 +40,6 @@ import { TokenDialog } from '../ui/tokenDialog.ts';
 import type { CityInstance } from './cityInstance.ts';
 import { CityScene } from './cityScene.ts';
 import { loadActivity, planActivityBudget } from './loadActivity.ts';
-import type { AnalysisResult } from './loadAnalysis.ts';
 import { loadAnalysis } from './loadAnalysis.ts';
 import { loadCiStatus } from './loadCi.ts';
 import type { HistoryResult } from './loadHistory.ts';
@@ -94,7 +93,7 @@ interface LoadedCity {
   /** Today's files (plus ghosts of deleted ones), or every file ever once time travel ran. */
   model: CityModel;
   activity: ActivityData | null;
-  analysis: AnalysisResult | null;
+  analysis: CityAnalysis | null;
   history: HistoryResult | null;
   ci: CiStatus | null;
   /** The city on the stage (set once shown). */
@@ -590,7 +589,10 @@ export class App {
       if (cancelled()) {
         return;
       }
-      city.analysis = analysis;
+      city.analysis = summarizeAnalysis(
+        analysis,
+        data.tree.files.map((file) => file.path),
+      );
       city.notes.analysis = this.applyAnalysis(city);
       this.cityUpdated();
     });
@@ -792,32 +794,21 @@ export class App {
 
   /** Use exact line counts and build the dependency roads; returns a summary note. */
   private applyAnalysis(city: LoadedCity): string {
-    const { data, model, analysis } = city;
+    const { model, analysis } = city;
     if (!analysis) {
       return '';
     }
-    if (analysis.analyses.size === 0 && analysis.failed > 0) {
+    if (analysis.failed) {
       return t('load.analysisFailed');
     }
-    for (const [path, fileAnalysis] of analysis.analyses) {
-      const building = model.buildingByPath.get(path);
-      if (building?.fileCount === 1) {
-        building.lines = fileAnalysis.lines;
-        building.linesExact = true;
-      }
-    }
-    const resolver = new ImportResolver({
-      paths: data.tree.files.map((file) => file.path),
-      goModules: analysis.goModules,
-      jsPackages: analysis.jsPackages,
-    });
-    const graph = buildDependencyGraph(model, analysis.analyses, resolver);
+    applyExactLines(model, analysis.lines);
+    const graph = graphFromEdges(model, analysis.edges);
     city.instance?.refreshHeights();
     city.instance?.setDependencies(graph);
     this.scene.refresh();
     return graph.edges.length === 0
       ? t('roads.none')
-      : t('roads.summary', { edges: graph.edges.length, files: analysis.analyses.size });
+      : t('roads.summary', { edges: graph.edges.length, files: analysis.analyzedFiles });
   }
 
   /** Load sampled history, rebuild the city over every file that ever existed and play it. */
@@ -874,10 +865,10 @@ export class App {
       }
       const sizes = new Map(city.data.tree.files.map((file) => [file.path, file.size]));
       const ratios = new Map<string, number>();
-      for (const [path, analysis] of city.analysis?.analyses ?? []) {
+      for (const [path, lines] of city.analysis?.lines ?? []) {
         const size = sizes.get(path) ?? 0;
         if (size > 0) {
-          ratios.set(path, analysis.lines / size);
+          ratios.set(path, lines / size);
         }
       }
       const timeline = buildTimeline(city.model, history.snapshots, ratios);
