@@ -31,6 +31,18 @@ export function formatNumber(value: number, options?: Intl.NumberFormatOptions):
   return new Intl.NumberFormat(current, options).format(value);
 }
 
+/** Keys that exist in `.one` / `.other` plural forms. */
+export type PluralBase = {
+  [K in StringKey]: K extends `${infer Base}.one` ? Base : never;
+}[StringKey];
+
+/** Translate a counted phrase, choosing the plural form with Intl.PluralRules. */
+export function tn(base: PluralBase, count: number, params: Params = {}): string {
+  const category = new Intl.PluralRules(current).select(count);
+  const key = (category === 'one' ? `${base}.one` : `${base}.other`) as StringKey;
+  return t(key, { count, ...params });
+}
+
 const RELATIVE_UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
   ['year', 365 * 24 * 3600_000],
   ['month', 30 * 24 * 3600_000],

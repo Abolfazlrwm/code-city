@@ -33,10 +33,14 @@ export const en = {
   'load.truncated':
     'GitHub truncated this tree (very large repository); some files are missing from the city.',
 
-  'summary.files': '{count} files',
-  'summary.languages': '{count} languages',
-  'summary.stars': '{count} stars',
-  'summary.requests': '{count} API requests used',
+  'summary.files.one': '{count} file',
+  'summary.files.other': '{count} files',
+  'summary.languages.one': '{count} language',
+  'summary.languages.other': '{count} languages',
+  'summary.stars.one': '{count} star',
+  'summary.stars.other': '{count} stars',
+  'summary.requests.one': '{count} API request used',
+  'summary.requests.other': '{count} API requests used',
 
   'error.invalid-input.title': 'That is not a repository name',
   'error.invalid-input.body':
