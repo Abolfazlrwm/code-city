@@ -22,6 +22,8 @@ export interface ApiResult<T> {
 export interface RequestOptions<T> {
   /** How long a cached value counts as fresh. `Infinity` for immutable (SHA-addressed) data. */
   ttlMs: number;
+  /** Visibility checks made with a token must fail closed, not trust expired public metadata. */
+  allowStale?: boolean;
   /** Persist to localStorage. A predicate lets callers refuse to persist e.g. private data. */
   persist?: boolean | ((data: T) => boolean);
   /** Convert the raw JSON into the (usually more compact) shape that gets cached. */
@@ -225,8 +227,9 @@ export class GitHubClient {
     options: RequestOptions<T>,
   ): Promise<ApiResult<T>> {
     const known = this.latestRateLimit;
+    const allowStale = options.allowStale !== false;
     if (known && known.remaining <= 0 && known.resetAt > this.now()) {
-      if (cached) {
+      if (cached && allowStale) {
         return { ...cached, fromCache: true, stale: true };
       }
       throw new GitHubError('rate-limited', 'GitHub API rate limit exhausted', {
@@ -239,6 +242,9 @@ export class GitHubClient {
         this.apiRequestCount++;
         return this.fetchImpl(`${this.apiBase}${path}`, {
           headers: this.apiHeaders(cached ? etag : undefined),
+          // Only public, transformed data goes to our persistent cache.
+          cache: this.hasToken ? 'no-store' : 'default',
+          credentials: 'omit',
           signal: options.signal ?? null,
         });
       });
@@ -271,7 +277,7 @@ export class GitHubClient {
       const wrapped = wrapFetchFailure(error);
       const recoverable =
         wrapped.isRateLimit || wrapped.kind === 'network' || wrapped.kind === 'server';
-      if (cached && recoverable) {
+      if (cached && recoverable && allowStale) {
         return { ...cached, fromCache: true, stale: true };
       }
       throw wrapped;

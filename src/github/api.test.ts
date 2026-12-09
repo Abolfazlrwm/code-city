@@ -186,6 +186,31 @@ describe('endpoint helpers', () => {
     expect(storage.length).toBe(0);
   });
 
+  it('revalidates visibility even within the public TTL when a token is present', async () => {
+    const meta = { ...repoJson };
+    const { client, calls } = clientFor({ '/repos/octo/city': meta });
+    await fetchRepoInfo(client, REPO);
+    meta.private = true;
+    client.setToken('unit-test-only');
+    await expect(fetchRepoInfo(client, REPO)).rejects.toMatchObject({ kind: 'private-repository' });
+    expect(calls).toHaveLength(2);
+  });
+
+  it('does not accept stale public status when token revalidation goes offline', async () => {
+    let offline = false;
+    const client = new GitHubClient({
+      cache: new TieredCache(),
+      fetch: () =>
+        offline
+          ? Promise.reject(new TypeError('offline'))
+          : Promise.resolve(new Response(JSON.stringify(repoJson))),
+    });
+    await fetchRepoInfo(client, REPO);
+    offline = true;
+    client.setToken('unit-test-only');
+    await expect(fetchRepoInfo(client, REPO)).rejects.toMatchObject({ kind: 'network' });
+  });
+
   it('surfaces missing repositories as not-found', async () => {
     const { client } = clientFor({});
     await expect(fetchRepoInfo(client, { owner: 'nobody', name: 'nothing' })).rejects.toMatchObject(

@@ -193,9 +193,17 @@ export async function fetchRepoInfo(
   signal?: AbortSignal,
 ): Promise<RepoInfo> {
   const { data } = await client.request(repoPath(repo), {
-    ttlMs: 10 * MINUTE,
-    transform: toRepoInfo,
-    persist: (info) => !info.isPrivate,
+    // A once-public repo may now be private. Never use the token for further
+    // requests until GitHub confirms its current visibility.
+    ttlMs: client.hasToken ? 0 : 10 * MINUTE,
+    allowStale: !client.hasToken,
+    transform: (raw) => {
+      const info = toRepoInfo(raw);
+      if (info.isPrivate)
+        throw new GitHubError('private-repository', 'Private repositories are not supported');
+      return info;
+    },
+    persist: true,
     signal,
   });
   if (data.isPrivate) {
