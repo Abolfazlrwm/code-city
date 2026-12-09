@@ -4,6 +4,7 @@ import { browserStorage, TieredCache } from '../github/cache.ts';
 import { GitHubClient } from '../github/client.ts';
 import type { RepoRef } from '../github/repoRef.ts';
 import { formatRepo, parseRepoInput, repoKey } from '../github/repoRef.ts';
+import type { TreeFile } from '../github/types.ts';
 import type { StringKey } from '../i18n/en.ts';
 import { formatDate, formatRelativeTime, t, tn } from '../i18n/i18n.ts';
 import { DEFAULT_LAYOUT, layoutCity } from '../layout/cityLayout.ts';
@@ -15,7 +16,7 @@ import { compareWithProbe, deletedSinceProbe } from '../model/age.ts';
 import type { CityStats } from '../model/awards.ts';
 import { cityAwards, computeCityStats } from '../model/awards.ts';
 import type { CiState, CiStatus } from '../model/ci.ts';
-import { weatherFor } from '../model/ci.ts';
+import { NO_CI, weatherFor } from '../model/ci.ts';
 import type { Building, CityModel } from '../model/cityModel.ts';
 import { buildCityModel, DEFAULT_MAX_BUILDINGS } from '../model/cityModel.ts';
 import type { HeightScale } from '../model/metrics.ts';
@@ -27,6 +28,7 @@ import { CardDialog } from '../ui/cardDialog.ts';
 import { CompareCard } from '../ui/compareCard.ts';
 import type { CompareSide } from '../ui/compareCard.ts';
 import { CompareDialog } from '../ui/compareDialog.ts';
+import { GalleryPage } from '../ui/galleryPage.ts';
 import { h } from '../ui/dom.ts';
 import type { ErrorContext } from '../ui/errorMessages.ts';
 import { describeError, InvalidInputError } from '../ui/errorMessages.ts';
@@ -42,6 +44,7 @@ import { CityScene } from './cityScene.ts';
 import { loadActivity, planActivityBudget } from './loadActivity.ts';
 import { loadAnalysis } from './loadAnalysis.ts';
 import { loadCiStatus } from './loadCi.ts';
+import { GalleryLoader, NotInGalleryError } from './loadGallery.ts';
 import type { HistoryResult } from './loadHistory.ts';
 import { historyCost, loadHistory, planHistorySamples } from './loadHistory.ts';
 import type { LoadStep, RepoData } from './loadRepository.ts';
@@ -57,6 +60,9 @@ const STEP_MESSAGES: Record<LoadStep, StringKey> = {
   tree: 'load.tree',
   languages: 'load.languages',
 };
+
+/** Title of the start screen (the Persian name is part of the brand). */
+const HOME_TITLE = 'Code City · شهر کد';
 
 /** Worst first: a failing build anywhere makes the shared sky stormy. */
 const CI_SEVERITY: readonly CiState[] = ['failing', 'running', 'passing', 'none'];
@@ -84,6 +90,8 @@ function routeKey(route: Route): string {
       return `repo:${repoKey(route.repo)}`;
     case 'compare':
       return `compare:${repoKey(route.left)}|${repoKey(route.right)}`;
+    case 'gallery':
+      return route.repo ? `gallery:${repoKey(route.repo)}` : 'gallery';
   }
 }
 
@@ -99,6 +107,8 @@ interface LoadedCity {
   /** The city on the stage (set once shown). */
   instance: CityInstance | null;
   readonly age: AgeInfo;
+  /** When the gallery snapshot was taken (null for cities loaded live). */
+  readonly snapshotDate: string | null;
   readonly notes: {
     base: string[];
     activity: string;
@@ -123,6 +133,11 @@ export class App {
   private readonly compareDialog = new CompareDialog();
   private readonly cardDialog = new CardDialog();
   private readonly recordingBar = new RecordingBar();
+  private readonly gallery = new GalleryLoader(import.meta.env.BASE_URL);
+  private readonly galleryPage: GalleryPage;
+  /** Where closing the gallery returns to, and the page title to restore. */
+  private galleryReturn = '#/';
+  private titleBeforeGallery = HOME_TITLE;
   private recording: AbortController | null = null;
   private readonly input: HTMLInputElement;
   private readonly preferences = loadPreferences();
@@ -180,6 +195,10 @@ export class App {
       },
     });
 
+    this.galleryPage = new GalleryPage(() => {
+      this.closeGallery();
+    });
+
     const viewport = h('main', { class: 'viewport', id: 'viewport' });
     root.replaceChildren(
       h(
@@ -218,6 +237,11 @@ export class App {
         h(
           'div',
           { class: 'topbar-actions' },
+          h('a', {
+            class: 'button ghost',
+            text: t('gallery.button'),
+            attrs: { href: '#/gallery' },
+          }),
           h('button', {
             class: 'button ghost',
             text: `🔑 ${t('token.button')}`,
@@ -232,6 +256,7 @@ export class App {
         ),
       ),
       viewport,
+      this.galleryPage.element,
       h(
         'aside',
         { class: 'side-panel' },
@@ -263,7 +288,12 @@ export class App {
       this.applyRoute();
     });
     window.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && !this.tokenDialog.element.open) {
+      if (event.key !== 'Escape' || this.tokenDialog.element.open) {
+        return;
+      }
+      if (this.galleryPage.visible) {
+        this.closeGallery();
+      } else {
         this.scene.select(null, null);
       }
     });
@@ -284,6 +314,7 @@ export class App {
       now: Date.now(),
       hasToken: this.client.hasToken,
       limit: this.client.rateLimit?.limit,
+      galleryAvailable: true,
     };
   }
 
@@ -293,19 +324,142 @@ export class App {
 
   private applyRoute(): void {
     const route = parseRoute(window.location.hash);
+    if (route.kind === 'gallery' && route.repo === null) {
+      this.openGallery();
+      return;
+    }
+    if (this.galleryPage.visible) {
+      this.galleryPage.hide();
+      document.title = this.titleBeforeGallery;
+    }
+    this.galleryReturn = window.location.hash || '#/';
     if (route.kind === 'home') {
       return;
     }
     const key = routeKey(route);
-    if (route.kind === 'repo') {
-      this.input.value = formatRepo(route.repo);
-    } else {
-      this.input.value = formatRepo(route.left);
+    if (key === this.currentRoute) {
+      return;
     }
-    if (key !== this.currentRoute) {
-      this.currentRoute = key;
-      void this.loadCities(route.kind === 'repo' ? [route.repo] : [route.left, route.right]);
+    this.currentRoute = key;
+    switch (route.kind) {
+      case 'repo':
+        this.input.value = formatRepo(route.repo);
+        void this.loadCities([route.repo]);
+        break;
+      case 'compare':
+        this.input.value = formatRepo(route.left);
+        void this.loadCities([route.left, route.right]);
+        break;
+      case 'gallery':
+        if (route.repo) {
+          this.input.value = formatRepo(route.repo);
+          void this.loadGalleryCity(route.repo);
+        }
+        break;
     }
+  }
+
+  /** Show the gallery over whatever is on stage. */
+  private openGallery(): void {
+    if (!this.galleryPage.visible) {
+      this.titleBeforeGallery = document.title;
+    }
+    this.galleryPage.open();
+    document.title = `${t('gallery.title')} · ${t('app.name')}`;
+    this.gallery.loadIndex().then(
+      (index) => {
+        this.galleryPage.showIndex(index);
+      },
+      () => {
+        this.galleryPage.showError(t('gallery.unavailable'), () => {
+          this.openGallery();
+        });
+      },
+    );
+  }
+
+  private closeGallery(): void {
+    window.location.hash = this.galleryReturn;
+  }
+
+  /** Open a precomputed city from the gallery: no GitHub API requests at all. */
+  private async loadGalleryCity(ref: RepoRef): Promise<void> {
+    this.currentLoad?.abort();
+    this.exitTimeTravel();
+    const controller = new AbortController();
+    const { signal } = controller;
+    const cancelled = (): boolean => signal.aborted;
+    this.currentLoad = controller;
+    this.selection.hide();
+    this.status.showProgress(t('gallery.city.loading', { repo: formatRepo(ref) }));
+    try {
+      const restored = await this.gallery.loadCity(ref, signal);
+      if (cancelled()) {
+        return;
+      }
+      const city = this.prepareCity(restored.data, {
+        ghosts: restored.ghosts,
+        age: restored.age,
+        snapshotDate: restored.createdAt,
+      });
+      city.activity = restored.activity;
+      city.analysis = restored.analysis;
+      city.ci = restored.ci ?? NO_CI;
+      city.history = restored.history;
+      city.notes.activity = restored.activity
+        ? t('load.activityDone', { count: restored.activity.sampledCommits })
+        : '';
+      city.notes.requests = this.snapshotNote(city);
+      this.cities = [city];
+      this.presentCity(city);
+      city.notes.life = city.instance ? t('age.summary', city.instance.lifeStats) : '';
+      this.status.hide();
+      document.title = `${restored.data.info.fullName} · ${t('app.name')}`;
+      this.cityUpdated();
+    } catch (error) {
+      if (cancelled()) {
+        return;
+      }
+      this.currentRoute = null;
+      if (error instanceof NotInGalleryError) {
+        this.status.showError(
+          {
+            kind: 'gallery-missing',
+            title: t('gallery.missing.title'),
+            body: t('gallery.missing.body', { repo: formatRepo(ref) }),
+            hints: [],
+          },
+          undefined,
+          [
+            { label: t('gallery.city.live'), href: formatRoute({ kind: 'repo', repo: ref }) },
+            { label: t('gallery.button'), href: formatRoute({ kind: 'gallery', repo: null }) },
+          ],
+        );
+        return;
+      }
+      this.status.showError(
+        {
+          kind: 'gallery-unavailable',
+          title: t('gallery.unavailable.title'),
+          body: t('gallery.unavailable'),
+          hints: [],
+        },
+        () => {
+          void this.loadGalleryCity(ref);
+        },
+      );
+    }
+  }
+
+  /** "Gallery snapshot of <date>" for a frozen city ('' for live ones). */
+  private snapshotNote(city: LoadedCity): string {
+    if (city.snapshotDate === null) {
+      return '';
+    }
+    const time = Date.parse(city.snapshotDate);
+    return t('gallery.city.note', {
+      date: Number.isNaN(time) ? city.snapshotDate : formatDate(time),
+    });
   }
 
   private submit(): void {
@@ -396,16 +550,29 @@ export class App {
         this.summary.hide();
         this.compareCard.hide();
       }
-      this.status.showError(describeError(error, this.errorContext()), () => {
-        void this.loadCities(refs);
-      });
+      const described = describeError(error, this.errorContext());
+      this.status.showError(
+        described,
+        () => {
+          void this.loadCities(refs);
+        },
+        described.kind === 'rate-limited'
+          ? [{ label: t('gallery.browse'), href: formatRoute({ kind: 'gallery', repo: null }) }]
+          : [],
+      );
     }
   }
 
-  /** Build the model (today's files plus ghosts of files deleted this year) and age data. */
-  private prepareCity(data: RepoData): LoadedCity {
+  /**
+   * Build the model (today's files plus ghosts of files deleted this year)
+   * and age data; gallery snapshots bring both precomputed.
+   */
+  private prepareCity(
+    data: RepoData,
+    frozen?: { ghosts: readonly TreeFile[]; age: AgeInfo; snapshotDate: string },
+  ): LoadedCity {
     // Files that existed a year ago but not any more get lots too: they become ruins.
-    const ghosts = deletedSinceProbe(data.tree.files, data.probe);
+    const ghosts = frozen?.ghosts ?? deletedSinceProbe(data.tree.files, data.probe);
     const model = measure('codecity:model', () =>
       buildCityModel(data.ref, [...data.tree.files, ...ghosts], {
         maxBuildings: maxBuildingsForDevice(),
@@ -426,7 +593,8 @@ export class App {
       history: null,
       ci: null,
       instance: null,
-      age: compareWithProbe(data.tree.files, data.probe),
+      age: frozen?.age ?? compareWithProbe(data.tree.files, data.probe),
+      snapshotDate: frozen?.snapshotDate ?? null,
       notes: {
         base,
         activity: t('load.activity'),
@@ -457,7 +625,7 @@ export class App {
       instance.setActivity(city.activity);
     }
     if (city.analysis) {
-      this.applyAnalysis(city);
+      city.notes.analysis = this.applyAnalysis(city);
     }
   }
 
@@ -493,9 +661,14 @@ export class App {
         {
           id: 'time',
           label: t('time.button'),
-          title: t('time.hint', {
-            count: historyCost(planHistorySamples(this.client.rateLimit, this.client.hasToken)),
-          }),
+          title:
+            city.snapshotDate === null
+              ? t('time.hint', {
+                  count: historyCost(
+                    planHistorySamples(this.client.rateLimit, this.client.hasToken),
+                  ),
+                })
+              : t('time.hintGallery'),
           onClick: () => {
             void this.startTimeTravel();
           },
@@ -515,6 +688,18 @@ export class App {
             });
           },
         },
+        ...(city.snapshotDate === null
+          ? []
+          : [
+              {
+                id: 'live',
+                label: t('gallery.city.live'),
+                title: t('gallery.city.liveTitle'),
+                onClick: () => {
+                  window.location.hash = formatRoute({ kind: 'repo', repo: city.data.ref });
+                },
+              },
+            ]),
       ],
     });
     this.summary.setCi(city.ci);
@@ -814,9 +999,12 @@ export class App {
     if (!city || this.timeTravel) {
       return;
     }
-    const samples = planHistorySamples(this.client.rateLimit, this.client.hasToken);
+    // History already loaded (or stored in a gallery snapshot) needs no quota.
+    const samples = city.history
+      ? 0
+      : planHistorySamples(this.client.rateLimit, this.client.hasToken);
     const signal = this.currentLoad?.signal;
-    if (samples === 0) {
+    if (!city.history && samples === 0) {
       const resetAt = this.client.rateLimit?.resetAt ?? Date.now() + 3600_000;
       this.status.showError({
         kind: 'time-quota',
@@ -883,7 +1071,9 @@ export class App {
           to: formatDate(last?.date ?? 0),
         }),
         ...(history.partial ? [t('time.partial')] : []),
-        tn('summary.requests', history.apiRequests),
+        city.snapshotDate === null
+          ? tn('summary.requests', history.apiRequests)
+          : this.snapshotNote(city),
       ]);
     } catch (error) {
       this.status.showError(describeError(error, this.errorContext()));

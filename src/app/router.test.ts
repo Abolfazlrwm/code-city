@@ -22,12 +22,22 @@ describe('router', () => {
     });
   });
 
+  it('parses the gallery and its cities', () => {
+    expect(parseRoute('#/gallery')).toEqual({ kind: 'gallery', repo: null });
+    expect(parseRoute('#/gallery/pallets/flask')).toEqual({
+      kind: 'gallery',
+      repo: { owner: 'pallets', name: 'flask' },
+    });
+  });
+
   it('falls back to home for anything else', () => {
     expect(parseRoute('')).toEqual({ kind: 'home' });
     expect(parseRoute('#/')).toEqual({ kind: 'home' });
     expect(parseRoute('#/repo/only-owner')).toEqual({ kind: 'home' });
     expect(parseRoute('#/repo/-bad-/x')).toEqual({ kind: 'home' });
     expect(parseRoute('#/compare/a/b/c')).toEqual({ kind: 'home' });
+    expect(parseRoute('#/gallery/only-owner')).toEqual({ kind: 'home' });
+    expect(parseRoute('#/repo/%E0%A4/x')).toEqual({ kind: 'home' });
   });
 
   it('round-trips', () => {
@@ -35,6 +45,8 @@ describe('router', () => {
       { kind: 'home' },
       { kind: 'repo', repo: { owner: 'a-b', name: 'c.d_e' } },
       { kind: 'compare', left: { owner: 'x', name: 'y' }, right: { owner: 'z', name: 'w' } },
+      { kind: 'gallery', repo: null },
+      { kind: 'gallery', repo: { owner: 'redis', name: 'redis' } },
     ];
     for (const route of routes) {
       expect(parseRoute(formatRoute(route))).toEqual(route);

@@ -206,6 +206,34 @@ export const en = {
   'info.deletedAfter': 'after {date}',
   'info.onFire': 'On fire — {count} sampled bug-fix commits',
   'info.lastChange.yearPlus': 'over a year ago (unchanged since {date})',
+
+  'gallery.button': '🏙️ Gallery',
+  'gallery.browse': '🏙️ Browse the gallery',
+  'gallery.title': 'City gallery',
+  'gallery.intro':
+    'Famous repositories frozen into snapshots that ship with the app. Opening them uses no GitHub API requests, so they always work.',
+  'gallery.loading': 'Opening the gallery…',
+  'gallery.close': 'Close the gallery',
+  'gallery.empty': 'The gallery is empty.',
+  'gallery.unavailable':
+    'The gallery could not be downloaded. Check your connection and try again.',
+  'gallery.lines': '{count} lines',
+  'gallery.roads': '{count} roads',
+  'gallery.snapshot': 'snapshot of {date}',
+  'gallery.weather.passing': '☀️ CI passing',
+  'gallery.weather.failing': '⛈️ CI failing',
+  'gallery.weather.running': '☁️ CI running',
+  'gallery.weather.none': '🌙 No CI',
+  'gallery.city.loading': 'Unpacking {repo} from the gallery…',
+  'gallery.city.note': 'Gallery snapshot of {date} — no API requests used',
+  'gallery.city.live': '🔄 Build it live',
+  'gallery.city.liveTitle': 'Load today’s version from GitHub (uses API requests)',
+  'gallery.missing.title': 'Not in the gallery',
+  'gallery.missing.body':
+    '{repo} has no snapshot in the gallery. You can build it live from GitHub instead.',
+  'gallery.unavailable.title': 'The gallery is unavailable',
+  'time.hintGallery':
+    'Replay the city from its first commit (stored in the snapshot — no API requests)',
 } as const;
 
 export type StringKey = keyof typeof en;

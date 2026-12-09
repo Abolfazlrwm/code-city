@@ -5,7 +5,9 @@ import { parseRepoInput } from '../github/repoRef.ts';
 export type Route =
   | { readonly kind: 'home' }
   | { readonly kind: 'repo'; readonly repo: RepoRef }
-  | { readonly kind: 'compare'; readonly left: RepoRef; readonly right: RepoRef };
+  | { readonly kind: 'compare'; readonly left: RepoRef; readonly right: RepoRef }
+  /** The gallery page, or one of its precomputed cities. */
+  | { readonly kind: 'gallery'; readonly repo: RepoRef | null };
 
 function repoAt(segments: readonly string[], index: number): RepoRef | null {
   const owner = segments[index];
@@ -13,12 +15,37 @@ function repoAt(segments: readonly string[], index: number): RepoRef | null {
   return owner === undefined || name === undefined ? null : parseRepoInput(`${owner}/${name}`);
 }
 
+function decodeSegment(segment: string): string | null {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return null; // malformed escape such as "%E0%A4"
+  }
+}
+
 export function parseRoute(hash: string): Route {
   const path = hash.replace(/^#\/?/, '');
   const segments = path
     .split('/')
     .filter((segment) => segment !== '')
-    .map(decodeURIComponent);
+    .map(decodeSegment);
+  if (segments.includes(null)) {
+    return { kind: 'home' };
+  }
+  const parts = segments.filter((segment) => segment !== null);
+  return routeOf(parts);
+}
+
+function routeOf(segments: readonly string[]): Route {
+  if (segments[0] === 'gallery') {
+    if (segments.length === 1) {
+      return { kind: 'gallery', repo: null };
+    }
+    const repo = repoAt(segments, 1);
+    if (repo) {
+      return { kind: 'gallery', repo };
+    }
+  }
   if (segments[0] === 'repo') {
     const repo = repoAt(segments, 1);
     if (repo) {
@@ -47,5 +74,7 @@ export function formatRoute(route: Route): string {
       return `#/repo/${repoPath(route.repo)}`;
     case 'compare':
       return `#/compare/${repoPath(route.left)}/${repoPath(route.right)}`;
+    case 'gallery':
+      return route.repo ? `#/gallery/${repoPath(route.repo)}` : '#/gallery';
   }
 }
