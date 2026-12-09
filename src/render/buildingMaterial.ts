@@ -19,6 +19,7 @@ varying float vSeed;
 varying float vDecay;
 varying float vFire;
 varying float vHeight;
+varying vec2 vRoofSize;
 `;
 
 const VERTEX_BODY = /* glsl */ `
@@ -38,6 +39,7 @@ vSeed = aSeed;
 vDecay = aDecay;
 vFire = aFire;
 vHeight = ccScale.y;
+vRoofSize = ccScale.xz;
 `;
 
 const FRAGMENT_DECLARATIONS = /* glsl */ `
@@ -50,6 +52,7 @@ varying float vSeed;
 varying float vDecay;
 varying float vFire;
 varying float vHeight;
+varying vec2 vRoofSize;
 
 // Hash without sine (Dave Hoskins), stable on mobile GPUs.
 float ccHash(vec2 p) {
@@ -79,6 +82,18 @@ const FRAGMENT_BODY = /* glsl */ `
 
   // Soft contact shadow: the first few units of every facade are darker.
   diffuseColor.rgb *= mix(0.62, 1.0, smoothstep(0.0, 5.0, vFacadePos.y));
+
+  // An inset parapet makes overlapping towers readable from above. It is
+  // purely a surface detail: height and footprint still encode the data.
+  if (isRoof && vFacadeNormal.y > 0.5) {
+    vec2 inset = vRoofSize * 0.5 - abs(vFacadePos.xz);
+    float border = clamp(min(vRoofSize.x, vRoofSize.y) * 0.07, 0.07, 0.55);
+    float edge = min(inset.x, inset.y);
+    float px = max(fwidth(edge), 0.01);
+    float rim = (1.0 - smoothstep(border - px, border + px, edge))
+              * (1.0 - smoothstep(border, border * 3.0, px));
+    diffuseColor.rgb *= mix(0.91, 1.22, rim);
+  }
 
   // Abandoned buildings: dusty and desaturated, with cracks and moss at street level.
   if (vDecay > 0.0) {
@@ -144,6 +159,6 @@ export function createBuildingMaterial(): {
       .replace('#include <common>', `#include <common>\n${FRAGMENT_DECLARATIONS}`)
       .replace('#include <emissivemap_fragment>', FRAGMENT_BODY);
   };
-  material.customProgramCacheKey = () => 'codecity-building-v2';
+  material.customProgramCacheKey = () => 'codecity-building-v3';
   return { material, uniforms };
 }

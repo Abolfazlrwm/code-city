@@ -29,6 +29,46 @@ export interface StageOptions {
   maxPixelRatio?: number;
 }
 
+/** Anti-aliased survey lines on the existing ground plane. Fade an axis out
+ * when its cells are subpixel so the horizon stays quiet while orbiting. */
+function atlasGround(): MeshStandardMaterial {
+  const material = new MeshStandardMaterial({ color: 0x111b29, roughness: 1, metalness: 0 });
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 surveyXZ;')
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        surveyXZ = (modelMatrix * vec4(position, 1.0)).xz;
+      `,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        varying vec2 surveyXZ;
+        float surveyLine(vec2 cell) {
+          vec2 pixel = max(fwidth(cell), vec2(0.0001));
+          vec2 dist = abs(fract(cell + 0.5) - 0.5);
+          vec2 ink = (1.0 - smoothstep(vec2(0.0), pixel, dist))
+                   * (1.0 - smoothstep(vec2(0.25), vec2(0.8), pixel));
+          return max(ink.x, ink.y);
+        }
+      `,
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+        float minor = surveyLine(surveyXZ / 12.0);
+        float major = surveyLine(surveyXZ / 60.0);
+        totalEmissiveRadiance += vec3(0.018, 0.047, 0.061) * (minor * 0.45 + major * 0.85);
+      `,
+      );
+  };
+  material.customProgramCacheKey = () => 'code-city-survey-ground-v1';
+  return material;
+}
+
 /**
  * Owns the renderer, camera, controls and the render loop. Renders on demand:
  * a frame is drawn only when the camera moves, something requested a render,
@@ -86,10 +126,7 @@ export class Stage {
     this.sunLight.position.set(-0.6, 1, 0.45).multiplyScalar(500);
     this.scene.add(this.sunLight);
 
-    this.ground = new Mesh(
-      new PlaneGeometry(20000, 20000),
-      new MeshStandardMaterial({ color: 0x141a2c, roughness: 1, metalness: 0 }),
-    );
+    this.ground = new Mesh(new PlaneGeometry(20000, 20000), atlasGround());
     this.ground.rotation.x = -Math.PI / 2;
     this.ground.position.y = -0.05;
     this.scene.add(this.ground);
