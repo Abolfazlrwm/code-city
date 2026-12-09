@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { DependencyGraph } from '../analysis/dependencyGraph.ts';
-import { EMPTY_GRAPH } from '../analysis/dependencyGraph.ts';
 import type { TreeFile } from '../github/types.ts';
 import type { ActivityData, FileActivity } from './activity.ts';
 import { NO_ACTIVITY } from './activity.ts';
 import { NO_AGE } from './age.ts';
-import { computeCityStats } from './awards.ts';
 import { buildCityModel } from './cityModel.ts';
 import type { InsightsInput } from './insights.ts';
 import { computeInsights } from './insights.ts';
@@ -21,7 +19,11 @@ const files: TreeFile[] = [
   { path: 'lib/old.ts', size: 1600, sha: '6' },
   { path: 'lib/x.ts', size: 320, sha: '7' },
 ];
-const model = buildCityModel({ owner: 'o', name: 'r' }, files);
+// A file deleted within the year stands as a ruin: never a tour stop.
+const model = buildCityModel({ owner: 'o', name: 'r' }, [
+  ...files,
+  { path: 'gone.go', size: 900, sha: '' },
+]);
 const id = (path: string): number => model.buildingByPath.get(path)?.id ?? -1;
 
 function activity(entries: [string, Partial<FileActivity>][]): ActivityData {
@@ -66,6 +68,7 @@ const graph: DependencyGraph = {
 const sampled = activity([
   ['src/a.ts', { commits: 5, fixes: 3 }],
   ['src/b.ts', { commits: 2 }],
+  ['gone.go', { commits: 9, fixes: 7 }],
 ]);
 const age = {
   abandoned: new Set(['lib/old.ts']),
@@ -87,14 +90,9 @@ const base: InsightsInput = {
 function route(input: InsightsInput, finale = true): TourStop[] {
   return planTour({
     insights: computeInsights(input),
-    stats: computeCityStats({
-      model,
-      activity: input.activity ?? NO_ACTIVITY,
-      age: input.age,
-      graph: input.graph ?? EMPTY_GRAPH,
-    }),
+    model,
+    activity: input.activity,
     ci: input.ci?.state ?? null,
-    sampledCommits: input.activity?.sampledCommits ?? null,
     finale,
   });
 }
@@ -104,6 +102,7 @@ const summary = (stops: TourStop[]): string[] =>
 
 describe('planTour', () => {
   it('opens with an overview, visits each landmark once and closes with health', () => {
+    // gone.go has the most fixes and commits, but it no longer exists.
     expect(summary(route(base))).toEqual([
       'city::overview',
       'district:src:district+neighborhood',

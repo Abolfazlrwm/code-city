@@ -1435,38 +1435,21 @@ a.button {
   position: absolute;
   z-index: 7;
   inset-block-end: max(16px, env(safe-area-inset-bottom));
-  inset-inline: max(16px, calc((100% - 880px) / 2));
+  inset-inline: max(16px, calc((100% - 900px) / 2));
   overflow: auto;
-  max-height: 42dvh;
+  max-height: 46dvh;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 12px 22px;
-  padding: 16px 20px;
-  background: rgb(10 24 32 / 96%);
-  border: 1px solid #53776f;
+  padding: 16px 20px 14px;
+  background: rgb(9 21 29 / 95%);
+  border: 1px solid #4b6e68;
   border-radius: 12px;
-  box-shadow: 0 12px 48px rgb(0 0 0 / 40%);
+  box-shadow: 0 14px 50px rgb(0 0 0 / 45%);
+  backdrop-filter: blur(10px);
 }
 .tour-panel:focus-visible {
   outline: 1px solid var(--mint);
-}
-.tour-meter {
-  display: flex;
-  grid-column: 1/-1;
-  height: 3px;
-  gap: 4px;
-}
-.tour-meter span {
-  flex: 1;
-  background: #31424b;
-  font-size: 0;
-  border-radius: 2px;
-}
-.tour-meter span[data-state='past'] {
-  background: #4a887d;
-}
-.tour-meter span[data-state='current'] {
-  background: var(--mint);
 }
 .tour-meta {
   display: flex;
@@ -1474,48 +1457,65 @@ a.button {
   align-items: center;
   gap: 8px;
   color: var(--mint);
-  font: 600 0.73rem var(--mono);
+  font: 600 0.72rem var(--mono);
+  letter-spacing: 0.04em;
 }
 :lang(fa) .tour-meta {
   font-family: var(--font);
+  letter-spacing: normal;
 }
 .tour-meta bdi {
   color: var(--muted);
   font-weight: 450;
 }
+.tour-count {
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-weight: 500;
+}
 .tour-title {
-  margin: 7px 0 4px;
-  font-size: 1.3rem;
+  margin: 8px 0 3px;
+  font-size: 1.32rem;
   letter-spacing: -0.02em;
 }
 .tour-path {
   margin: 0;
-  font: 600 0.8rem var(--mono);
   color: var(--accent);
+  font: 600 0.8rem var(--mono);
   overflow-wrap: anywhere;
   text-align: start;
 }
-[dir='rtl'] .tour-path {
-  text-align: right;
+.tour-narration {
+  margin: 9px 0 0;
+  color: #d5e1e4;
+  font-size: 0.9rem;
+  line-height: 1.55;
 }
-.tour-facts {
-  padding: 0;
-  margin: 6px 0 0;
-  list-style: none;
-  color: #c2d1d4;
-  font-size: 0.84rem;
+.tour-why {
+  margin: 7px 0 0;
+  color: var(--muted);
+  font-size: 0.8rem;
   line-height: 1.5;
+}
+.tour-why strong {
+  margin-inline-end: 7px;
+  color: var(--mint);
+  font-weight: 600;
 }
 .tour-nav {
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
-  align-items: center;
+  align-items: flex-start;
+  align-content: flex-start;
 }
 .tour-nav .button {
   min-height: 38px;
-  font-size: 0.84rem;
   padding: 7px 10px;
+  font-size: 0.84rem;
+}
+.tour-play {
+  gap: 7px;
 }
 .tour-play[aria-pressed='true'],
 .tour-launch {
@@ -1526,6 +1526,85 @@ a.button {
 [dir='rtl'] .tour-step .glyph {
   transform: scaleX(-1);
 }
+.tour-route {
+  grid-column: 1/-1;
+}
+.tour-timeline {
+  display: flex;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tour-timeline li {
+  flex: 1;
+  min-width: 0;
+}
+.tour-mark {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 100%;
+  padding: 0 0 2px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.tour-mark::before {
+  content: '';
+  height: 3px;
+  border-radius: 2px;
+  background: #2d3f48;
+}
+.tour-mark-fill {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  width: 0;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--mint);
+}
+.tour-mark[data-state='past'] .tour-mark-fill {
+  width: 100%;
+  background: #4a887d;
+}
+.tour-mark[data-state='current'] .tour-mark-fill {
+  width: 100%;
+}
+.tour-panel[data-playing='true'] .tour-mark[data-state='current'] .tour-mark-fill {
+  animation: tour-dwell var(--dwell, 8s) linear forwards;
+}
+@keyframes tour-dwell {
+  from {
+    width: 0;
+  }
+  to {
+    width: 100%;
+  }
+}
+.tour-mark-label {
+  overflow: hidden;
+  font-size: 0.68rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tour-mark[data-state='current'] .tour-mark-label {
+  color: var(--mint);
+  font-weight: 600;
+}
+.tour-mark:hover .tour-mark-label {
+  color: var(--text);
+}
+.tour-mark:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
 @media (max-width: 740px) {
   .tour-panel {
     inset-inline: 8px;
@@ -1534,8 +1613,17 @@ a.button {
     padding: 12px 15px;
     gap: 9px;
   }
+  .tour-title {
+    font-size: 1.1rem;
+  }
+  .tour-narration {
+    font-size: 0.84rem;
+  }
   .tour-nav .button:last-child {
     margin-inline-start: auto;
+  }
+  .tour-mark-label {
+    display: none;
   }
 }
 
@@ -1586,6 +1674,28 @@ a.button {
   position: absolute;
   left: 50%;
   top: 100%;
+}
+.tour-beacon::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 11px);
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border: 2px solid var(--mint);
+  border-radius: 50%;
+  animation: beacon-pulse 1.8s ease-out infinite;
+}
+@keyframes beacon-pulse {
+  from {
+    transform: scale(0.35);
+    opacity: 0.95;
+  }
+  to {
+    transform: scale(2.4);
+    opacity: 0;
+  }
 }
 
 .summary-card {
@@ -2589,4 +2699,14 @@ a.button {
     max-height: min(64dvh, calc(100% - var(--topbar-height, 136px) - 18px));
     background: var(--panel-solid);
   }
+}
+
+/* The visitor's own motion setting (Settings > Motion), not only the system's. */
+:root[data-motion='reduced'] *,
+:root[data-motion='reduced'] *::before,
+:root[data-motion='reduced'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
 }

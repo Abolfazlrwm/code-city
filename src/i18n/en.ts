@@ -293,14 +293,6 @@ export const en = {
   'tour.button': 'Guided tour',
   'tour.hint': 'Visit the landmarks found in this city’s data',
   'tour.stop': 'Stop {current} / {total}',
-  'tour.tower': 'This is the longest non-generated text file in the model: {count} measured lines.',
-  'tour.estimate':
-    'This tower leads the non-generated text files by estimated length: about {count} lines.',
-  'tour.crossroads': 'The dependency graph shows {count} files importing this one.',
-  'tour.hotspot': 'This file was touched by {count} sampled bug-fix commits.',
-  'tour.active': 'It appears in {count} of the sampled commits.',
-  'tour.district':
-    'This district contains {count} represented files directly inside it, more than any other district or tied for first.',
   'tour.previous': 'Previous stop',
   'tour.next': 'Next stop',
   'tour.auto': 'Autoplay',
@@ -433,7 +425,8 @@ export const en = {
   'insights.otherLanguages': '{count} more',
   'insights.rankings': 'Rankings',
   'rank.tallest': 'Tallest',
-  'rank.tallest.note': 'Tallest buildings: lines per file, without generated or binary files.',
+  'rank.tallest.note':
+    'Tallest buildings: lines per file, leaving out lockfiles, minified bundles and binaries.',
   'rank.largest': 'Largest files',
   'rank.largest.note': 'Largest files by size, binaries included.',
   'rank.districts': 'Districts',
@@ -469,6 +462,66 @@ export const en = {
   'insights.moreFiles': '+{count} more',
   'insights.hint': 'Select an entry to fly to it.',
   'shortcuts.insights': 'Open or close city insights',
+  'tour.route': 'Tour route',
+  'tour.goto': 'Stop {current} of {total}: {label}',
+  'tour.replay': 'Replay',
+  'tour.whyLabel': 'Why it matters',
+  'tour.kind.overview': 'City overview',
+  'tour.kind.district': 'The largest district',
+  'tour.kind.tower': 'The tallest tower',
+  'tour.kind.hub': 'The dependency hub',
+  'tour.kind.active': 'The busiest building',
+  'tour.kind.fire': 'A bug-fix hotspot',
+  'tour.kind.neighborhood': 'The most active neighborhood',
+  'tour.kind.dormant': 'A quiet corner',
+  'tour.kind.finale': 'The city at a glance',
+  'tour.short.overview': 'Overview',
+  'tour.short.district': 'District',
+  'tour.short.tower': 'Tower',
+  'tour.short.hub': 'Hub',
+  'tour.short.active': 'Busiest',
+  'tour.short.fire': 'Fixes',
+  'tour.short.neighborhood': 'Activity',
+  'tour.short.dormant': 'Quiet',
+  'tour.short.finale': 'Summary',
+  'tour.fact.overview': '{files} files in {directories} folders, with {lines} lines of text.',
+  'tour.fact.overviewEstimated':
+    '{files} files in {directories} folders, with roughly {lines} lines of text.',
+  'tour.fact.language': '{language} accounts for {share} of those lines.',
+  'tour.fact.ci.passing': 'The latest CI run passed.',
+  'tour.fact.ci.failing': 'The latest CI run failed.',
+  'tour.fact.ci.running': 'A CI run is in progress.',
+  'tour.fact.district': 'More files sit directly in this folder than in any other: {count}.',
+  'tour.fact.tower':
+    'At {count} lines, this is the longest file in the city, leaving out lockfiles, minified bundles and binaries.',
+  'tour.fact.towerEstimated':
+    'At roughly {count} lines (estimated from its size), this is the longest file in the city, leaving out lockfiles, minified bundles and binaries.',
+  'tour.fact.hub': '{count} files in this repository import it, more than any other file.',
+  'tour.fact.active':
+    'It changed in {count} of the {sampled} sampled commits, more than any other file.',
+  'tour.fact.fire': '{count} of the sampled bug-fix commits touched it.',
+  'tour.fact.neighborhood':
+    'Sampled commits changed files here {count} times, across {files} of its files.',
+  'tour.fact.dormant': 'This {count}-line file has not changed for at least 12 months.',
+  'tour.fact.dormantEstimated':
+    'This file of roughly {count} lines has not changed for at least 12 months.',
+  'tour.fact.finale': '{good} of {known} health signals look healthy.',
+  'tour.why.overview':
+    'Height is lines of code, color is language, roads are imports and lit windows are recent commits.',
+  'tour.why.district':
+    'Much of the code you will meet lives in districts like this one, which makes it a natural place to start reading.',
+  'tour.why.tower':
+    'Long files take longer to read and review, so changes to them deserve extra care.',
+  'tour.why.hub':
+    'A change here can reach every file that imports it, so it deserves careful review.',
+  'tour.why.active': 'Frequent changes show where development is happening right now.',
+  'tour.why.fire':
+    'Repeated fixes can point to tricky code, or to a feature that is still settling.',
+  'tour.why.neighborhood': 'This is where recent work concentrates.',
+  'tour.why.dormant':
+    'Unchanged code is not necessarily a problem: it may be finished, or simply forgotten.',
+  'tour.why.finale':
+    'These are rules of thumb over public data. Open Insights for the rules and the full rankings.',
 } as const;
 
 export type StringKey = keyof typeof en;

@@ -12,10 +12,19 @@ export function reducedMotion(): boolean {
   return mode === 'reduced' || (mode === 'system' && media?.matches === true);
 }
 
+/** Let the stylesheet follow the same decision as the 3D scene. */
+function mirror(): void {
+  if (typeof document === 'undefined') return;
+  document.documentElement.dataset.motion = reducedMotion() ? 'reduced' : 'full';
+}
+
 function notify(): void {
   const reduced = reducedMotion();
+  mirror();
   for (const listener of listeners) listener(reduced);
 }
+
+mirror();
 
 media?.addEventListener('change', () => {
   if (mode === 'system') notify();

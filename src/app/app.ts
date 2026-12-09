@@ -22,9 +22,13 @@ import type { ActivityData } from '../model/activity.ts';
 import { NO_ACTIVITY } from '../model/activity.ts';
 import type { AgeInfo } from '../model/age.ts';
 import { compareWithProbe, deletedSinceProbe } from '../model/age.ts';
-import type { CityStats, Landmark } from '../model/awards.ts';
-import { cityAwards, cityLandmarks, computeCityStats } from '../model/awards.ts';
+import type { CityStats } from '../model/awards.ts';
+import { cityAwards, computeCityStats } from '../model/awards.ts';
+import type { CityInsights } from '../model/insights.ts';
 import { computeInsights } from '../model/insights.ts';
+import type { TourStop } from '../model/tour.ts';
+import { planTour } from '../model/tour.ts';
+import { dwellFor, narrate } from '../ui/tourNarration.ts';
 import type { CiState, CiStatus } from '../model/ci.ts';
 import { NO_CI, weatherFor } from '../model/ci.ts';
 import type { Building, CityModel } from '../model/cityModel.ts';
@@ -203,11 +207,13 @@ export class App {
   private cities: LoadedCity[] = [];
 
   private tour: {
-    stops: { city: LoadedCity; landmark: Landmark }[];
+    stops: { city: LoadedCity; stop: TourStop }[];
     index: number;
     bookmark: CameraBookmark;
     playing: boolean;
     timer: number | null;
+    /** Reading time of the current stop (ms). */
+    dwell: number;
   } | null = null;
   private readonly tourPanel = new TourPanel({
     step: (direction) => {
@@ -218,6 +224,9 @@ export class App {
     },
     exit: () => {
       this.endTour(true);
+    },
+    jump: (index) => {
+      this.jumpTour(index);
     },
   });
 
@@ -1301,11 +1310,14 @@ export class App {
     else this.closeInsights();
   }
 
-  private renderInsights(city: LoadedCity): void {
-    const snapshot = city.snapshotDate === null ? Number.NaN : Date.parse(city.snapshotDate);
+  private headTime(city: LoadedCity): number | null {
     const head = Date.parse(city.data.head.date);
-    const headTime = Number.isFinite(head) ? head : null;
-    const insights = measure('codecity:insights', () =>
+    return Number.isFinite(head) ? head : null;
+  }
+
+  private insightsOf(city: LoadedCity): CityInsights {
+    const snapshot = city.snapshotDate === null ? Number.NaN : Date.parse(city.snapshotDate);
+    return measure('codecity:insights', () =>
       computeInsights({
         model: city.model,
         files: city.data.tree.files,
@@ -1314,13 +1326,20 @@ export class App {
         graph:
           city.analysis && !city.analysis.failed ? (city.instance?.dependencies ?? null) : null,
         ci: city.ci,
-        headTime,
+        headTime: this.headTime(city),
         now: Number.isFinite(snapshot) ? snapshot : Date.now(),
         archived: city.data.info.isArchived,
         languages: city.data.languages,
       }),
     );
-    this.insights.show(insights, { repo: city.data.info.fullName, ci: city.ci, headTime });
+  }
+
+  private renderInsights(city: LoadedCity): void {
+    this.insights.show(this.insightsOf(city), {
+      repo: city.data.info.fullName,
+      ci: city.ci,
+      headTime: this.headTime(city),
+    });
   }
 
   /** Compare mode: two cities side by side on one stage, with a comparison table. */
@@ -1537,8 +1556,17 @@ export class App {
   private startTour(): void {
     if (this.tour || this.recording || !this.canTour()) return;
     if (this.timeTravel) this.exitTimeTravel();
+    // Twin cities each get an overview and their landmarks; the health summary
+    // closes a single-city tour.
+    const single = this.cities.length === 1;
     const stops = this.cities.flatMap((city) =>
-      cityLandmarks(city.model, this.statsOf(city)).map((landmark) => ({ city, landmark })),
+      planTour({
+        insights: this.insightsOf(city),
+        model: city.model,
+        activity: city.activity,
+        ci: city.ci?.state ?? null,
+        finale: single,
+      }).map((stop) => ({ city, stop })),
     );
     if (stops.length === 0) return;
     this.selection.hide();
@@ -1550,9 +1578,12 @@ export class App {
       bookmark: this.scene.rig.bookmark(),
       playing: false,
       timer: null,
+      dwell: 0,
     };
     this.syncTourLink(true);
     this.showTourStop(true);
+    // The guide sets off on its own unless the visitor asked for less motion.
+    if (!reducedMotion()) this.toggleTourPlayback();
   }
 
   /** Shareable entry into the tour. In-place mode changes do not cause
@@ -1573,22 +1604,40 @@ export class App {
 
   private showTourStop(fly: boolean): void {
     const session = this.tour;
-    const stop = session?.stops[session.index];
-    if (!session || !stop?.city.instance) return;
-    if (fly)
-      this.scene.visitLandmark(
-        stop.city.instance,
-        stop.landmark.target,
-        stop.landmark.path,
-        formatNumber(session.index + 1, { minimumIntegerDigits: 2 }),
-      );
-    this.tourPanel.show(
-      stop.city.data.info.fullName,
-      stop.landmark,
-      session.index,
-      session.stops.length,
-      session.playing,
-    );
+    const entry = session?.stops[session.index];
+    const instance = entry?.city.instance;
+    if (!session || !entry || !instance) return;
+    const { stop } = entry;
+    if (fly) {
+      if (stop.target === 'city') this.scene.overviewCity(instance);
+      else
+        this.scene.visitLandmark(
+          instance,
+          stop.target,
+          stop.path,
+          formatNumber(session.index + 1, { minimumIntegerDigits: 2 }),
+        );
+    }
+    this.scene.setTourDrift(session.playing);
+    const narration = narrate(stop);
+    session.dwell = dwellFor(narration);
+    this.tourPanel.show({
+      repo: entry.city.data.info.fullName,
+      narration,
+      index: session.index,
+      labels: session.stops.map((other) => narrate(other.stop).label),
+      playing: session.playing,
+      dwell: session.dwell,
+    });
+  }
+
+  /** Jump to a stop from the timeline (manual navigation pauses autoplay). */
+  private jumpTour(index: number): void {
+    const session = this.tour;
+    if (!session) return;
+    this.pauseTour();
+    session.index = Math.max(0, Math.min(session.stops.length - 1, index));
+    this.showTourStop(true);
   }
 
   private stepTour(direction: -1 | 1): void {
@@ -1625,9 +1674,9 @@ export class App {
       session.index++;
       session.playing = session.index < last;
       this.showTourStop(true);
-      session.timer = session.playing ? window.setTimeout(advance, 6500) : null;
+      session.timer = session.playing ? window.setTimeout(advance, session.dwell) : null;
     };
-    session.timer = window.setTimeout(advance, 6500);
+    session.timer = window.setTimeout(advance, session.dwell);
   }
 
   private endTour(restore: boolean, clearSelection = true): void {
@@ -1637,6 +1686,7 @@ export class App {
     this.tour = null;
     this.syncTourLink(false);
     this.tourPanel.hide();
+    this.scene.setTourDrift(false);
     this.scene.clearTourMarker();
     this.panel.hidden = false;
     if (clearSelection) this.scene.select(null, null);

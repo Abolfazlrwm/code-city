@@ -1,5 +1,6 @@
-import type { CityStats } from './awards.ts';
+import type { ActivityData } from './activity.ts';
 import type { CiState } from './ci.ts';
+import type { CityModel } from './cityModel.ts';
 import { fireLevel } from './glow.ts';
 import type { CityInsights, RankedItem, RankingId } from './insights.ts';
 import { healthScore } from './insights.ts';
@@ -38,13 +39,33 @@ export interface TourStop {
 
 export interface TourInput {
   readonly insights: CityInsights;
-  /** The hottest file by bug-fix commits comes from the city statistics. */
-  readonly stats: CityStats;
+  readonly model: CityModel;
+  /** Sampled commit activity (null until loaded). */
+  readonly activity: ActivityData | null;
   readonly ci: CiState | null;
-  /** Commits sampled for activity (null without activity). */
-  readonly sampledCommits: number | null;
   /** End with the health summary (single-city tours). */
   readonly finale: boolean;
+}
+
+/** The file of today's city touched by the most sampled bug-fix commits, if any burns. */
+function hottestFile(
+  model: CityModel,
+  activity: ActivityData | null,
+): { path: string; fixes: number } | null {
+  let hottest: { path: string; fixes: number } | null = null;
+  for (const [path, file] of activity?.byPath ?? []) {
+    if (fireLevel(file.fixes) <= 0) continue;
+    const building = model.buildingByPath.get(path);
+    if (!building?.atHead || building.fileCount !== 1) continue;
+    if (
+      !hottest ||
+      file.fixes > hottest.fixes ||
+      (file.fixes === hottest.fixes && path < hottest.path)
+    ) {
+      hottest = { path, fixes: file.fixes };
+    }
+  }
+  return hottest;
 }
 
 /**
@@ -55,7 +76,7 @@ export interface TourInput {
  * a stop without data is left out rather than invented.
  */
 export function planTour(input: TourInput): TourStop[] {
-  const { insights, stats } = input;
+  const { insights } = input;
   const leader = (id: RankingId): RankedItem | undefined =>
     insights.rankings.find((ranking) => ranking.id === id)?.items?.[0];
 
@@ -97,17 +118,15 @@ export function planTour(input: TourInput): TourStop[] {
   if (hub && hub.value >= 2) visit('building', hub.path, { kind: 'hub', importers: hub.value });
 
   const active = leader('active');
-  if (active && active.value >= 2 && input.sampledCommits !== null) {
+  if (active && active.value >= 2 && input.activity) {
     visit('building', active.path, {
       kind: 'active',
       commits: active.value,
-      sampled: input.sampledCommits,
+      sampled: input.activity.sampledCommits,
     });
   }
-  const hottest = stats.hottest;
-  if (hottest && fireLevel(hottest.fixes) > 0) {
-    visit('building', hottest.path, { kind: 'fire', fixes: hottest.fixes });
-  }
+  const hottest = hottestFile(input.model, input.activity);
+  if (hottest) visit('building', hottest.path, { kind: 'fire', fixes: hottest.fixes });
 
   const neighborhood = insights.rankings
     .find((ranking) => ranking.id === 'neighborhoods')

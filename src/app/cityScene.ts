@@ -106,6 +106,8 @@ export class CityScene {
   private readonly atmosphere: Atmosphere;
   private ciWeather: Weather = 'clear';
   private showcase = false;
+  /** A slow orbit while the guided tour lingers at a stop. */
+  private drift = false;
 
   constructor(container: HTMLElement) {
     this.stage = new Stage(container);
@@ -126,7 +128,7 @@ export class CityScene {
     document.body.appendChild(this.tooltip.element);
     onMotionChange((reduced) => {
       this.reducedMotion = reduced;
-      if (this.placeholder || this.showcase) {
+      if (this.placeholder || this.showcase || this.drift) {
         this.stage.controls.autoRotate = !reduced;
         this.stage.stopInertia();
       }
@@ -537,6 +539,25 @@ export class CityScene {
       minZ: district.z,
       maxZ: district.z + district.d,
     });
+    this.stage.requestRender();
+  }
+
+  /** Tour stop for a whole city: no marker, the full skyline in view. */
+  overviewCity(instance: CityInstance): void {
+    this.clearTourMarker();
+    for (const city of this.cities) city.setSelected(null);
+    this.rig.frame(new Vector3(instance.offsetX, 0, 0), instance.view.radius);
+    this.stage.requestRender();
+  }
+
+  /** Orbit slowly around the current target while a tour plays (never with reduced motion). */
+  setTourDrift(on: boolean): void {
+    if (this.showcase || this.drift === on) return;
+    this.drift = on;
+    const controls = this.stage.controls;
+    controls.autoRotate = on && !this.reducedMotion;
+    controls.autoRotateSpeed = 0.3;
+    if (!on) this.stage.stopInertia();
     this.stage.requestRender();
   }
 

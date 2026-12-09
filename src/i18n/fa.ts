@@ -302,14 +302,6 @@ export const fa: StringTable = {
   'tour.button': 'تور راهنما',
   'tour.hint': 'دیدن نقاط شاخص بر اساس داده‌های همین شهر',
   'tour.stop': 'ایستگاه {current} از {total}',
-  'tour.tower': 'در مدل این شهر، این بلندترین فایل متنیِ غیرتولیدی است: {count} خط شمارش‌شده.',
-  'tour.estimate':
-    'بر پایهٔ تخمین طول فایل‌های متنیِ غیرتولیدی، این برج در صدر است: حدود {count} خط.',
-  'tour.crossroads': 'در گراف وابستگی‌ها، {count} فایل به این فایل ارجاع می‌دهند.',
-  'tour.hotspot': 'در نمونهٔ بررسی‌شده، {count} کامیت رفع باگ این فایل را تغییر داده‌اند.',
-  'tour.active': 'این فایل در {count} کامیت از نمونهٔ بررسی‌شده تغییر کرده است.',
-  'tour.district':
-    'در این محله {count} فایل مستقیماً قرار دارند؛ این بیشترین تعداد در میان محله‌های مدل است.',
   'tour.previous': 'ایستگاه قبلی',
   'tour.next': 'ایستگاه بعدی',
   'tour.auto': 'پخش خودکار',
@@ -441,7 +433,8 @@ export const fa: StringTable = {
   'insights.otherLanguages': '{count} زبان دیگر',
   'insights.rankings': 'رتبه‌بندی‌ها',
   'rank.tallest': 'بلندترین',
-  'rank.tallest.note': 'بلندترین ساختمان‌ها: خطوط هر فایل، بدون فایل‌های تولیدی یا باینری.',
+  'rank.tallest.note':
+    'بلندترین ساختمان‌ها: خطوط هر فایل، بدون فایل‌های lock، بسته‌های فشرده و فایل‌های باینری.',
   'rank.largest': 'بزرگ‌ترین فایل‌ها',
   'rank.largest.note': 'بزرگ‌ترین فایل‌ها بر اساس حجم، با فایل‌های باینری.',
   'rank.districts': 'محله‌ها',
@@ -476,4 +469,61 @@ export const fa: StringTable = {
   'insights.moreFiles': '+{count} فایل دیگر',
   'insights.hint': 'برای پرواز به هر مورد، آن را انتخاب کنید.',
   'shortcuts.insights': 'باز و بسته کردن بینش‌های شهر',
+  'tour.route': 'مسیر تور',
+  'tour.goto': 'ایستگاه {current} از {total}: {label}',
+  'tour.replay': 'پخش دوباره',
+  'tour.whyLabel': 'چرا مهم است',
+  'tour.kind.overview': 'نمای کلی شهر',
+  'tour.kind.district': 'بزرگ‌ترین محله',
+  'tour.kind.tower': 'بلندترین برج',
+  'tour.kind.hub': 'قطب وابستگی‌ها',
+  'tour.kind.active': 'پرکارترین ساختمان',
+  'tour.kind.fire': 'کانون رفع باگ',
+  'tour.kind.neighborhood': 'فعال‌ترین محله',
+  'tour.kind.dormant': 'گوشه‌ای آرام',
+  'tour.kind.finale': 'شهر در یک نگاه',
+  'tour.short.overview': 'نمای کلی',
+  'tour.short.district': 'محله',
+  'tour.short.tower': 'برج',
+  'tour.short.hub': 'قطب',
+  'tour.short.active': 'پرکار',
+  'tour.short.fire': 'رفع باگ',
+  'tour.short.neighborhood': 'فعالیت',
+  'tour.short.dormant': 'آرام',
+  'tour.short.finale': 'جمع‌بندی',
+  'tour.fact.overview': '{files} فایل در {directories} پوشه، با {lines} خط متن.',
+  'tour.fact.overviewEstimated': '{files} فایل در {directories} پوشه، با حدود {lines} خط متن.',
+  'tour.fact.language': '{share} از این خطوط به زبان {language} است.',
+  'tour.fact.ci.passing': 'آخرین اجرای CI موفق بوده است.',
+  'tour.fact.ci.failing': 'آخرین اجرای CI ناموفق بوده است.',
+  'tour.fact.ci.running': 'یک اجرای CI در جریان است.',
+  'tour.fact.district': 'هیچ پوشه‌ای به اندازهٔ این پوشه فایل مستقیم ندارد: {count} فایل.',
+  'tour.fact.tower':
+    'با {count} خط، این طولانی‌ترین فایل شهر است؛ بدون احتساب فایل‌های lock، بسته‌های فشرده و فایل‌های باینری.',
+  'tour.fact.towerEstimated':
+    'با حدود {count} خط (تخمین از روی حجم)، این طولانی‌ترین فایل شهر است؛ بدون احتساب فایل‌های lock، بسته‌های فشرده و فایل‌های باینری.',
+  'tour.fact.hub': '{count} فایل از این مخزن آن را import می‌کنند؛ بیش از هر فایل دیگری.',
+  'tour.fact.active': 'در {count} کامیت از {sampled} کامیت نمونه تغییر کرده؛ بیش از هر فایل دیگری.',
+  'tour.fact.fire': '{count} کامیت رفع باگ از میان نمونه‌ها آن را تغییر داده‌اند.',
+  'tour.fact.neighborhood':
+    'کامیت‌های نمونه {count} بار فایل‌های اینجا را تغییر داده‌اند، در {files} فایل.',
+  'tour.fact.dormant': 'این فایل {count} خطی دست‌کم ۱۲ ماه تغییر نکرده است.',
+  'tour.fact.dormantEstimated': 'این فایلِ حدوداً {count} خطی دست‌کم ۱۲ ماه تغییر نکرده است.',
+  'tour.fact.finale': '{good} از {known} نشانهٔ سلامت، سالم به نظر می‌رسند.',
+  'tour.why.overview':
+    'ارتفاع یعنی تعداد خطوط، رنگ یعنی زبان، جاده‌ها یعنی import و پنجره‌های روشن یعنی کامیت‌های اخیر.',
+  'tour.why.district':
+    'بخش بزرگی از کدی که با آن روبه‌رو می‌شوید در محله‌هایی مثل این است؛ جای مناسبی برای شروع خواندن.',
+  'tour.why.tower':
+    'خواندن و بازبینی فایل‌های طولانی زمان بیشتری می‌برد، پس تغییر در آن‌ها دقت بیشتری می‌خواهد.',
+  'tour.why.hub':
+    'تغییر در این فایل می‌تواند به همهٔ فایل‌هایی برسد که آن را import می‌کنند؛ پس بازبینی دقیقی می‌خواهد.',
+  'tour.why.active': 'تغییرات پرتکرار نشان می‌دهد توسعه همین حالا کجا در جریان است.',
+  'tour.why.fire':
+    'رفع‌های پیاپی می‌تواند نشانهٔ کدی پیچیده یا قابلیتی باشد که هنوز جا نیفتاده است.',
+  'tour.why.neighborhood': 'کارهای اخیر در اینجا متمرکز است.',
+  'tour.why.dormant':
+    'کدِ بدون تغییر لزوماً مشکل نیست: ممکن است کامل شده باشد، یا فقط فراموش شده باشد.',
+  'tour.why.finale':
+    'این‌ها قاعده‌های سرانگشتی بر پایهٔ داده‌های عمومی‌اند. برای دیدن قاعده‌ها و رتبه‌بندی کامل، بینش‌ها را باز کنید.',
 };
