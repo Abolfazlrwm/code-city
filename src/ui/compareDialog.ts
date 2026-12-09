@@ -19,8 +19,9 @@ export class CompareDialog {
         autocomplete: 'off',
         autocapitalize: 'off',
         spellcheck: 'false',
-        placeholder: t('compare.placeholder'),
+        dir: 'ltr',
       },
+      i18nAttrs: { placeholder: 'compare.placeholder' },
     });
     this.status = h('p', { class: 'dialog-status', attrs: { role: 'status' } });
     const form = h(
@@ -34,10 +35,10 @@ export class CompareDialog {
           },
         },
       },
-      h('h2', { class: 'dialog-title', id: 'compare-title', text: t('compare.title') }),
+      h('h2', { class: 'dialog-title', id: 'compare-title', i18n: 'compare.title' }),
       h('label', {
         class: 'visually-hidden',
-        text: t('compare.title'),
+        i18n: 'compare.title',
         attrs: { for: 'compare-input' },
       }),
       this.input,
@@ -48,8 +49,8 @@ export class CompareDialog {
         h('button', {
           class: 'button ghost',
           text: '✕',
-          title: t('info.close'),
-          attrs: { type: 'button', 'aria-label': t('info.close') },
+          attrs: { type: 'button' },
+          i18nAttrs: { title: 'info.close', 'aria-label': 'info.close' },
           on: {
             click: () => {
               this.element.close();
@@ -58,7 +59,7 @@ export class CompareDialog {
         }),
         h('button', {
           class: 'button primary',
-          text: t('compare.submit'),
+          i18n: 'compare.submit',
           attrs: { type: 'submit' },
         }),
       ),

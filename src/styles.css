@@ -50,6 +50,20 @@ a {
   color: var(--accent);
 }
 
+/* Text of unknown direction (paths, descriptions, commit messages) keeps its
+   own order but lines up with the interface. */
+.bidi {
+  unicode-bidi: isolate;
+}
+
+[dir='rtl'] .bidi {
+  text-align: right;
+}
+
+[dir='ltr'] .bidi {
+  text-align: left;
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -696,9 +710,10 @@ a:focus-visible {
 /* ---------- Tooltip ---------- */
 
 .tooltip {
+  /* Physical: the position comes from pointer coordinates. */
   position: fixed;
-  inset-block-start: 0;
-  inset-inline-start: 0;
+  top: 0;
+  left: 0;
   z-index: 50;
   max-width: min(380px, calc(100vw - 16px));
   padding: 10px 12px;

@@ -1,5 +1,4 @@
 import type { StringKey } from '../i18n/en.ts';
-import { t } from '../i18n/i18n.ts';
 import type { GalleryEntry } from '../snapshot/gallery.ts';
 import { h, replaceChildren } from './dom.ts';
 import { galleryHref } from './galleryPage.ts';
@@ -19,27 +18,32 @@ export class WelcomeCard {
   private readonly picksIntro: HTMLElement;
 
   constructor() {
-    this.picksIntro = h('p', { class: 'card-text', text: t('home.gallery') });
+    this.picksIntro = h('p', { class: 'card-text', i18n: 'home.gallery' });
     this.picks = h('ul', { class: 'chip-list' });
     this.picksIntro.hidden = true;
     this.picks.hidden = true;
     this.element = h(
       'section',
       { class: 'card welcome-card', attrs: { 'aria-labelledby': 'welcome-title' } },
-      h('h2', { class: 'card-title', id: 'welcome-title', text: t('home.title') }),
-      h('p', { class: 'card-text', text: t('home.body') }),
+      h('h2', { class: 'card-title', id: 'welcome-title', i18n: 'home.title' }),
+      h('p', { class: 'card-text', i18n: 'home.body' }),
       h(
         'ul',
         { class: 'welcome-legend' },
         ...LEGEND.map(([icon, key]) =>
-          h('li', {}, h('span', { text: icon, attrs: { 'aria-hidden': 'true' } }), t(key)),
+          h(
+            'li',
+            {},
+            h('span', { text: icon, attrs: { 'aria-hidden': 'true' } }),
+            h('span', { i18n: key }),
+          ),
         ),
       ),
       this.picksIntro,
       this.picks,
       h('a', {
         class: 'button primary',
-        text: t('gallery.browse'),
+        i18n: 'gallery.browse',
         attrs: { href: '#/gallery' },
       }),
     );
@@ -52,7 +56,13 @@ export class WelcomeCard {
       const href = galleryHref(entry);
       return href === null
         ? []
-        : [h('li', {}, h('a', { class: 'chip', text: entry.fullName, attrs: { href } }))];
+        : [
+            h(
+              'li',
+              {},
+              h('a', { class: 'chip', text: entry.fullName, attrs: { href, dir: 'ltr' } }),
+            ),
+          ];
     });
     replaceChildren(this.picks, ...chips);
     this.picks.hidden = chips.length === 0;

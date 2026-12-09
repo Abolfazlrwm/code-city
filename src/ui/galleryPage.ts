@@ -1,7 +1,7 @@
 import { formatRoute } from '../app/router.ts';
 import { parseRepoInput } from '../github/repoRef.ts';
 import type { StringKey } from '../i18n/en.ts';
-import { formatDate, formatNumber, t, tn } from '../i18n/i18n.ts';
+import { formatDate, formatNumber, joinList, t, tn } from '../i18n/i18n.ts';
 import type { CiState } from '../model/ci.ts';
 import { weatherFor } from '../model/ci.ts';
 import type { GalleryEntry, GalleryIndex } from '../snapshot/gallery.ts';
@@ -61,11 +61,17 @@ function galleryCard(entry: GalleryEntry): HTMLElement | null {
         { class: 'gallery-card-body' },
         h(
           'h3',
-          { class: 'gallery-card-title' },
+          { class: 'gallery-card-title', attrs: { dir: 'ltr' } },
           h('span', { class: 'muted', text: `${owner}/` }),
           name,
         ),
-        entry.description ? h('p', { class: 'gallery-card-text', text: entry.description }) : null,
+        entry.description
+          ? h('p', {
+              class: 'gallery-card-text bidi',
+              text: entry.description,
+              attrs: { dir: 'auto' },
+            })
+          : null,
         entry.languages.length > 0
           ? h(
               'div',
@@ -80,24 +86,24 @@ function galleryCard(entry: GalleryEntry): HTMLElement | null {
               ),
             )
           : null,
-        h(
-          'p',
-          { class: 'gallery-card-stats' },
-          `★ ${compact(entry.stars)} · `,
-          tn('summary.files', entry.files, { count: compact(entry.files) }),
-          ' · ',
-          t('gallery.lines', { count: compact(entry.lines) }),
-          ' · ',
-          t('gallery.roads', { count: compact(entry.roads) }),
-        ),
-        h(
-          'p',
-          { class: 'gallery-card-meta' },
-          t(WEATHER_TEXT[entry.ci]),
-          Number.isNaN(snapshotTime)
-            ? null
-            : ` · ${t('gallery.snapshot', { date: formatDate(snapshotTime) })}`,
-        ),
+        h('p', {
+          class: 'gallery-card-stats',
+          text: joinList([
+            `★ ${compact(entry.stars)}`,
+            tn('summary.files', entry.files, { count: compact(entry.files) }),
+            t('gallery.lines', { count: compact(entry.lines) }),
+            t('gallery.roads', { count: compact(entry.roads) }),
+          ]),
+        }),
+        h('p', {
+          class: 'gallery-card-meta',
+          text: joinList([
+            t(WEATHER_TEXT[entry.ci]),
+            Number.isNaN(snapshotTime)
+              ? ''
+              : t('gallery.snapshot', { date: formatDate(snapshotTime) }),
+          ]),
+        }),
       ),
     ),
   );
@@ -109,12 +115,14 @@ export class GalleryPage {
   private readonly heading: HTMLElement;
   private readonly status: HTMLElement;
   private readonly grid: HTMLElement;
+  private index: GalleryIndex | null = null;
+  private retry: (() => void) | null = null;
 
   constructor(onClose: () => void) {
     this.heading = h('h2', {
       class: 'gallery-title',
       id: 'gallery-title',
-      text: t('gallery.title'),
+      i18n: 'gallery.title',
       attrs: { tabindex: -1 },
     });
     this.status = h('div', { class: 'gallery-status', attrs: { 'aria-live': 'polite' } });
@@ -128,11 +136,12 @@ export class GalleryPage {
         h(
           'header',
           { class: 'gallery-header' },
-          h('div', {}, this.heading, h('p', { class: 'gallery-intro', text: t('gallery.intro') })),
+          h('div', {}, this.heading, h('p', { class: 'gallery-intro', i18n: 'gallery.intro' })),
           h('button', {
             class: 'icon-button gallery-close',
             text: '✕',
-            attrs: { type: 'button', 'aria-label': t('gallery.close') },
+            attrs: { type: 'button' },
+            i18nAttrs: { 'aria-label': 'gallery.close', title: 'gallery.close' },
             on: { click: onClose },
           }),
         ),
@@ -154,7 +163,44 @@ export class GalleryPage {
     if (wasHidden) {
       this.heading.focus();
     }
-    if (this.grid.childElementCount === 0) {
+    if (!this.index) {
+      this.retry = null;
+      this.render();
+    }
+  }
+
+  showIndex(index: GalleryIndex): void {
+    this.index = index;
+    this.retry = null;
+    this.render();
+  }
+
+  showError(onRetry: () => void): void {
+    this.retry = onRetry;
+    this.render();
+  }
+
+  /** Redraw in the current language. */
+  refresh(): void {
+    this.render();
+  }
+
+  private render(): void {
+    if (this.retry) {
+      const retry = this.retry;
+      replaceChildren(
+        this.status,
+        h('p', { class: 'card-text', text: t('gallery.unavailable') }),
+        h('button', {
+          class: 'button primary',
+          text: t('error.retry'),
+          attrs: { type: 'button' },
+          on: { click: retry },
+        }),
+      );
+      return;
+    }
+    if (!this.index) {
       replaceChildren(
         this.status,
         h(
@@ -164,26 +210,11 @@ export class GalleryPage {
           h('span', { text: t('gallery.loading') }),
         ),
       );
+      return;
     }
-  }
-
-  showIndex(index: GalleryIndex): void {
-    const cards = index.repos.map(galleryCard).filter((card) => card !== null);
+    const cards = this.index.repos.map(galleryCard).filter((card) => card !== null);
     replaceChildren(this.status, cards.length === 0 ? t('gallery.empty') : null);
     replaceChildren(this.grid, ...cards);
-  }
-
-  showError(message: string, onRetry: () => void): void {
-    replaceChildren(
-      this.status,
-      h('p', { class: 'card-text', text: message }),
-      h('button', {
-        class: 'button primary',
-        text: t('error.retry'),
-        attrs: { type: 'button' },
-        on: { click: onRetry },
-      }),
-    );
   }
 
   hide(): void {

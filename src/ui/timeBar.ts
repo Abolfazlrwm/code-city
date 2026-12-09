@@ -1,4 +1,4 @@
-import { formatDate, t, tn } from '../i18n/i18n.ts';
+import { formatDate, formatNumber, isolate, joinList, t, tn } from '../i18n/i18n.ts';
 import { h, replaceChildren } from './dom.ts';
 
 export const SPEEDS = [0.5, 1, 2, 4] as const;
@@ -30,6 +30,7 @@ export class TimeBar {
   private readonly detailLabel: HTMLElement;
   private readonly ticks: HTMLDataListElement;
   private readonly speedButtons: HTMLButtonElement[];
+  private last: TimeBarState | null = null;
 
   constructor(handlers: TimeBarHandlers) {
     this.playButton = h('button', {
@@ -47,8 +48,8 @@ export class TimeBar {
         step: 1,
         value: 0,
         list: 'time-ticks',
-        'aria-label': t('time.slider'),
       },
+      i18nAttrs: { 'aria-label': 'time.slider' },
       on: {
         input: () => {
           handlers.onSeek(Number(this.slider.value) / SLIDER_STEPS);
@@ -58,31 +59,36 @@ export class TimeBar {
     this.speedButtons = SPEEDS.map((speed) =>
       h('button', {
         class: 'segment',
-        text: `${speed}×`,
+        dataset: { speed: String(speed) },
         attrs: { type: 'button', 'aria-pressed': String(speed === 1) },
         on: {
           click: () => {
             for (const button of this.speedButtons) {
-              button.setAttribute('aria-pressed', String(button.textContent === `${speed}×`));
+              button.setAttribute('aria-pressed', String(button.dataset.speed === String(speed)));
             }
             handlers.onSpeed(speed);
           },
         },
       }),
     );
+    this.labelSpeeds();
     this.dateLabel = h('span', { class: 'time-date' });
     this.detailLabel = h('span', { class: 'time-detail' });
 
     this.element = h(
       'section',
-      { class: 'time-bar card', attrs: { 'aria-label': t('time.title') } },
+      { class: 'time-bar card', i18nAttrs: { 'aria-label': 'time.title' } },
       h(
         'div',
         { class: 'time-controls' },
         this.playButton,
         h(
           'div',
-          { class: 'segmented', attrs: { role: 'group', 'aria-label': t('time.speed') } },
+          {
+            class: 'segmented',
+            attrs: { role: 'group' },
+            i18nAttrs: { 'aria-label': 'time.speed' },
+          },
           ...this.speedButtons,
         ),
         h(
@@ -93,7 +99,7 @@ export class TimeBar {
         ),
         h('button', {
           class: 'button ghost',
-          text: t('time.exit'),
+          i18n: 'time.exit',
           attrs: { type: 'button' },
           on: { click: handlers.onExit },
         }),
@@ -114,16 +120,32 @@ export class TimeBar {
     );
   }
 
+  /** Redraw the labels in the current language. */
+  refresh(): void {
+    this.labelSpeeds();
+    if (this.last) {
+      this.update(this.last);
+    }
+  }
+
+  private labelSpeeds(): void {
+    for (const button of this.speedButtons) {
+      button.textContent = `${formatNumber(Number(button.dataset.speed))}×`;
+    }
+  }
+
   update(state: TimeBarState): void {
+    this.last = state;
     this.slider.value = String(Math.round(state.fraction * SLIDER_STEPS));
     this.slider.setAttribute('aria-valuetext', formatDate(state.time));
     this.playButton.textContent = state.playing ? '⏸' : '▶';
     this.playButton.setAttribute('aria-label', t(state.playing ? 'time.pause' : 'time.play'));
     this.playButton.title = t(state.playing ? 'time.pause' : 'time.play');
     this.dateLabel.textContent = formatDate(state.time);
-    this.detailLabel.textContent = `${tn('summary.files', state.files)}${
-      state.commitMessage ? ` · ${state.commitMessage}` : ''
-    }`;
+    this.detailLabel.textContent = joinList([
+      tn('summary.files', state.files),
+      isolate(state.commitMessage),
+    ]);
   }
 
   show(): void {

@@ -6,7 +6,8 @@ import type { RepoRef } from '../github/repoRef.ts';
 import { formatRepo, parseRepoInput, repoKey } from '../github/repoRef.ts';
 import type { TreeFile } from '../github/types.ts';
 import type { StringKey } from '../i18n/en.ts';
-import { formatDate, formatRelativeTime, t, tn } from '../i18n/i18n.ts';
+import type { Locale } from '../i18n/i18n.ts';
+import { formatDate, formatRelativeTime, getLocale, joinList, t, tn } from '../i18n/i18n.ts';
 import { DEFAULT_LAYOUT, layoutCity } from '../layout/cityLayout.ts';
 import type { CityLayout } from '../layout/cityLayout.ts';
 import type { ActivityData } from '../model/activity.ts';
@@ -29,7 +30,7 @@ import { CompareCard } from '../ui/compareCard.ts';
 import type { CompareSide } from '../ui/compareCard.ts';
 import { CompareDialog } from '../ui/compareDialog.ts';
 import { GalleryPage } from '../ui/galleryPage.ts';
-import { h } from '../ui/dom.ts';
+import { h, relabel } from '../ui/dom.ts';
 import type { ErrorContext } from '../ui/errorMessages.ts';
 import { describeError, InvalidInputError } from '../ui/errorMessages.ts';
 import { RateIndicator } from '../ui/rateIndicator.ts';
@@ -46,6 +47,7 @@ import { loadActivity, planActivityBudget } from './loadActivity.ts';
 import { loadAnalysis } from './loadAnalysis.ts';
 import { loadCiStatus } from './loadCi.ts';
 import { GalleryLoader, NotInGalleryError } from './loadGallery.ts';
+import { useLocale } from './locale.ts';
 import type { HistoryResult } from './loadHistory.ts';
 import { historyCost, loadHistory, planHistorySamples } from './loadHistory.ts';
 import type { LoadStep, RepoData } from './loadRepository.ts';
@@ -96,6 +98,11 @@ function routeKey(route: Route): string {
   }
 }
 
+/** A line of the summary notes, re-evaluated when the language changes. */
+type Note = () => string;
+
+const NO_NOTE: Note = () => '';
+
 /** Everything known about a city on screen. */
 interface LoadedCity {
   readonly data: RepoData;
@@ -111,11 +118,13 @@ interface LoadedCity {
   /** When the gallery snapshot was taken (null for cities loaded live). */
   readonly snapshotDate: string | null;
   readonly notes: {
-    base: string[];
-    activity: string;
-    analysis: string;
-    life: string;
-    requests: string;
+    base: Note[];
+    activity: Note;
+    analysis: Note;
+    life: Note;
+    requests: Note;
+    /** Replaces the notes above while time travel runs. */
+    time: Note[] | null;
   };
 }
 
@@ -137,9 +146,10 @@ export class App {
   private readonly gallery = new GalleryLoader(import.meta.env.BASE_URL);
   private readonly galleryPage: GalleryPage;
   private readonly welcome = new WelcomeCard();
-  /** Where closing the gallery returns to, and the page title to restore. */
+  /** Where closing the gallery returns to. */
   private galleryReturn = '#/';
-  private titleBeforeGallery = HOME_TITLE;
+  /** Draws the error on the status card; kept to redraw it in another language. */
+  private statusError: (() => void) | null = null;
   private recording: AbortController | null = null;
   private readonly input: HTMLInputElement;
   private readonly preferences = loadPreferences();
@@ -157,12 +167,13 @@ export class App {
       id: 'repo-input',
       attrs: {
         type: 'text',
-        placeholder: t('form.placeholder'),
         autocomplete: 'off',
         autocapitalize: 'off',
         spellcheck: 'false',
         enterkeyhint: 'go',
+        dir: 'auto',
       },
+      i18nAttrs: { placeholder: 'form.placeholder' },
     });
     this.tokenDialog = new TokenDialog({
       hasToken: () => this.client.hasToken,
@@ -212,7 +223,7 @@ export class App {
           h(
             'a',
             { class: 'brand-link', attrs: { href: '#/' } },
-            t('app.name'),
+            h('span', { text: 'Code City', attrs: { lang: 'en' } }),
             h('span', { class: 'brand-fa', text: 'شهر کد', attrs: { lang: 'fa' } }),
           ),
         ),
@@ -230,13 +241,13 @@ export class App {
           },
           h('label', {
             class: 'visually-hidden',
-            text: t('form.label'),
+            i18n: 'form.label',
             attrs: { for: 'repo-input' },
           }),
           this.input,
           h('button', {
             class: 'button primary',
-            text: t('form.submit'),
+            i18n: 'form.submit',
             attrs: { type: 'submit' },
           }),
         ),
@@ -245,12 +256,23 @@ export class App {
           { class: 'topbar-actions' },
           h('a', {
             class: 'button ghost',
-            text: t('gallery.button'),
+            i18n: 'gallery.button',
             attrs: { href: '#/gallery' },
           }),
           h('button', {
+            class: 'button ghost locale-button',
+            i18n: 'locale.other',
+            i18nAttrs: { title: 'locale.switch', lang: 'locale.otherCode' },
+            attrs: { type: 'button' },
+            on: {
+              click: () => {
+                this.switchLocale();
+              },
+            },
+          }),
+          h('button', {
             class: 'button ghost',
-            text: t('token.button'),
+            i18n: 'token.button',
             attrs: { type: 'button', 'aria-haspopup': 'dialog' },
             on: {
               click: () => {
@@ -345,7 +367,7 @@ export class App {
     }
     if (this.galleryPage.visible) {
       this.galleryPage.hide();
-      document.title = this.titleBeforeGallery;
+      this.updateTitle();
     }
     this.galleryReturn = window.location.hash || '#/';
     if (route.kind === 'home') {
@@ -390,26 +412,23 @@ export class App {
     this.summary.hide();
     this.compareCard.hide();
     this.selection.hide();
-    this.status.hide();
+    this.hideStatus();
     this.input.value = '';
     this.welcome.show();
-    document.title = HOME_TITLE;
+    this.updateTitle();
   }
 
   /** Show the gallery over whatever is on stage. */
   private openGallery(): void {
-    if (!this.galleryPage.visible) {
-      this.titleBeforeGallery = document.title;
-    }
     this.welcome.hide();
     this.galleryPage.open();
-    document.title = `${t('gallery.title')} · ${t('app.name')}`;
+    this.updateTitle();
     this.gallery.loadIndex().then(
       (index) => {
         this.galleryPage.showIndex(index);
       },
       () => {
-        this.galleryPage.showError(t('gallery.unavailable'), () => {
+        this.galleryPage.showError(() => {
           this.openGallery();
         });
       },
@@ -429,7 +448,7 @@ export class App {
     const cancelled = (): boolean => signal.aborted;
     this.currentLoad = controller;
     this.selection.hide();
-    this.status.showProgress(t('gallery.city.loading', { repo: formatRepo(ref) }));
+    this.showProgress(t('gallery.city.loading', { repo: formatRepo(ref) }));
     try {
       const restored = await this.gallery.loadCity(ref, signal);
       if (cancelled()) {
@@ -444,15 +463,15 @@ export class App {
       city.analysis = restored.analysis;
       city.ci = restored.ci ?? NO_CI;
       city.history = restored.history;
-      city.notes.activity = restored.activity
-        ? t('load.activityDone', { count: restored.activity.sampledCommits })
-        : '';
-      city.notes.requests = this.snapshotNote(city);
+      const sampled = restored.activity?.sampledCommits ?? null;
+      city.notes.activity =
+        sampled === null ? NO_NOTE : () => t('load.activityDone', { count: sampled });
+      city.notes.requests = () => this.snapshotNote(city);
+      city.notes.life = () => this.lifeNote(city);
       this.cities = [city];
       this.presentCity(city);
-      city.notes.life = city.instance ? t('age.summary', city.instance.lifeStats) : '';
-      this.status.hide();
-      document.title = `${restored.data.info.fullName} · ${t('app.name')}`;
+      this.hideStatus();
+      this.updateTitle();
       this.cityUpdated();
     } catch (error) {
       if (cancelled()) {
@@ -460,33 +479,88 @@ export class App {
       }
       this.currentRoute = null;
       if (error instanceof NotInGalleryError) {
-        this.status.showError(
-          {
-            kind: 'gallery-missing',
-            title: t('gallery.missing.title'),
-            body: t('gallery.missing.body', { repo: formatRepo(ref) }),
-            hints: [],
-          },
-          undefined,
-          [
-            { label: t('gallery.city.live'), href: formatRoute({ kind: 'repo', repo: ref }) },
-            { label: t('gallery.button'), href: formatRoute({ kind: 'gallery', repo: null }) },
-          ],
-        );
+        this.showStatusError(() => {
+          this.status.showError(
+            {
+              kind: 'gallery-missing',
+              title: t('gallery.missing.title'),
+              body: t('gallery.missing.body', { repo: formatRepo(ref) }),
+              hints: [],
+            },
+            undefined,
+            [
+              { label: t('gallery.city.live'), href: formatRoute({ kind: 'repo', repo: ref }) },
+              { label: t('gallery.button'), href: formatRoute({ kind: 'gallery', repo: null }) },
+            ],
+          );
+        });
         return;
       }
-      this.status.showError(
-        {
-          kind: 'gallery-unavailable',
-          title: t('gallery.unavailable.title'),
-          body: t('gallery.unavailable'),
-          hints: [],
-        },
-        () => {
-          void this.loadGalleryCity(ref);
-        },
-      );
+      this.showStatusError(() => {
+        this.status.showError(
+          {
+            kind: 'gallery-unavailable',
+            title: t('gallery.unavailable.title'),
+            body: t('gallery.unavailable'),
+            hints: [],
+          },
+          () => {
+            void this.loadGalleryCity(ref);
+          },
+        );
+      });
     }
+  }
+
+  private showProgress(message: string): void {
+    this.statusError = null;
+    this.status.showProgress(message);
+  }
+
+  private showStatusError(render: () => void): void {
+    this.statusError = render;
+    render();
+  }
+
+  private hideStatus(): void {
+    this.statusError = null;
+    this.status.hide();
+  }
+
+  /** The tab title follows what is on screen (and the language). */
+  private updateTitle(): void {
+    if (this.galleryPage.visible) {
+      document.title = `${t('gallery.title')} · ${t('app.name')}`;
+    } else if (this.cities.length > 0) {
+      const names = this.cities.map((city) => city.data.info.fullName).join(' ⚖️ ');
+      document.title = `${names} · ${t('app.name')}`;
+    } else {
+      document.title = HOME_TITLE;
+    }
+  }
+
+  /** Switch between English and Persian in place: no reload, the token and the city stay. */
+  private switchLocale(): void {
+    const next: Locale = getLocale() === 'fa' ? 'en' : 'fa';
+    useLocale(next);
+    this.preferences.locale = next;
+    savePreferences(this.preferences);
+    relabel(document.body);
+    this.rate.refresh();
+    this.timeBar.refresh();
+    this.galleryPage.refresh();
+    this.statusError?.();
+    const [first] = this.cities;
+    if (this.cities.length > 1) {
+      this.refreshCompareCard();
+    } else if (first) {
+      this.showSummary(first);
+    }
+    const selected = this.cities.find((city) => city.instance?.selectedBuilding);
+    if (selected) {
+      this.showSelection(selected, selected.instance?.selectedBuilding ?? null);
+    }
+    this.updateTitle();
   }
 
   /** "Gallery snapshot of <date>" for a frozen city ('' for live ones). */
@@ -503,9 +577,10 @@ export class App {
   private submit(): void {
     const ref = parseRepoInput(this.input.value);
     if (!ref) {
-      this.status.showError(
-        describeError(new InvalidInputError(this.input.value), this.errorContext()),
-      );
+      const input = this.input.value;
+      this.showStatusError(() => {
+        this.status.showError(describeError(new InvalidInputError(input), this.errorContext()));
+      });
       this.input.focus();
       return;
     }
@@ -543,7 +618,7 @@ export class App {
           signal,
           onStep: (step) => {
             const message = t(STEP_MESSAGES[step]);
-            this.status.showProgress(
+            this.showProgress(
               compare
                 ? t('compare.loading', {
                     repo: formatRepo(ref),
@@ -567,13 +642,14 @@ export class App {
       } else if (this.cities[0]) {
         this.presentCity(this.cities[0]);
       }
-      this.status.hide();
-      document.title = `${loaded.map((data) => data.info.fullName).join(' ⚖️ ')} · ${t('app.name')}`;
+      this.hideStatus();
+      this.updateTitle();
 
       await Promise.all(this.cities.map((city) => this.enrichCity(city, signal, compare)));
       if (!cancelled()) {
         const requests = this.client.networkRequests - requestsBefore;
-        const note = requests === 0 ? t('load.cached') : tn('summary.requests', requests);
+        const note: Note = () =>
+          requests === 0 ? t('load.cached') : tn('summary.requests', requests);
         for (const city of this.cities) {
           city.notes.requests = note;
         }
@@ -588,16 +664,18 @@ export class App {
         this.summary.hide();
         this.compareCard.hide();
       }
-      const described = describeError(error, this.errorContext());
-      this.status.showError(
-        described,
-        () => {
-          void this.loadCities(refs);
-        },
-        described.kind === 'rate-limited'
-          ? [{ label: t('gallery.browse'), href: formatRoute({ kind: 'gallery', repo: null }) }]
-          : [],
-      );
+      this.showStatusError(() => {
+        const described = describeError(error, this.errorContext());
+        this.status.showError(
+          described,
+          () => {
+            void this.loadCities(refs);
+          },
+          described.kind === 'rate-limited'
+            ? [{ label: t('gallery.browse'), href: formatRoute({ kind: 'gallery', repo: null }) }]
+            : [],
+        );
+      });
     }
   }
 
@@ -616,12 +694,12 @@ export class App {
         maxBuildings: maxBuildingsForDevice(),
       }),
     );
-    const base: string[] = [];
+    const base: Note[] = [];
     if (data.tree.truncated) {
-      base.push(t('load.truncated'));
+      base.push(() => t('load.truncated'));
     }
     if (model.aggregatedFiles > 0) {
-      base.push(t('city.blocks', { count: model.aggregatedFiles }));
+      base.push(() => t('city.blocks', { count: model.aggregatedFiles }));
     }
     return {
       data,
@@ -635,10 +713,11 @@ export class App {
       snapshotDate: frozen?.snapshotDate ?? null,
       notes: {
         base,
-        activity: t('load.activity'),
-        analysis: t('load.analysis', { done: 0, total: '…' }),
-        life: '',
-        requests: '',
+        activity: () => t('load.activity'),
+        analysis: () => t('load.analysis', { done: 0, total: '…' }),
+        life: NO_NOTE,
+        requests: NO_NOTE,
+        time: null,
       },
     };
   }
@@ -676,6 +755,11 @@ export class App {
     );
     this.applyKnown(city);
     this.updateWeather();
+    this.showSummary(city);
+  }
+
+  /** The summary card of a single city (redrawn when the language changes). */
+  private showSummary(city: LoadedCity): void {
     this.summary.show({
       data: city.data,
       model: city.model,
@@ -783,10 +867,10 @@ export class App {
       }
       city.activity = activity.data;
       city.instance?.setActivity(activity.data);
-      city.notes.activity = t(activity.truncated ? 'load.activityPartial' : 'load.activityDone', {
-        count: activity.data.sampledCommits,
-      });
-      city.notes.life = city.instance ? t('age.summary', city.instance.lifeStats) : '';
+      const count = activity.data.sampledCommits;
+      city.notes.activity = () =>
+        t(activity.truncated ? 'load.activityPartial' : 'load.activityDone', { count });
+      city.notes.life = () => this.lifeNote(city);
       this.cityUpdated();
     });
 
@@ -801,7 +885,7 @@ export class App {
       signal,
       onProgress: (done, total) => {
         if (!cancelled()) {
-          city.notes.analysis = t('load.analysis', { done, total });
+          city.notes.analysis = () => t('load.analysis', { done, total });
           this.refreshNotes(city);
         }
       },
@@ -858,8 +942,14 @@ export class App {
     if (this.cities.length !== 1) {
       return;
     }
-    const { base, activity, analysis, life, requests } = city.notes;
-    this.summary.setNotes([...base, activity, analysis, life, requests].filter((n) => n !== ''));
+    const { base, activity, analysis, life, requests, time } = city.notes;
+    const notes = time ? [...base, ...time] : [...base, activity, analysis, life, requests];
+    this.summary.setNotes(notes.map((note) => note()).filter((note) => note !== ''));
+  }
+
+  /** "12 abandoned buildings · 3 ruins · 2 fires" once activity and age are known. */
+  private lifeNote(city: LoadedCity): string {
+    return city.instance ? t('age.summary', city.instance.lifeStats) : '';
   }
 
   private statsOf(city: LoadedCity): CityStats {
@@ -895,10 +985,10 @@ export class App {
       side(left),
       side(right),
       [
-        ...new Set(this.cities.flatMap((city) => city.notes.base)),
-        ...(this.cities.every((city) => city.notes.requests !== '')
-          ? [left.notes.requests]
-          : [t('load.activity')]),
+        ...new Set(this.cities.flatMap((city) => city.notes.base.map((note) => note()))),
+        this.cities.every((city) => city.notes.requests() !== '')
+          ? left.notes.requests()
+          : t('load.activity'),
       ],
       this.exportActions(),
     );
@@ -932,11 +1022,13 @@ export class App {
     }
     const format = browserVideoFormat();
     if (!format) {
-      this.status.showError({
-        kind: 'video',
-        title: t('video.unsupported.title'),
-        body: t('video.unsupported.body'),
-        hints: [],
+      this.showStatusError(() => {
+        this.status.showError({
+          kind: 'video',
+          title: t('video.unsupported.title'),
+          body: t('video.unsupported.body'),
+          hints: [],
+        });
       });
       return;
     }
@@ -959,13 +1051,14 @@ export class App {
       const titles = this.cities.map((city) => city.data.info.fullName);
       this.cardDialog.openVideo(blob, exportFileName(titles, format.extension), format.extension);
     } catch (error) {
-      this.status.showError({
-        kind: 'video',
-        title: t('video.unsupported.title'),
-        body: t('video.failed', {
-          message: error instanceof Error ? error.message : String(error),
-        }),
-        hints: [],
+      const message = error instanceof Error ? error.message : String(error);
+      this.showStatusError(() => {
+        this.status.showError({
+          kind: 'video',
+          title: t('video.unsupported.title'),
+          body: t('video.failed', { message }),
+          hints: [],
+        });
       });
     } finally {
       this.recording = null;
@@ -1013,22 +1106,22 @@ export class App {
   }
 
   /** Use exact line counts and build the dependency roads; returns a summary note. */
-  private applyAnalysis(city: LoadedCity): string {
+  private applyAnalysis(city: LoadedCity): Note {
     const { model, analysis } = city;
     if (!analysis) {
-      return '';
+      return NO_NOTE;
     }
     if (analysis.failed) {
-      return t('load.analysisFailed');
+      return () => t('load.analysisFailed');
     }
     applyExactLines(model, analysis.lines);
     const graph = graphFromEdges(model, analysis.edges);
     city.instance?.refreshHeights();
     city.instance?.setDependencies(graph);
     this.scene.refresh();
-    return graph.edges.length === 0
-      ? t('roads.none')
-      : t('roads.summary', { edges: graph.edges.length, files: analysis.analyzedFiles });
+    const edges = graph.edges.length;
+    const files = analysis.analyzedFiles;
+    return () => (edges === 0 ? t('roads.none') : t('roads.summary', { edges, files }));
   }
 
   /** Load sampled history, rebuild the city over every file that ever existed and play it. */
@@ -1044,14 +1137,16 @@ export class App {
     const signal = this.currentLoad?.signal;
     if (!city.history && samples === 0) {
       const resetAt = this.client.rateLimit?.resetAt ?? Date.now() + 3600_000;
-      this.status.showError({
-        kind: 'time-quota',
-        title: t('time.noQuota.title'),
-        body: t('time.noQuota.body', {
-          count: historyCost(3),
-          when: formatRelativeTime(resetAt, Date.now()),
-        }),
-        hints: [],
+      this.showStatusError(() => {
+        this.status.showError({
+          kind: 'time-quota',
+          title: t('time.noQuota.title'),
+          body: t('time.noQuota.body', {
+            count: historyCost(3),
+            when: formatRelativeTime(resetAt, Date.now()),
+          }),
+          hints: [],
+        });
       });
       return;
     }
@@ -1062,16 +1157,16 @@ export class App {
         (await loadHistory(this.client, city.data.ref, city.data, samples, {
           ...(signal ? { signal } : {}),
           onProgress: (done, total) => {
-            this.status.showProgress(t('time.loading', { done, total }));
+            this.showProgress(t('time.loading', { done, total }));
           },
         }));
       if (signal?.aborted === true || !this.cities.includes(city)) {
         return;
       }
       city.history = history;
-      this.status.hide();
+      this.hideStatus();
       if (history.snapshots.length < 2) {
-        city.notes.base.push(t('time.tooShort'));
+        city.notes.base.push(() => t('time.tooShort'));
         this.refreshNotes(city);
         return;
       }
@@ -1099,22 +1194,22 @@ export class App {
       this.timeTravel = new TimeTravel(this.scene.stage, instance.view, timeline, this.timeBar);
       this.timeBar.show();
       this.timeTravel.play();
-      const first = history.snapshots[0];
-      const last = history.snapshots[history.snapshots.length - 1];
-      this.summary.setNotes([
-        ...city.notes.base,
-        t('time.ready', {
-          count: history.snapshots.length,
-          from: formatDate(first?.date ?? 0),
-          to: formatDate(last?.date ?? 0),
-        }),
-        ...(history.partial ? [t('time.partial')] : []),
-        city.snapshotDate === null
-          ? tn('summary.requests', history.apiRequests)
-          : this.snapshotNote(city),
-      ]);
+      const from = history.snapshots[0]?.date ?? 0;
+      const to = history.snapshots[history.snapshots.length - 1]?.date ?? 0;
+      const count = history.snapshots.length;
+      city.notes.time = [
+        () => t('time.ready', { count, from: formatDate(from), to: formatDate(to) }),
+        ...(history.partial ? [() => t('time.partial')] : []),
+        () =>
+          city.snapshotDate === null
+            ? tn('summary.requests', history.apiRequests)
+            : this.snapshotNote(city),
+      ];
+      this.refreshNotes(city);
     } catch (error) {
-      this.status.showError(describeError(error, this.errorContext()));
+      this.showStatusError(() => {
+        this.status.showError(describeError(error, this.errorContext()));
+      });
     } finally {
       this.summary.setActionBusy('time', false);
     }
@@ -1128,9 +1223,13 @@ export class App {
     this.timeTravel.dispose();
     this.timeTravel = null;
     this.timeBar.hide();
-    const instance = this.cities[0]?.instance;
-    instance?.view.clearTimeState();
-    instance?.setTimeTravelActive(false);
+    const city = this.cities[0];
+    city?.instance?.view.clearTimeState();
+    city?.instance?.setTimeTravelActive(false);
+    if (city) {
+      city.notes.time = null;
+      this.refreshNotes(city);
+    }
     this.scene.refresh();
   }
 
@@ -1145,9 +1244,10 @@ export class App {
     this.selection.show(
       {
         title: building.fileCount > 1 ? tn('summary.files', building.fileCount) : building.name,
-        subtitle: `${this.cities.length > 1 ? `${city.data.info.fullName} · ` : ''}${
-          building.fileCount > 1 ? `${building.dir}/` : building.path
-        }`,
+        subtitle: joinList([
+          this.cities.length > 1 ? city.data.info.fullName : '',
+          building.fileCount > 1 ? `${building.dir}/` : building.path,
+        ]),
         rows: buildingRows(building, instance.describe(building)),
         url:
           building.fileCount > 1

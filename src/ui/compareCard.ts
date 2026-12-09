@@ -1,5 +1,5 @@
 import type { StringKey } from '../i18n/en.ts';
-import { formatNumber, t } from '../i18n/i18n.ts';
+import { formatNumber, joinList, t } from '../i18n/i18n.ts';
 import type { CityStats } from '../model/awards.ts';
 import type { CiStatus } from '../model/ci.ts';
 import { h, replaceChildren } from './dom.ts';
@@ -38,8 +38,7 @@ const ROWS: readonly Row[] = [
   {
     label: 'stat.languages',
     value: (s) => s.stats.languages,
-    format: (s) =>
-      `${formatNumber(s.stats.languages)}${s.stats.topLanguage ? ` · ${s.stats.topLanguage}` : ''}`,
+    format: (s) => joinList([formatNumber(s.stats.languages), s.stats.topLanguage ?? '']),
   },
   {
     label: 'stat.tallest',

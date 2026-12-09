@@ -4,7 +4,7 @@ import type { CityLayout } from '../layout/cityLayout.ts';
 import type { Weather } from '../model/ci.ts';
 import type { Building, CityModel } from '../model/cityModel.ts';
 import type { HeightScale } from '../model/metrics.ts';
-import { t } from '../i18n/i18n.ts';
+import { joinList, t } from '../i18n/i18n.ts';
 import { CameraRig } from '../render/cameraRig.ts';
 import type { PickTarget } from '../render/cityView.ts';
 import { createPlaceholderSkyline } from '../render/placeholder.ts';
@@ -38,7 +38,10 @@ function rowsTable(rows: readonly InfoRow[]): HTMLElement {
   return h(
     'dl',
     { class: 'info-rows' },
-    ...rows.flatMap((row) => [h('dt', { text: row.label }), h('dd', { text: row.value })]),
+    ...rows.flatMap((row) => [
+      h('dt', { text: row.label }),
+      h('dd', { class: 'bidi', text: row.value, attrs: { dir: 'auto' } }),
+    ]),
   );
 }
 
@@ -400,19 +403,22 @@ export class CityScene {
       return;
     }
     const { instance, target } = hit;
-    const prefix =
+    const label =
       this.cities.length > 1
-        ? `${this.labels[this.cities.indexOf(instance)]?.element.textContent ?? ''} · `
+        ? (this.labels[this.cities.indexOf(instance)]?.element.textContent ?? '')
         : '';
+    const title = (text: string): HTMLElement =>
+      h('div', {
+        class: 'tooltip-title bidi',
+        text: joinList([label, text]),
+        attrs: { dir: 'auto' },
+      });
     if (target.kind === 'building') {
       const building = target.building;
       this.tooltip.show(
         pointer.x,
         pointer.y,
-        h('div', {
-          class: 'tooltip-title',
-          text: prefix + (building.fileCount > 1 ? building.dir : building.path),
-        }),
+        title(building.fileCount > 1 ? building.dir : building.path),
         rowsTable(buildingRows(building, instance.describe(building))),
       );
       return;
@@ -425,10 +431,7 @@ export class CityScene {
     this.tooltip.show(
       pointer.x,
       pointer.y,
-      h('div', {
-        class: 'tooltip-title',
-        text: prefix + (district.path === '' ? t('info.root') : `${district.path}/`),
-      }),
+      title(district.path === '' ? t('info.root') : `${district.path}/`),
       rowsTable(districtRows(district)),
     );
   }

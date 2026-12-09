@@ -29,7 +29,7 @@ export class SelectionCard {
       h(
         'div',
         { class: 'card-header' },
-        h('h2', { class: 'card-title', text: details.title }),
+        h('h2', { class: 'card-title bidi', text: details.title, attrs: { dir: 'auto' } }),
         h('button', {
           class: 'icon-button',
           text: '✕',
@@ -42,13 +42,13 @@ export class SelectionCard {
           },
         }),
       ),
-      h('p', { class: 'card-path', text: details.subtitle }),
+      h('p', { class: 'card-path bidi', text: details.subtitle, attrs: { dir: 'auto' } }),
       h(
         'dl',
         { class: 'info-rows' },
         ...details.rows.flatMap((row) => [
           h('dt', { text: row.label }),
-          h('dd', { text: row.value }),
+          h('dd', { class: 'bidi', text: row.value, attrs: { dir: 'auto' } }),
         ]),
       ),
       details.url

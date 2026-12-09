@@ -29,13 +29,14 @@ export class TokenDialog {
         type: 'password',
         autocomplete: 'off',
         spellcheck: 'false',
-        placeholder: t('token.placeholder'),
+        dir: 'ltr',
       },
+      i18nAttrs: { placeholder: 'token.placeholder' },
     });
     this.status = h('p', { class: 'dialog-status', attrs: { role: 'status' } });
     this.clearButton = h('button', {
       class: 'button ghost',
-      text: t('token.clear'),
+      i18n: 'token.clear',
       attrs: { type: 'button' },
       on: {
         click: () => {
@@ -57,11 +58,11 @@ export class TokenDialog {
           },
         },
       },
-      h('h2', { class: 'dialog-title', text: t('token.title') }),
-      h('p', { class: 'dialog-text', text: t('token.explain') }),
+      h('h2', { class: 'dialog-title', id: 'token-title', i18n: 'token.title' }),
+      h('p', { class: 'dialog-text', i18n: 'token.explain' }),
       h('label', {
         class: 'visually-hidden',
-        text: t('token.title'),
+        i18n: 'token.title',
         attrs: { for: 'token-input' },
       }),
       this.input,
@@ -73,15 +74,15 @@ export class TokenDialog {
         h('button', {
           class: 'button ghost',
           text: '✕',
-          title: 'Close',
-          attrs: { type: 'button', 'aria-label': 'Close' },
+          attrs: { type: 'button' },
+          i18nAttrs: { title: 'info.close', 'aria-label': 'info.close' },
           on: {
             click: () => {
               this.close();
             },
           },
         }),
-        h('button', { class: 'button primary', text: t('token.save'), attrs: { type: 'submit' } }),
+        h('button', { class: 'button primary', i18n: 'token.save', attrs: { type: 'submit' } }),
       ),
     );
     this.element = h(
@@ -89,7 +90,6 @@ export class TokenDialog {
       { class: 'dialog', attrs: { 'aria-labelledby': 'token-title' } },
       form,
     );
-    form.querySelector('h2')?.setAttribute('id', 'token-title');
   }
 
   open(): void {

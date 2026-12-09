@@ -1,6 +1,6 @@
 import type { RepoData } from '../app/loadRepository.ts';
 import type { StringKey } from '../i18n/en.ts';
-import { formatNumber, t, tn } from '../i18n/i18n.ts';
+import { formatNumber, joinList, t, tn } from '../i18n/i18n.ts';
 import type { CityModel } from '../model/cityModel.ts';
 import { languageStats } from '../model/cityModel.ts';
 import { languageByName } from '../model/languages.ts';
@@ -132,16 +132,21 @@ export class SummaryCard {
           attrs: { href: data.info.htmlUrl, target: '_blank', rel: 'noopener noreferrer' },
         }),
       ),
-      data.info.description ? h('p', { class: 'card-text', text: data.info.description }) : null,
-      h(
-        'p',
-        { class: 'card-stats' },
-        tn('summary.files', data.tree.files.length),
-        ' · ',
-        tn('summary.languages', apiLanguages.length),
-        ' · ',
-        tn('summary.stars', data.info.stars),
-      ),
+      data.info.description
+        ? h('p', {
+            class: 'card-text bidi',
+            text: data.info.description,
+            attrs: { dir: 'auto' },
+          })
+        : null,
+      h('p', {
+        class: 'card-stats',
+        text: joinList([
+          tn('summary.files', data.tree.files.length),
+          tn('summary.languages', apiLanguages.length),
+          tn('summary.stars', data.info.stars),
+        ]),
+      }),
       apiLanguages.length > 0
         ? h(
             'div',

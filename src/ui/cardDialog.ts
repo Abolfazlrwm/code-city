@@ -24,7 +24,7 @@ export class CardDialog {
     this.status = h('p', { class: 'dialog-status', attrs: { role: 'status' } });
     this.copyButton = h('button', {
       class: 'button',
-      text: t('card.copy'),
+      i18n: 'card.copy',
       attrs: { type: 'button' },
       on: {
         click: () => {
@@ -47,7 +47,7 @@ export class CardDialog {
           { class: 'dialog-actions' },
           h('button', {
             class: 'button ghost',
-            text: t('info.close'),
+            i18n: 'info.close',
             attrs: { type: 'button' },
             on: {
               click: () => {

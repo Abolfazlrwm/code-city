@@ -19,7 +19,7 @@ export class RecordingBar {
       this.progress,
       h('button', {
         class: 'button ghost',
-        text: t('video.stop'),
+        i18n: 'video.stop',
         attrs: { type: 'button' },
         on: {
           click: () => {
