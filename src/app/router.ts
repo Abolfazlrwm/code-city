@@ -23,8 +23,41 @@ function decodeSegment(segment: string): string | null {
   }
 }
 
+/** A camera position and the point it looks at, in world units. */
+export interface CameraView {
+  readonly position: readonly [number, number, number];
+  readonly target: readonly [number, number, number];
+}
+
+/** The part of a hash before its `?query`. */
+function hashPath(hash: string): string {
+  const query = hash.indexOf('?');
+  return query < 0 ? hash : hash.slice(0, query);
+}
+
+/** A camera view stored in the hash (`#/gallery/o/r?view=x,y,z,tx,ty,tz`), or null. */
+export function parseView(hash: string): CameraView | null {
+  const query = hash.indexOf('?');
+  if (query < 0) return null;
+  const raw = new URLSearchParams(hash.slice(query + 1)).get('view');
+  if (raw === null) return null;
+  const numbers = raw.split(',').map(Number);
+  if (numbers.length !== 6 || !numbers.every((value) => Number.isFinite(value))) return null;
+  const [x = 0, y = 0, z = 0, tx = 0, ty = 0, tz = 0] = numbers;
+  // A camera below the ground or absurdly far away is not a view worth restoring.
+  if (y < 0.5 || numbers.some((value) => Math.abs(value) > 1e5)) return null;
+  return { position: [x, y, z], target: [tx, ty, tz] };
+}
+
+/** A hash with a camera view attached (replacing any previous one). */
+export function withView(hash: string, view: CameraView): string {
+  const round = (value: number): string => String(Math.round(value * 10) / 10);
+  const values = [...view.position, ...view.target].map(round).join(',');
+  return `${hashPath(hash)}?view=${values}`;
+}
+
 export function parseRoute(hash: string): Route {
-  const path = hash.replace(/^#\/?/, '');
+  const path = hashPath(hash).replace(/^#\/?/, '');
   const segments = path
     .split('/')
     .filter((segment) => segment !== '')

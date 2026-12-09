@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Route } from './router.ts';
-import { formatRoute, parseRoute } from './router.ts';
+import { formatRoute, parseRoute, parseView, withView } from './router.ts';
 
 describe('router', () => {
   it('parses repository routes', () => {
@@ -53,5 +53,29 @@ describe('router', () => {
       expect(parseRoute(formatRoute(route))).toEqual(route);
     }
     expect(formatRoute({ kind: 'home' })).toBe('#/');
+  });
+});
+
+describe('camera views in links', () => {
+  const view = { position: [12.345, 40, -8] as const, target: [0, 3.21, 0] as const };
+
+  it('attaches a rounded view without changing the route', () => {
+    const hash = withView('#/gallery/pallets/flask', view);
+    expect(hash).toBe('#/gallery/pallets/flask?view=12.3,40,-8,0,3.2,0');
+    expect(parseRoute(hash)).toEqual({
+      kind: 'gallery',
+      repo: { owner: 'pallets', name: 'flask' },
+    });
+    expect(parseView(hash)).toEqual({ position: [12.3, 40, -8], target: [0, 3.2, 0] });
+    // Replacing a view keeps a single query.
+    expect(withView(hash, view)).toBe(hash);
+  });
+
+  it('ignores missing, malformed or implausible views', () => {
+    expect(parseView('#/repo/a/b')).toBeNull();
+    expect(parseView('#/repo/a/b?view=1,2,3')).toBeNull();
+    expect(parseView('#/repo/a/b?view=1,2,3,4,5,x')).toBeNull();
+    expect(parseView('#/repo/a/b?view=1,-5,3,0,0,0')).toBeNull();
+    expect(parseView('#/repo/a/b?view=1,2,3e9,0,0,0')).toBeNull();
   });
 });
