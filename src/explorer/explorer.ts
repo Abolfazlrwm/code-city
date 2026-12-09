@@ -1,6 +1,6 @@
 import './explorer.css';
+import { reportFor } from '../analysis/architecture/cache.ts';
 import type { ProvidedReport } from '../analysis/architecture/provider.ts';
-import { localRulesProvider } from '../analysis/architecture/provider.ts';
 import type { StringKey } from '../i18n/en.ts';
 import { formatDate, formatNumber, t, textDirection } from '../i18n/i18n.ts';
 import type { Building } from '../model/cityModel.ts';
@@ -24,14 +24,6 @@ const TAB_LABELS: Record<ExplorerTab, StringKey> = {
   folders: 'arch.tab.folders',
 };
 const CATEGORIES_SHOWN = 10;
-
-/** The data a report was computed from: a new analysis or activity means a new report. */
-interface Cached {
-  readonly files: ExplorerCity['files'];
-  readonly analysis: ExplorerCity['analysis'];
-  readonly activity: ExplorerCity['activity'];
-  readonly report: Promise<ProvidedReport>;
-}
 
 /**
  * The Architecture Explorer: findings from the architecture analysis, the
@@ -63,7 +55,6 @@ export class ArchitectureExplorer {
   private lens: Lens | null = null;
   private lensOnCity = false;
   private context: ExplorerContext | null = null;
-  private cache: Cached | null = null;
   private selected: string | null = null;
   private token = 0;
 
@@ -212,29 +203,26 @@ export class ArchitectureExplorer {
   async show(city: ExplorerCity): Promise<void> {
     this.element.hidden = false;
     const token = ++this.token;
-    const cached = this.cache;
-    const fresh =
-      cached?.files === city.files &&
-      cached.analysis === city.analysis &&
-      cached.activity === city.activity;
-    if (!fresh) {
+    const shown = this.context?.city;
+    const same =
+      shown?.files === city.files &&
+      shown.analysis === city.analysis &&
+      shown.activity === city.activity;
+    if (!same) {
       this.context = null;
-      this.cache = {
+      this.renderLoading(city);
+    }
+    try {
+      const report = await reportFor({
         files: city.files,
         analysis: city.analysis,
         activity: city.activity,
-        report: this.analyze(city),
-      };
-    }
-    if (!this.context) this.renderLoading(city);
-    try {
-      const report = await (this.cache?.report ?? this.analyze(city));
+      });
       if (token !== this.token) return;
       this.context = { city, report, host: this.host };
       this.render();
     } catch (error) {
       if (token !== this.token) return;
-      this.cache = null;
       replaceChildren(
         this.meta,
         h('p', {
@@ -281,19 +269,6 @@ export class ArchitectureExplorer {
     }
     if (focus) this.tabs.get(tab)?.focus();
     if (this.context) this.renderTab();
-  }
-
-  private analyze(city: ExplorerCity): Promise<ProvidedReport> {
-    // Let the loading state paint before a large analysis runs.
-    return new Promise((resolve) => {
-      window.setTimeout(resolve, 16);
-    }).then(() =>
-      localRulesProvider.analyze({
-        files: city.files,
-        analysis: city.analysis,
-        activity: city.activity,
-      }),
-    );
   }
 
   private renderLoading(city: ExplorerCity): void {
