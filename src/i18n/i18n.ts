@@ -1,0 +1,69 @@
+import type { StringKey, StringTable } from './en.ts';
+import { en } from './en.ts';
+
+export type Locale = 'en';
+export type Params = Readonly<Record<string, string | number>>;
+
+const tables: Record<Locale, StringTable> = { en };
+let current: Locale = 'en';
+
+export function getLocale(): Locale {
+  return current;
+}
+
+export function setLocale(locale: Locale): void {
+  current = locale;
+}
+
+/** Translate `key` in the current locale, substituting `{param}` placeholders. */
+export function t(key: StringKey, params: Params = {}): string {
+  const template = tables[current][key];
+  return template.replace(/\{(\w+)\}/g, (match, name: string) => {
+    const value = params[name];
+    if (value === undefined) {
+      return match;
+    }
+    return typeof value === 'number' ? formatNumber(value) : value;
+  });
+}
+
+export function formatNumber(value: number, options?: Intl.NumberFormatOptions): string {
+  return new Intl.NumberFormat(current, options).format(value);
+}
+
+const RELATIVE_UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
+  ['year', 365 * 24 * 3600_000],
+  ['month', 30 * 24 * 3600_000],
+  ['week', 7 * 24 * 3600_000],
+  ['day', 24 * 3600_000],
+  ['hour', 3600_000],
+  ['minute', 60_000],
+  ['second', 1000],
+];
+
+/** "in 5 minutes" / "3 days ago" relative to `now`. */
+export function formatRelativeTime(target: number, now: number): string {
+  const delta = target - now;
+  const formatter = new Intl.RelativeTimeFormat(current, { numeric: 'auto' });
+  for (const [unit, size] of RELATIVE_UNITS) {
+    if (Math.abs(delta) >= size || unit === 'second') {
+      return formatter.format(Math.round(delta / size), unit);
+    }
+  }
+  return formatter.format(0, 'second');
+}
+
+/** Clock time such as "14:32". */
+export function formatClock(epochMs: number): string {
+  return new Intl.DateTimeFormat(current, { hour: '2-digit', minute: '2-digit' }).format(
+    new Date(epochMs),
+  );
+}
+
+export function formatDate(epochMs: number): string {
+  return new Intl.DateTimeFormat(current, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  }).format(new Date(epochMs));
+}
