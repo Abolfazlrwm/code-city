@@ -18,6 +18,8 @@ import { CityInstance } from './cityInstance.ts';
 
 const CLICK_SLOP_PX = 6;
 const CLICK_MAX_MS = 500;
+/** Framing radius for the demo skyline that matches the start-up view. */
+const PLACEHOLDER_RADIUS = 145;
 
 export interface CityPlacement {
   readonly model: CityModel;
@@ -208,6 +210,19 @@ export class CityScene {
     this.pointerDirty = true;
     this.stage.requestRender();
     return this.cities;
+  }
+
+  /** Back to the demo skyline shown before any repository is loaded. */
+  showPlaceholder(): void {
+    this.clearCity();
+    if (!this.placeholder) {
+      this.placeholder = createPlaceholderSkyline();
+      this.stage.scene.add(this.placeholder);
+    }
+    this.weather.setCitySize(PLACEHOLDER_RADIUS, 40);
+    this.rig.frame(new Vector3(0, 0, 0), PLACEHOLDER_RADIUS);
+    this.stage.controls.autoRotate = true;
+    this.stage.requestRender();
   }
 
   clearCity(): void {

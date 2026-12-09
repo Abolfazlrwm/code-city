@@ -39,6 +39,7 @@ import { StatusCard } from '../ui/statusCard.ts';
 import { SummaryCard } from '../ui/summaryCard.ts';
 import { TimeBar } from '../ui/timeBar.ts';
 import { TokenDialog } from '../ui/tokenDialog.ts';
+import { WelcomeCard } from '../ui/welcomeCard.ts';
 import type { CityInstance } from './cityInstance.ts';
 import { CityScene } from './cityScene.ts';
 import { loadActivity, planActivityBudget } from './loadActivity.ts';
@@ -135,6 +136,7 @@ export class App {
   private readonly recordingBar = new RecordingBar();
   private readonly gallery = new GalleryLoader(import.meta.env.BASE_URL);
   private readonly galleryPage: GalleryPage;
+  private readonly welcome = new WelcomeCard();
   /** Where closing the gallery returns to, and the page title to restore. */
   private galleryReturn = '#/';
   private titleBeforeGallery = HOME_TITLE;
@@ -207,8 +209,12 @@ export class App {
         h(
           'h1',
           { class: 'brand' },
-          t('app.name'),
-          h('span', { class: 'brand-fa', text: 'شهر کد', attrs: { lang: 'fa' } }),
+          h(
+            'a',
+            { class: 'brand-link', attrs: { href: '#/' } },
+            t('app.name'),
+            h('span', { class: 'brand-fa', text: 'شهر کد', attrs: { lang: 'fa' } }),
+          ),
         ),
         h(
           'form',
@@ -260,6 +266,7 @@ export class App {
       h(
         'aside',
         { class: 'side-panel' },
+        this.welcome.element,
         this.status.element,
         this.summary.element,
         this.compareCard.element,
@@ -298,6 +305,14 @@ export class App {
       }
     });
     void this.refreshQuota();
+    this.gallery.loadIndex().then(
+      (index) => {
+        this.welcome.setGallery(index.repos);
+      },
+      () => {
+        // Without the index the welcome card simply offers no examples.
+      },
+    );
     this.applyRoute();
   }
 
@@ -334,6 +349,7 @@ export class App {
     }
     this.galleryReturn = window.location.hash || '#/';
     if (route.kind === 'home') {
+      this.showHome();
       return;
     }
     const key = routeKey(route);
@@ -341,6 +357,7 @@ export class App {
       return;
     }
     this.currentRoute = key;
+    this.welcome.hide();
     switch (route.kind) {
       case 'repo':
         this.input.value = formatRepo(route.repo);
@@ -359,11 +376,32 @@ export class App {
     }
   }
 
+  /** The start screen: the demo skyline and the welcome card. */
+  private showHome(): void {
+    this.currentLoad?.abort();
+    this.currentLoad = null;
+    this.currentRoute = null;
+    this.exitTimeTravel();
+    if (this.cities.length > 0) {
+      this.cities = [];
+      this.scene.showPlaceholder();
+      this.updateWeather();
+    }
+    this.summary.hide();
+    this.compareCard.hide();
+    this.selection.hide();
+    this.status.hide();
+    this.input.value = '';
+    this.welcome.show();
+    document.title = HOME_TITLE;
+  }
+
   /** Show the gallery over whatever is on stage. */
   private openGallery(): void {
     if (!this.galleryPage.visible) {
       this.titleBeforeGallery = document.title;
     }
+    this.welcome.hide();
     this.galleryPage.open();
     document.title = `${t('gallery.title')} · ${t('app.name')}`;
     this.gallery.loadIndex().then(

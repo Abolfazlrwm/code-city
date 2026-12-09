@@ -207,6 +207,16 @@ export const en = {
   'info.onFire': 'On fire — {count} sampled bug-fix commits',
   'info.lastChange.yearPlus': 'over a year ago (unchanged since {date})',
 
+  'home.title': 'Walk through code like a city',
+  'home.body':
+    'Type a public GitHub repository above — owner/name or a github.com link. Folders become districts and files become buildings.',
+  'home.legend.height': 'Height: lines of code',
+  'home.legend.color': 'Color: language',
+  'home.legend.windows': 'Lit windows: recent commits',
+  'home.legend.roads': 'Roads: imports between files',
+  'home.legend.weather': 'Weather: the latest CI run',
+  'home.gallery': 'No idea where to start? These cities open instantly, without any API requests:',
+
   'gallery.button': '🏙️ Gallery',
   'gallery.browse': '🏙️ Browse the gallery',
   'gallery.title': 'City gallery',
