@@ -190,6 +190,8 @@ export class App {
   private readonly welcome: WelcomeCard;
   private readonly insights: InsightsPanel;
   private insightsOpen = false;
+  /** The browser took the WebGL context away; a status card says so until it returns. */
+  private graphicsLost = false;
   private readonly root: HTMLElement;
   /** Increments per landing preview so a slow download cannot replace a newer one. */
   private landingToken = 0;
@@ -473,6 +475,28 @@ export class App {
       if (this.tour) this.endTour(false, false);
       this.showSelection(this.cityOf(instance), building);
     };
+    this.scene.stage.onContextChange((available) => {
+      if (available) {
+        if (this.graphicsLost) this.hideStatus();
+        this.graphicsLost = false;
+        this.scene.refresh();
+        return;
+      }
+      this.graphicsLost = true;
+      this.showStatusError(() => {
+        this.status.showError(
+          {
+            kind: 'graphics-lost',
+            title: t('webgl.lost.title'),
+            body: t('webgl.lost.body'),
+            hints: [],
+          },
+          () => {
+            window.location.reload();
+          },
+        );
+      });
+    });
     this.scene.setRoadsVisible(this.preferences.roads);
     this.scene.setLifeEffects(this.preferences.life);
     setMotionMode(this.preferences.look.motion);

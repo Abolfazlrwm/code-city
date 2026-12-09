@@ -108,6 +108,8 @@ export class Stage {
   private viewShift = 0;
   private lastTime = -1;
   private elapsed = 0;
+  private contextLost = false;
+  private readonly contextListeners = new Set<(available: boolean) => void>();
 
   constructor(container: HTMLElement, options: StageOptions = {}) {
     this.container = container;
@@ -124,6 +126,18 @@ export class Stage {
     this.renderer.shadowMap.type = PCFShadowMap;
     this.renderer.domElement.classList.add('stage-canvas');
     this.renderer.domElement.tabIndex = 0;
+    // Mobile GPUs can reclaim the context under memory pressure; three.js
+    // restores its own state, the stage pauses and tells the app.
+    this.renderer.domElement.addEventListener('webglcontextlost', () => {
+      this.contextLost = true;
+      for (const listener of this.contextListeners) listener(false);
+    });
+    this.renderer.domElement.addEventListener('webglcontextrestored', () => {
+      this.contextLost = false;
+      this.dirty = true;
+      this.resize();
+      for (const listener of this.contextListeners) listener(true);
+    });
     container.appendChild(this.renderer.domElement);
 
     this.scene = new Scene();
@@ -276,6 +290,14 @@ export class Stage {
   }
 
   /** Register a per-frame callback. Returns an unsubscribe function. */
+  /** Called with false when the WebGL context is lost and true once it is restored. */
+  onContextChange(listener: (available: boolean) => void): () => void {
+    this.contextListeners.add(listener);
+    return () => {
+      this.contextListeners.delete(listener);
+    };
+  }
+
   onFrame(callback: FrameCallback): () => void {
     this.frameCallbacks.add(callback);
     this.dirty = true;
@@ -383,6 +405,7 @@ export class Stage {
   }
 
   private tick(time: number): void {
+    if (this.contextLost) return;
     const deltaSeconds = this.lastTime < 0 ? 0 : Math.min(0.1, (time - this.lastTime) / 1000);
     this.lastTime = time;
     this.elapsed += deltaSeconds;

@@ -578,6 +578,9 @@ export const en = {
   'share.screenshotTitle': 'High-resolution screenshot',
   'share.screenshotAlt': 'A high-resolution view of {repo}',
   'card.compareTitle': 'CITY COMPARISON',
+  'webgl.lost.title': 'Graphics paused',
+  'webgl.lost.body':
+    'The browser reclaimed the 3D graphics context, which happens on phones when memory runs low. The city comes back on its own when the context is restored; reloading also works.',
 } as const;
 
 export type StringKey = keyof typeof en;
