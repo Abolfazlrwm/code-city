@@ -33,7 +33,12 @@ Code City is being built in public, phase by phase (see the [roadmap](#roadmap))
 - [x] Hover any building for path, size, lines and last change; click to fly to it and open it on
       GitHub; click a district to zoom into it
 - [x] Smooth on 10k+ files: instanced rendering, on-demand frames, grid picking, building cap
-- [ ] Dependency roads and glowing windows from commit activity
+- [x] Dependency roads: imports extracted with lightweight regexes (JS/TS, Python, C/C++, Go),
+      resolved to files (aliases, workspace packages, Python modules, go.mod) and drawn as bundled
+      light trails; select a building to highlight its own imports and importers
+- [x] Glowing windows: recently and frequently changed files are lit, forgotten files go dark
+- [x] Exact line counts for up to 600 files per city (downloaded from raw.githubusercontent.com,
+      which does not use API quota, and cached per blob SHA)
 - [ ] Time travel through the commit history
 - [ ] Weather from CI, fires on bug-fix hotspots, abandoned buildings and ruins
 - [ ] Compare mode, City card PNG and WebM export
@@ -70,7 +75,8 @@ Everything runs in the browser; there is no server.
 src/
   app/      application controller, scene controller, router, repository/activity loaders
   github/   REST client, tiered cache, typed errors, rate-limit parsing, response mappers
-  model/    file tree, city model (buildings, metrics, aggregation), languages, commit activity
+  analysis/ regex import extraction, import resolution, dependency graph
+  model/    file tree, city model (buildings, metrics, aggregation), languages, activity, glow
   layout/   squarified treemap and the nested city layout (districts, streets, lots)
   render/   Three.js stage, instanced city view, camera rig, grid-accelerated picking
   ui/       DOM helper and widgets (cards, tooltip, token dialog, quota pill, error messages)
@@ -82,8 +88,9 @@ Data flows one way: **GitHub → `RepoData` → `CityModel` → `CityLayout` →
 model decides what a building is (file or merged block, lines, footprint), the layout decides
 where it stands, and the view only draws. Design decisions are recorded in [`docs/`](docs/README.md):
 [rate limits and caching](docs/adr/0001-rate-limit-and-caching-strategy.md),
-[layout algorithm](docs/adr/0002-city-layout-algorithm.md) and
-[rendering strategy](docs/adr/0003-rendering-strategy.md).
+[layout algorithm](docs/adr/0002-city-layout-algorithm.md),
+[rendering strategy](docs/adr/0003-rendering-strategy.md) and
+[dependency roads](docs/adr/0004-dependency-roads.md).
 
 ## Performance notes
 
@@ -93,6 +100,9 @@ where it stands, and the view only draws. Design decisions are recorded in [`doc
 - Picking uses a ground-plane grid instead of testing every instance per pointer move.
 - More than 30,000 buildings (12,000 on touch devices) are capped by merging each folder's
   smallest files into a block.
+- Windows are procedural (a fragment shader), so they cost screen pixels rather than geometry, and
+  they fade to an average glow at a distance instead of shimmering.
+- All dependency roads are a single draw call; at most 12,000 are drawn.
 
 ## Limitations
 
@@ -102,6 +112,11 @@ where it stands, and the view only draws. Design decisions are recorded in [`doc
   token for 5,000 requests per hour.
 - GitHub truncates recursive trees for very large repositories (~100k entries); the app says so
   when it happens.
+- Commit activity is a sample: the last 100 commits are compared as a whole, and only the newest
+  few (plus some bug-fix commits) are inspected file by file — 6 + 3 anonymously, 20 + 15 with a
+  token. "Last change" is stated as a bound when a file was not in the sample.
+- Import extraction is regex-based: unusual syntax can hide an import (a missing road, never a
+  wrong one). Repositories with more than 600 eligible source files get roads for a sample.
 
 ## Roadmap
 
