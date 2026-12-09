@@ -2710,3 +2710,73 @@ a.button {
   transition-duration: 0.01ms !important;
   scroll-behavior: auto !important;
 }
+
+.share-dialog {
+  width: min(760px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+}
+.share-body {
+  gap: 14px;
+}
+.share-head .dialog-title {
+  margin: 0 0 4px;
+}
+.share-head .dialog-text {
+  margin: 0;
+}
+.share-figure {
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--ink);
+}
+.share-preview {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1200 / 630;
+}
+.share-dialog .action-row {
+  margin-top: 0;
+}
+.share-dialog .button {
+  gap: 7px;
+}
+.share-section {
+  display: grid;
+  gap: 8px;
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--rule);
+}
+.share-section h3,
+.share-section .dialog-text {
+  margin: 0;
+}
+.share-inline {
+  display: flex;
+  gap: 6px;
+}
+.share-field {
+  font: 0.8rem var(--mono);
+}
+.share-badge {
+  justify-self: start;
+  width: auto;
+  height: 28px;
+}
+.share-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.share-code {
+  width: 100%;
+  resize: vertical;
+  font: 0.78rem / 1.5 var(--mono);
+}
+@media (max-width: 560px) {
+  .share-inline {
+    flex-direction: column;
+  }
+}

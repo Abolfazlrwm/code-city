@@ -36,8 +36,6 @@ import { buildCityModel } from '../model/cityModel.ts';
 import type { HeightScale } from '../model/metrics.ts';
 import { HEIGHT_SCALES } from '../model/metrics.ts';
 import { buildTimeline, unionFiles } from '../model/timeline.ts';
-import { canvasToPng, drawCityCard, exportFileName } from '../export/cityCard.ts';
-import { browserVideoFormat, recordOrbit } from '../export/recorder.ts';
 import { buildingRows, fileUrl, historyUrl } from '../ui/buildingInfo.ts';
 import { CardDialog } from '../ui/cardDialog.ts';
 import { CompareCard } from '../ui/compareCard.ts';
@@ -57,6 +55,7 @@ import { StatusCard } from '../ui/statusCard.ts';
 import type { CameraBookmark } from '../render/cameraRig.ts';
 import { TourPanel } from '../ui/tourPanel.ts';
 import { InsightsPanel } from '../ui/insightsPanel.ts';
+import type { ShareDialog } from '../ui/shareDialog.ts';
 import type { SummaryAction } from '../ui/summaryCard.ts';
 import { SummaryCard } from '../ui/summaryCard.ts';
 import { TimeBar } from '../ui/timeBar.ts';
@@ -179,6 +178,8 @@ export class App {
   private readonly tokenDialog: TokenDialog;
   private readonly compareDialog = new CompareDialog();
   private readonly cardDialog = new CardDialog();
+  /** Created on first use, with its export modules. */
+  private shareDialog: ShareDialog | null = null;
   private readonly recordingBar = new RecordingBar();
   private readonly help = new ShortcutsDialog();
   private readonly settings = new SettingsDialog();
@@ -1719,9 +1720,9 @@ export class App {
       },
       {
         id: 'card',
-        label: t('card.button'),
+        label: t('share.button'),
         onClick: () => {
-          void this.exportCard();
+          void this.openShare();
         },
       },
       {
@@ -1740,6 +1741,8 @@ export class App {
     if (this.cities.length === 0 || this.recording) {
       return;
     }
+    const { browserVideoFormat, recordOrbit } = await import('../export/recorder.ts');
+    const { exportFileName } = await import('../export/cityCard.ts');
     const format = browserVideoFormat();
     if (!format) {
       this.showStatusError(() => {
@@ -1788,35 +1791,111 @@ export class App {
     }
   }
 
-  /** Render the shareable City card PNG and show it with Download/Copy buttons. */
-  private async exportCard(): Promise<void> {
-    if (this.cities.length === 0) {
-      return;
+  /** The share sheet: City Passport (or comparison card), link, README badge, exports. */
+  private async openShare(): Promise<void> {
+    if (this.cities.length === 0 || this.recording) return;
+    const cities = this.cities;
+    const [{ ShareDialog }, { drawPassport, passportData }, card, { badgeSvg }] = await Promise.all(
+      [
+        import('../ui/shareDialog.ts'),
+        import('../export/passport.ts'),
+        import('../export/cityCard.ts'),
+        import('../export/badge.ts'),
+      ],
+    );
+    if (cities !== this.cities) return;
+    const titles = cities.map((city) => city.data.info.fullName);
+    const repoTitle = titles.join(' vs ');
+    // A sharper picture than the screen for the card's photo.
+    const snapshot = this.scene.stage.captureFrame(1600);
+    const single = cities.length === 1 ? cities[0] : undefined;
+    const insights = single ? this.insightsOf(single) : null;
+    const url = this.shareUrl();
+    const canvas =
+      single && insights
+        ? drawPassport(
+            passportData({
+              repo: single.data.info.fullName,
+              owner: single.data.info.owner,
+              description: single.data.info.description,
+              insights,
+              ci: single.ci?.state ?? null,
+              surveyed: single.snapshotDate === null ? Date.now() : Date.parse(single.snapshotDate),
+              commit: single.data.head.sha,
+              url,
+            }),
+            snapshot,
+          )
+        : card.drawCompareCard({
+            snapshot,
+            cities: cities.map((city) => {
+              const stats = this.statsOf(city);
+              return {
+                title: city.data.info.fullName,
+                stars: city.data.info.stars,
+                stats,
+                awards: cityAwards(stats),
+              };
+            }),
+            url: url.replace(/^https?:\/\//, ''),
+          });
+    const image = await card.canvasToPng(canvas);
+    if (!this.shareDialog) {
+      this.shareDialog = new ShareDialog();
+      this.root.append(this.shareDialog.element);
     }
-    const cities = this.cities.map((city) => {
-      const stats = this.statsOf(city);
-      return {
-        title: city.data.info.fullName,
-        description: city.data.info.description,
-        stars: city.data.info.stars,
-        stats,
-        awards: cityAwards(stats),
-        ci: city.ci,
-      };
-    });
-    // Read the WebGL canvas right after a render, while its buffer is still valid.
-    this.scene.stage.renderNow();
-    const canvas = drawCityCard({
-      snapshot: this.scene.stage.renderer.domElement,
-      cities,
-      url: `${window.location.host}${window.location.pathname}`.replace(/\/$/, ''),
-    });
-    const titles = cities.map((city) => city.title);
+    this.shareDialog.open(
+      {
+        repoTitle,
+        image,
+        imageName: card.exportFileName(titles, 'png'),
+        imageAlt: t('share.passportAlt', { repo: repoTitle }),
+        url,
+        badge:
+          single && insights
+            ? {
+                svg: badgeSvg({
+                  repo: single.data.info.fullName,
+                  files: insights.totals.files,
+                  language: insights.languages[0]?.info.name ?? null,
+                }),
+                fileName: card.exportFileName(titles, 'svg'),
+                alt: t('share.badgeAlt', { repo: repoTitle }),
+              }
+            : null,
+      },
+      {
+        screenshot: () => {
+          void this.saveScreenshot();
+        },
+        video: () => {
+          void this.recordVideo();
+        },
+      },
+    );
+  }
+
+  /** The address of what is on screen, without the tour. */
+  private shareUrl(): string {
+    const route = parseRoute(window.location.hash);
+    const base = `${window.location.origin}${window.location.pathname}`;
+    const clean: Route =
+      route.kind === 'gallery' && route.repo ? { kind: 'gallery', repo: route.repo } : route;
+    return `${base}${formatRoute(clean)}`;
+  }
+
+  /** The current view at 4K (2.5K on phones), offered as a PNG. */
+  private async saveScreenshot(): Promise<void> {
+    if (this.cities.length === 0) return;
+    const { canvasToPng, exportFileName } = await import('../export/cityCard.ts');
+    const titles = this.cities.map((city) => city.data.info.fullName);
+    const canvas = this.scene.stage.captureFrame(compactLayout() ? 2560 : 3840);
     const blob = await canvasToPng(canvas);
     this.cardDialog.openImage(
       blob,
-      exportFileName(titles, 'png'),
-      t('card.alt', { repo: titles.join(' vs ') }),
+      exportFileName(titles, 'png').replace(/\.png$/, `-${String(canvas.width)}px.png`),
+      t('share.screenshotAlt', { repo: titles.join(' vs ') }),
+      t('share.screenshotTitle'),
     );
   }
 

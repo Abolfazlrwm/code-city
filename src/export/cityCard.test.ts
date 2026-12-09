@@ -14,14 +14,14 @@ describe('exportFileName', () => {
 describe('awardLines', () => {
   it('turns awards into labelled, localized lines', () => {
     const lines = awardLines([
-      { id: 'tallest', icon: '🏙️', subject: 'src/huge.ts', value: 4200 },
-      { id: 'ghost', icon: '👻', subject: '', value: 37 },
-      { id: 'crossroads', icon: '🚦', subject: 'src/util.ts', value: 98 },
+      { id: 'tallest', subject: 'src/huge.ts', value: 4200 },
+      { id: 'ghost', subject: '', value: 37 },
+      { id: 'crossroads', subject: 'src/util.ts', value: 98 },
     ]);
     expect(lines).toEqual([
-      { label: '🏙️ Tallest tower', value: 'src/huge.ts · 4,200 lines' },
-      { label: '👻 Ghost-town score', value: '37% of files untouched for a year' },
-      { label: '🚦 Busiest crossroads', value: 'src/util.ts · imported by 98 files' },
+      { label: 'Tallest tower', value: 'src/huge.ts · 4,200 lines' },
+      { label: 'Ghost-town score', value: '37% of files untouched for a year' },
+      { label: 'Busiest crossroads', value: 'src/util.ts · imported by 98 files' },
     ]);
   });
 });

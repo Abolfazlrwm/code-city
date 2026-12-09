@@ -67,8 +67,8 @@ export class CardDialog {
   }
 
   /** Show a PNG with Download and Copy. */
-  openImage(blob: Blob, fileName: string, alt: string): void {
-    this.prepare(blob, fileName, t('card.title'), t('card.download'));
+  openImage(blob: Blob, fileName: string, alt: string, title = t('card.title')): void {
+    this.prepare(blob, fileName, title, t('card.download'));
     this.image.src = this.url ?? '';
     this.image.alt = alt;
     this.image.hidden = false;

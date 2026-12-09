@@ -318,6 +318,34 @@ export class Stage {
     this.dirty = false;
   }
 
+  /**
+   * Render the current view once at a higher resolution (its long side
+   * `longSide` pixels, within the GPU's limits) and copy it to a 2D canvas.
+   * The live canvas returns to its own size right away.
+   */
+  captureFrame(longSide: number): HTMLCanvasElement {
+    const { width, height } = this;
+    const gl = this.renderer.getContext();
+    const limit = Math.min(
+      this.renderer.capabilities.maxTextureSize,
+      Number(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE)) || 4096,
+    );
+    const ratio = Math.min(longSide, limit) / Math.max(width, height);
+    const previous = this.renderer.getPixelRatio();
+    this.renderer.setPixelRatio(ratio);
+    this.renderer.setSize(width, height, false);
+    this.renderer.render(this.scene, this.camera);
+    const source = this.renderer.domElement;
+    const copy = document.createElement('canvas');
+    copy.width = source.width;
+    copy.height = source.height;
+    copy.getContext('2d')?.drawImage(source, 0, 0);
+    this.renderer.setPixelRatio(previous);
+    this.renderer.setSize(width, height, false);
+    this.dirty = true;
+    return copy;
+  }
+
   dispose(): void {
     this.renderer.setAnimationLoop(null);
     this.resizeObserver.disconnect();

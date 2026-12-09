@@ -122,7 +122,6 @@ export type AwardId =
 /** A playful superlative with the data behind it (labels are localized by the UI). */
 export interface Award {
   readonly id: AwardId;
-  readonly icon: string;
   /** What wins: a path, a folder or a number. */
   readonly subject: string;
   /** The number behind it. */
@@ -135,7 +134,6 @@ export function cityAwards(stats: CityStats): Award[] {
   if (stats.tallest) {
     awards.push({
       id: 'tallest',
-      icon: '🏙️',
       subject: stats.tallest.path,
       value: stats.tallest.lines,
     });
@@ -143,7 +141,6 @@ export function cityAwards(stats: CityStats): Award[] {
   if (stats.biggestDistrict) {
     awards.push({
       id: 'district',
-      icon: '🏘️',
       subject: stats.biggestDistrict.path === '' ? '/' : `${stats.biggestDistrict.path}/`,
       value: stats.biggestDistrict.files,
     });
@@ -151,7 +148,6 @@ export function cityAwards(stats: CityStats): Award[] {
   if (stats.ghostTownScore !== null) {
     awards.push({
       id: 'ghost',
-      icon: '👻',
       subject: '',
       value: Math.round(stats.ghostTownScore * 100),
     });
@@ -159,7 +155,6 @@ export function cityAwards(stats: CityStats): Award[] {
   if (stats.hottest && stats.hottest.fixes >= 2) {
     awards.push({
       id: 'fire',
-      icon: '🔥',
       subject: stats.hottest.path,
       value: stats.hottest.fixes,
     });
@@ -167,7 +162,6 @@ export function cityAwards(stats: CityStats): Award[] {
   if (stats.busiestCrossroads) {
     awards.push({
       id: 'crossroads',
-      icon: '🚦',
       subject: stats.busiestCrossroads.path,
       value: stats.busiestCrossroads.importers,
     });
@@ -175,7 +169,6 @@ export function cityAwards(stats: CityStats): Award[] {
   if (stats.liveliest && stats.liveliest.commits > 1) {
     awards.push({
       id: 'lively',
-      icon: '🏗️',
       subject: stats.liveliest.path,
       value: stats.liveliest.commits,
     });
@@ -183,7 +176,6 @@ export function cityAwards(stats: CityStats): Award[] {
   if (stats.languages >= 3) {
     awards.push({
       id: 'polyglot',
-      icon: '🌐',
       subject: stats.topLanguage ?? '',
       value: stats.languages,
     });
