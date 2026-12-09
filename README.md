@@ -2,13 +2,15 @@
 
 > Type a public GitHub repository and walk through it as an interactive 3D city.
 
-![Code City demo](assets/demo.gif)
+[![Code City: the repository atlas in Persian](assets/atlas-preview.webp)](https://abolfazlrwm.github.io/code-city/)
 
-<!-- The demo GIF (assets/demo.gif) is recorded separately and will be added soon. -->
+<!-- Reserved animated demo slot. Uncomment when assets/demo.gif is supplied:
+![Code City demo](assets/demo.gif)
+-->
 
 **[Live demo](https://abolfazlrwm.github.io/code-city/)** ·
 **[Gallery (no API requests)](https://abolfazlrwm.github.io/code-city/#/gallery)** ·
-**[Try Express](https://abolfazlrwm.github.io/code-city/#/gallery/expressjs/express)** ·
+**[Take the Express tour](https://abolfazlrwm.github.io/code-city/#/gallery/expressjs/express/tour)** ·
 [Releases](https://github.com/Abolfazlrwm/code-city/releases)
 
 **شهر کد:** نام یک مخزن عمومی گیت‌هاب را وارد کنید یا یکی از شهرهای آمادهٔ گالری را باز کنید.
@@ -26,7 +28,14 @@ GitHub REST API.
 
 ## Features
 
-Available in **v1.0**:
+Available in **v1.1**:
+
+- [x] Repository atlas: preview the six frozen cities with genuine render plates or filter the
+      collection by name and language. Each captured view is identified by its source commit.
+- [x] Guided landmark tours: visit a city's leading towers, import hubs, fix hotspots and busiest
+      district. Each stop explains its evidence; a file with multiple awards gets one stop.
+      The camera tests sight lines before flying in. Step manually or choose autoplay, then exit
+      to the camera view you started from.
 
 - [x] Paste `owner/name`, any github.com URL (deep links are fine) or an SSH remote
 - [x] Repository summary: file count, Linguist-colored language breakdown, stars
@@ -98,22 +107,38 @@ npm run snapshot -- expressjs/express pallets/flask
 npm run snapshot                          # only rebuild public/gallery/index.json
 ```
 
+### Capturing atlas plates
+
+With `npm run dev` running locally, use `npm run atlas:plates` in a second terminal. The
+maintainer tool uses an installed Chrome (or set `ATLAS_CHANNEL=msedge` for Edge) through
+Playwright. It blocks GitHub requests, checks each snapshot's head SHA, and captures the
+current geometry, activity and CI light in reduced-motion mode, with roads hidden so the
+architecture is legible. It packs up to six views into one WebP; new or refreshed entries
+use their computed skyline until a matching plate is captured. There is no Playwright code
+in the deployed app and no browser download needed to build it.
+
 ## Controls
 
 Drag to orbit, scroll or pinch to zoom. Hover a building to read its path and last known change;
 click/tap to focus. On a phone, **Details** opens the sheet without leaving the map. **Find a file**
 provides a searchable keyboard alternative to picking buildings with a pointer.
 
-| Keys                         | Action                                                              |
-| ---------------------------- | ------------------------------------------------------------------- |
-| `/` · `F` · `G`              | Focus the repository input · find a file · open/close the gallery   |
-| Arrow keys · `+` / `-` · `R` | Orbit/tilt · zoom · reset to the overview                           |
-| `T` · `Space` · `[` / `]`    | Enter/leave time travel · play/pause · step between sampled commits |
-| `D` · `W` · `H`              | Toggle roads · toggle weather/fire effects · cycle height scale     |
-| `L` · `?` · `Esc`            | Switch language · list shortcuts · close/deselect                   |
+Choose **Guided tour** (or **تور راهنما**). A numbered pin identifies each stop. **Previous** /
+**Next** work without autoplay; dragging the camera pauses autoplay, as does leaving the tab.
+A gallery tour can be shared directly as `#/gallery/owner/repo/tour` and costs no API quota.
+For a live city, wait until its activity and analysis have finished before starting the tour.
+
+| Keys                         | Action                                                            |
+| ---------------------------- | ----------------------------------------------------------------- |
+| `/` · `F` · `G`              | Focus the repository input · find a file · open/close the gallery |
+| Arrow keys · `+` / `-` · `R` | Orbit/tilt · zoom · reset to the overview                         |
+| `T` · `J`                    | Enter/leave time travel · enter/leave the landmark tour           |
+| `Space` · `[` / `]`          | Play/pause · step through history or between tour stops           |
+| `D` · `W` · `H`              | Toggle roads · toggle weather/fire effects · cycle height scale   |
+| `L` · `?` · `Esc`            | Switch language · list shortcuts · close/deselect                 |
 
 Letter shortcuts leave text entry alone; buttons, sliders and dialogs keep their native keys.
-With reduced motion enabled, the home skyline is still and history starts paused.
+Reduced motion skips camera flights and starts history paused. Tours start in manual mode for everyone.
 
 ## Record the demo GIF
 
@@ -133,8 +158,9 @@ With reduced motion enabled, the home skyline is still and history starts paused
    ffmpeg -i .artifacts/demo.webm -filter_complex "[0:v]fps=12,scale=720:-1:flags=lanczos,split[a][b];[a]palettegen[p];[b][p]paletteuse" -loop 0 assets/demo.gif
    ```
 
-4. Open `assets/demo.gif` to check it, then commit that file when ready. The README already
-   references it. The recording stays in the ignored `.artifacts` folder.
+4. Open `assets/demo.gif` to check it. Uncomment the reserved animated-demo line at the top of
+   this README and commit the GIF and README when ready. Until then the atlas poster is shown
+   instead of a broken image. The recording stays in the ignored `.artifacts` folder.
 
 ## Architecture
 
@@ -226,6 +252,7 @@ where it stands, and the view only draws. Design decisions are recorded in [`doc
 | v0.3.0  | Sampled time travel                                                             |
 | v0.4.0  | City life, twin cities, City card and video export                              |
 | v1.0.0  | Static gallery, English/Persian, keyboard and mobile controls, performance pass |
+| v1.1.0  | Repository atlas, real captured plates and evidence-backed guided tours         |
 
 Possible next steps: additional import resolvers and more gallery snapshots. Private-repository
 support and a hosted token proxy are deliberately out of scope.
