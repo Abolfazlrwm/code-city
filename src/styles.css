@@ -594,6 +594,47 @@ a:focus-visible {
   box-shadow: var(--shadow);
 }
 
+.recording-bar {
+  position: absolute;
+  inset-block-start: 64px;
+  inset-inline-start: 50%;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px 6px 14px;
+  border: 1px solid rgb(255 123 114 / 45%);
+  border-radius: 999px;
+  background: var(--panel-solid);
+  box-shadow: var(--shadow);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  transform: translateX(-50%);
+}
+
+[dir='rtl'] .recording-bar {
+  transform: translateX(50%);
+}
+
+.rec-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--danger);
+  animation: pulse 1s ease-in-out infinite alternate;
+}
+
+@keyframes pulse {
+  to {
+    opacity: 0.35;
+  }
+}
+
+.rec-progress {
+  width: 120px;
+  accent-color: var(--danger);
+}
+
 /* ---------- Compare ---------- */
 
 .compare-table {

@@ -21,6 +21,7 @@ import { buildCityModel, DEFAULT_MAX_BUILDINGS } from '../model/cityModel.ts';
 import type { HeightScale } from '../model/metrics.ts';
 import { buildTimeline, unionFiles } from '../model/timeline.ts';
 import { canvasToPng, drawCityCard, exportFileName } from '../export/cityCard.ts';
+import { browserVideoFormat, recordOrbit } from '../export/recorder.ts';
 import { buildingRows, fileUrl, historyUrl } from '../ui/buildingInfo.ts';
 import { CardDialog } from '../ui/cardDialog.ts';
 import { CompareCard } from '../ui/compareCard.ts';
@@ -30,6 +31,7 @@ import { h } from '../ui/dom.ts';
 import type { ErrorContext } from '../ui/errorMessages.ts';
 import { describeError, InvalidInputError } from '../ui/errorMessages.ts';
 import { RateIndicator } from '../ui/rateIndicator.ts';
+import { RecordingBar } from '../ui/recordingBar.ts';
 import { SelectionCard } from '../ui/selectionCard.ts';
 import { StatusCard } from '../ui/statusCard.ts';
 import { SummaryCard } from '../ui/summaryCard.ts';
@@ -121,6 +123,8 @@ export class App {
   private readonly tokenDialog: TokenDialog;
   private readonly compareDialog = new CompareDialog();
   private readonly cardDialog = new CardDialog();
+  private readonly recordingBar = new RecordingBar();
+  private recording: AbortController | null = null;
   private readonly input: HTMLInputElement;
   private readonly preferences = loadPreferences();
   private readonly timeBar: TimeBar;
@@ -238,6 +242,7 @@ export class App {
         this.selection.element,
       ),
       this.timeBar.element,
+      this.recordingBar.element,
       this.tokenDialog.element,
       this.compareDialog.element,
       this.cardDialog.element,
@@ -678,7 +683,7 @@ export class App {
   }
 
   /** Actions shared by the summary and compare cards. */
-  private exportActions(): { id: string; label: string; onClick: () => void }[] {
+  private exportActions(): { id: string; label: string; title?: string; onClick: () => void }[] {
     return [
       {
         id: 'card',
@@ -687,7 +692,63 @@ export class App {
           void this.exportCard();
         },
       },
+      {
+        id: 'video',
+        label: t('video.button'),
+        title: t('video.hint'),
+        onClick: () => {
+          void this.recordVideo();
+        },
+      },
     ];
+  }
+
+  /** Record one turn around the city (WebM where supported) and offer it for download. */
+  private async recordVideo(): Promise<void> {
+    if (this.cities.length === 0 || this.recording) {
+      return;
+    }
+    const format = browserVideoFormat();
+    if (!format) {
+      this.status.showError({
+        kind: 'video',
+        title: t('video.unsupported.title'),
+        body: t('video.unsupported.body'),
+        hints: [],
+      });
+      return;
+    }
+    const seconds = 10;
+    const controller = new AbortController();
+    this.recording = controller;
+    this.selection.hide();
+    this.recordingBar.show(() => {
+      controller.abort();
+    });
+    try {
+      const blob = await recordOrbit(this.scene.stage, format, {
+        seconds,
+        fps: 30,
+        signal: controller.signal,
+        onProgress: (fraction) => {
+          this.recordingBar.update(fraction, seconds);
+        },
+      });
+      const titles = this.cities.map((city) => city.data.info.fullName);
+      this.cardDialog.openVideo(blob, exportFileName(titles, format.extension), format.extension);
+    } catch (error) {
+      this.status.showError({
+        kind: 'video',
+        title: t('video.unsupported.title'),
+        body: t('video.failed', {
+          message: error instanceof Error ? error.message : String(error),
+        }),
+        hints: [],
+      });
+    } finally {
+      this.recording = null;
+      this.recordingBar.hide();
+    }
   }
 
   /** Render the shareable City card PNG and show it with Download/Copy buttons. */
@@ -715,7 +776,7 @@ export class App {
     });
     const titles = cities.map((city) => city.title);
     const blob = await canvasToPng(canvas);
-    this.cardDialog.open(
+    this.cardDialog.openImage(
       blob,
       exportFileName(titles, 'png'),
       t('card.alt', { repo: titles.join(' vs ') }),

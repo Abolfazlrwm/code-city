@@ -1,10 +1,12 @@
 import { t } from '../i18n/i18n.ts';
 import { h } from './dom.ts';
 
-/** Preview of a generated image with Download and (where supported) Copy buttons. */
+/** Preview of a generated image or video with Download and (for images) Copy buttons. */
 export class CardDialog {
   readonly element: HTMLDialogElement;
+  private readonly title: HTMLElement;
   private readonly image: HTMLImageElement;
+  private readonly video: HTMLVideoElement;
   private readonly download: HTMLAnchorElement;
   private readonly copyButton: HTMLButtonElement;
   private readonly status: HTMLElement;
@@ -12,12 +14,13 @@ export class CardDialog {
   private url: string | null = null;
 
   constructor() {
+    this.title = h('h2', { class: 'dialog-title', id: 'card-title' });
     this.image = h('img', { class: 'card-preview', attrs: { alt: '' } });
-    this.download = h('a', {
-      class: 'button primary',
-      text: t('card.download'),
-      attrs: { href: '#' },
+    this.video = h('video', {
+      class: 'card-preview',
+      attrs: { controls: true, loop: true, muted: true, playsinline: true },
     });
+    this.download = h('a', { class: 'button primary', attrs: { href: '#' } });
     this.status = h('p', { class: 'dialog-status', attrs: { role: 'status' } });
     this.copyButton = h('button', {
       class: 'button',
@@ -29,15 +32,15 @@ export class CardDialog {
         },
       },
     });
-    this.copyButton.hidden = typeof ClipboardItem === 'undefined';
     this.element = h(
       'dialog',
       { class: 'dialog card-dialog', attrs: { 'aria-labelledby': 'card-title' } },
       h(
         'div',
         { class: 'dialog-body' },
-        h('h2', { class: 'dialog-title', id: 'card-title', text: t('card.title') }),
+        this.title,
         this.image,
+        this.video,
         this.status,
         h(
           'div',
@@ -58,20 +61,47 @@ export class CardDialog {
       ),
     );
     this.element.addEventListener('close', () => {
+      this.video.pause();
       this.release();
     });
   }
 
-  open(blob: Blob, fileName: string, alt: string): void {
+  /** Show a PNG with Download and Copy. */
+  openImage(blob: Blob, fileName: string, alt: string): void {
+    this.prepare(blob, fileName, t('card.title'), t('card.download'));
+    this.image.src = this.url ?? '';
+    this.image.alt = alt;
+    this.image.hidden = false;
+    this.video.hidden = true;
+    this.copyButton.hidden = typeof ClipboardItem === 'undefined';
+    this.element.showModal();
+  }
+
+  /** Show a recorded video with Download. */
+  openVideo(blob: Blob, fileName: string, extension: string): void {
+    this.prepare(
+      blob,
+      fileName,
+      t('video.title'),
+      t('video.download', { format: extension.toUpperCase() }),
+    );
+    this.video.src = this.url ?? '';
+    this.video.hidden = false;
+    this.image.hidden = true;
+    this.copyButton.hidden = true;
+    this.element.showModal();
+    void this.video.play().catch(() => undefined);
+  }
+
+  private prepare(blob: Blob, fileName: string, title: string, downloadLabel: string): void {
     this.release();
     this.blob = blob;
     this.url = URL.createObjectURL(blob);
-    this.image.src = this.url;
-    this.image.alt = alt;
+    this.title.textContent = title;
+    this.download.textContent = downloadLabel;
     this.download.href = this.url;
     this.download.download = fileName;
     this.status.textContent = '';
-    this.element.showModal();
   }
 
   private async copy(): Promise<void> {

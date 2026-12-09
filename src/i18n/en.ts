@@ -177,6 +177,16 @@ export const en = {
   'card.copy': 'Copy image',
   'card.copied': 'Copied to the clipboard',
   'card.copyFailed': 'Copying is not allowed here — use Download instead.',
+  'video.button': '🎬 Record video',
+  'video.hint': 'Record one full turn around the city as a video file',
+  'video.title': 'Your city video',
+  'video.download': 'Download {format}',
+  'video.recording': 'Recording {elapsed}s / {total}s',
+  'video.stop': 'Stop',
+  'video.unsupported.title': 'Video recording is not available',
+  'video.unsupported.body':
+    'This browser cannot record the canvas (MediaRecorder with WebM or MP4). Try a recent Chrome, Edge or Firefox, or use the City card instead.',
+  'video.failed': 'The recording failed: {message}',
 
   'ci.loading': 'Checking CI…',
   'ci.passing': '☀️ CI passing — sunny skies',
