@@ -1,0 +1,66 @@
+:root {
+  color-scheme: dark;
+  --bg: #0b1020;
+  --panel: rgb(17 24 45 / 88%);
+  --panel-border: rgb(255 255 255 / 10%);
+  --text: #e8ecf7;
+  --muted: #9aa6c3;
+  --accent: #ffd27a;
+  --danger: #ff7b72;
+  --radius: 10px;
+  --font:
+    system-ui, -apple-system, 'Segoe UI', Roboto, Tahoma, 'Vazirmatn', 'Noto Sans Arabic',
+    sans-serif;
+
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--text);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+#app {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.topbar {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  pointer-events: none;
+}
+
+.topbar > * {
+  pointer-events: auto;
+}
+
+.brand {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.brand-fa {
+  margin-inline-start: 6px;
+  color: var(--accent);
+  font-weight: 600;
+}
