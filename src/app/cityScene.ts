@@ -229,8 +229,14 @@ export class CityScene {
       unchangedSince: this.age.abandoned.has(building.path) ? this.age.probeDate : null,
       ruin: ruin
         ? {
-            deletedAt: removed?.date ?? null,
-            deletedAfter: this.age.deleted.has(building.path) ? this.age.probeDate : null,
+            deletedAt: removed?.exact === true ? removed.date : null,
+            // A lower bound: the later of "not seen deleted before the window" and the probe.
+            deletedAfter:
+              removed && !removed.exact
+                ? removed.date
+                : this.age.deleted.has(building.path)
+                  ? this.age.probeDate
+                  : null,
           }
         : null,
     };

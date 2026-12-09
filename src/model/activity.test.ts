@@ -83,6 +83,7 @@ describe('computeActivity', () => {
       {
         path: 'old.txt',
         date: Date.parse('2026-12-02T10:00:00Z'),
+        exact: true,
         message: 'feat: grow a and delete old',
       },
     ]);
@@ -92,6 +93,13 @@ describe('computeActivity', () => {
   it('counts sampled fix commits', () => {
     expect(activity.sampledCommits).toBe(2);
     expect(activity.fixCommitsSampled).toBe(1);
+  });
+
+  it('treats deletions seen only in the window comparison as a lower bound', () => {
+    const windowOnly = computeActivity(commits, [], comparison);
+    expect(windowOnly.removed).toEqual([
+      { path: 'old.txt', date: Date.parse('2026-11-01T10:00:00Z'), exact: false, message: null },
+    ]);
   });
 
   it('works without a comparison', () => {

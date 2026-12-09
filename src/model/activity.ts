@@ -18,8 +18,10 @@ export interface FileActivity {
 
 export interface RemovedFile {
   readonly path: string;
-  /** When it was deleted (epoch ms; a lower bound when only the window is known). */
+  /** When it was deleted (epoch ms); only a lower bound unless `exact`. */
   readonly date: number;
+  /** True when a sampled commit shows the deletion itself. */
+  readonly exact: boolean;
   readonly message: string | null;
 }
 
@@ -90,7 +92,12 @@ export function computeActivity(
   if (comparison && windowStart !== null) {
     for (const change of comparison.files) {
       if (change.status === 'removed') {
-        removed.set(change.path, { path: change.path, date: windowStart, message: null });
+        removed.set(change.path, {
+          path: change.path,
+          date: windowStart,
+          exact: false,
+          message: null,
+        });
         continue;
       }
       const activity = get(change.path);
@@ -113,8 +120,13 @@ export function computeActivity(
     for (const change of detail.files) {
       if (change.status === 'removed') {
         const known = removed.get(change.path);
-        if (time !== null && (known?.message ?? null) === null) {
-          removed.set(change.path, { path: change.path, date: time, message: detail.message });
+        if (time !== null && known?.exact !== true) {
+          removed.set(change.path, {
+            path: change.path,
+            date: time,
+            exact: true,
+            message: detail.message,
+          });
         }
         continue;
       }
