@@ -2,6 +2,11 @@ import { Fog, MathUtils, Spherical, Vector3 } from 'three';
 import type { Box3Like } from './cityView.ts';
 import type { Stage } from './stage.ts';
 
+export interface CameraBookmark {
+  readonly position: Vector3;
+  readonly target: Vector3;
+}
+
 interface Flight {
   readonly fromPosition: Vector3;
   readonly toPosition: Vector3;
@@ -33,6 +38,17 @@ export class CameraRig {
     media.addEventListener('change', () => {
       this.reducedMotion = media.matches;
     });
+  }
+
+  bookmark(): CameraBookmark {
+    return {
+      position: this.stage.camera.position.clone(),
+      target: this.stage.controls.target.clone(),
+    };
+  }
+
+  returnTo(bookmark: CameraBookmark): void {
+    this.flyTo(bookmark.position, bookmark.target, 0.85);
   }
 
   get isFlying(): boolean {

@@ -320,6 +320,42 @@ export class CityScene {
     this.stage.requestRender();
   }
 
+  /** Tour flights suppress the ordinary file panel. All hit boxes are local
+   * to their city, so apply its world offset in a twin-city comparison. */
+  visitLandmark(instance: CityInstance, target: 'building' | 'district', path: string): void {
+    const building = target === 'building' ? instance.model.buildingByPath.get(path) : undefined;
+    this.pointer = null;
+    this.tooltip.hide();
+    for (const city of this.cities) {
+      city.view.setHovered(null);
+      city.setSelected(city === instance && building ? building.id : null);
+    }
+    if (building) {
+      const box = instance.view.buildingBox(building.id);
+      if (box)
+        this.rig.focus({
+          ...box,
+          minX: box.minX + instance.offsetX,
+          maxX: box.maxX + instance.offsetX,
+        });
+    } else {
+      const index = instance.layout.districts.findIndex((d) => d.path === path);
+      const d = instance.layout.districts[index];
+      if (d) {
+        instance.view.markDistrict(index);
+        this.rig.focus({
+          minX: d.x + instance.offsetX,
+          maxX: d.x + d.w + instance.offsetX,
+          minY: d.baseY,
+          maxY: d.topY + Math.min(d.w, d.d) * 0.26,
+          minZ: d.z,
+          maxZ: d.z + d.d,
+        });
+      }
+    }
+    this.stage.requestRender();
+  }
+
   /** Fly back to the overview of all cities. */
   resetCamera(): void {
     if (this.cities.length > 0) {

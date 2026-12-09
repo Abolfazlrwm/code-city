@@ -290,6 +290,19 @@ export class CityView {
     this.placeOutline(this.selectOutline, this.selected, 0.3);
   }
 
+  /** Use the existing selection outline to trace a tour district's platform. */
+  markDistrict(index: number): void {
+    const district = this.layout.districts[index];
+    if (!district) return;
+    this.selectOutline.visible = true;
+    this.selectOutline.position.set(
+      district.x + district.w / 2,
+      district.topY + 0.06,
+      district.z + district.d / 2,
+    );
+    this.selectOutline.scale.set(district.w, 0.18, district.d);
+  }
+
   dispose(): void {
     this.buildingMesh.geometry.dispose();
     this.buildingMesh.material.dispose();
