@@ -15,11 +15,22 @@ export interface ActivityContext {
   /** Oldest commit time covered by the activity window. */
   readonly windowStart: number | null;
   readonly now: number;
+  /** Set when the file is identical to the year-old probe (the probe's date). */
+  readonly unchangedSince?: number | null;
+  /** Set when the building is drawn as a ruin. */
+  readonly ruin?: {
+    readonly deletedAt: number | null;
+    readonly deletedAfter: number | null;
+  } | null;
 }
 
 /** Human-readable "last change" for a file, honest about what is known. */
 export function lastChangeText(context: ActivityContext): string {
   const { activity, windowStart, now } = context;
+  const unchangedSince = context.unchangedSince ?? null;
+  if (unchangedSince !== null) {
+    return t('info.lastChange.yearPlus', { date: formatDate(unchangedSince) });
+  }
   const lastChange = activity?.lastChange ?? null;
   if (lastChange !== null) {
     return `${formatDate(lastChange)} (${formatRelativeTime(lastChange, now)})`;
@@ -36,6 +47,31 @@ export function lastChangeText(context: ActivityContext): string {
 
 export function buildingRows(building: Building, context: ActivityContext): InfoRow[] {
   const rows: InfoRow[] = [];
+  const ruin = context.ruin ?? null;
+  if (ruin) {
+    rows.push({ label: t('info.status'), value: t('info.ruin') });
+    if (ruin.deletedAt !== null) {
+      rows.push({ label: t('info.deleted'), value: formatDate(ruin.deletedAt) });
+    } else if (ruin.deletedAfter !== null) {
+      rows.push({
+        label: t('info.deleted'),
+        value: t('info.deletedAfter', { date: formatDate(ruin.deletedAfter) }),
+      });
+    }
+    rows.push({ label: t('info.language'), value: building.language.name });
+    rows.push({ label: t('info.size'), value: formatBytes(building.size, getLocale()) });
+    return rows;
+  }
+  const unchangedSince = context.unchangedSince ?? null;
+  const fixes = context.activity?.fixes ?? 0;
+  if (unchangedSince !== null) {
+    rows.push({
+      label: t('info.status'),
+      value: t('info.abandoned', { date: formatDate(unchangedSince) }),
+    });
+  } else if (fixes >= 2) {
+    rows.push({ label: t('info.status'), value: t('info.onFire', { count: fixes }) });
+  }
   if (building.fileCount > 1) {
     rows.push({ label: t('info.block'), value: tn('summary.files', building.fileCount) });
   }

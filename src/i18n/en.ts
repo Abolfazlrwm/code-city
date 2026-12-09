@@ -135,6 +135,25 @@ export const en = {
   'time.tooShort': 'This repository has too little history to replay.',
   'time.partial': 'Some moments of history could not be loaded; the replay skips them.',
   'time.ready': 'History: {count} moments from {from} to {to}',
+
+  'ci.loading': 'Checking CI…',
+  'ci.passing': '☀️ CI passing — sunny skies',
+  'ci.failing': '⛈️ CI failing — a storm over the city',
+  'ci.running': '☁️ CI running — clouds gathering',
+  'ci.none': '🌙 No CI found — a clear night',
+  'ci.failingChecks': 'Failing: {names}',
+  'ci.open': 'Open CI run ↗',
+  'life.toggle': 'Weather & fire',
+  'life.legend':
+    'Weather follows the latest CI run. Fires burn on files touched by repeated bug-fix commits; cracked, dusty buildings have not changed for over a year; rubble marks deleted files.',
+  'age.summary': '{abandoned} abandoned buildings · {ruins} ruins of deleted files · {fires} fires',
+  'info.status': 'Status',
+  'info.abandoned': 'Abandoned — unchanged since {date}',
+  'info.ruin': 'Ruin — this file was deleted',
+  'info.deleted': 'Deleted',
+  'info.deletedAfter': 'after {date}',
+  'info.onFire': 'On fire — {count} sampled bug-fix commits',
+  'info.lastChange.yearPlus': 'over a year ago (unchanged since {date})',
 } as const;
 
 export type StringKey = keyof typeof en;
