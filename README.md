@@ -41,7 +41,10 @@ Code City is being built in public, phase by phase (see the [roadmap](#roadmap))
       which does not use API quota, and cached per blob SHA)
 - [x] Time travel: replay the city from its first commit — buildings rise, grow and sink as
       files are created, change and get deleted; play/pause, 0.5×–4× speed and a history slider
-- [ ] Weather from CI, fires on bug-fix hotspots, abandoned buildings and ruins
+- [x] City life: the weather follows the latest CI run (sunny = passing, storm with rain and
+      lightning = failing, clouds = running, starry night = no CI); fires burn on files touched by
+      repeated bug-fix commits; buildings unchanged for over a year look abandoned and cracked;
+      deleted files leave ruins
 - [ ] Compare mode, City card PNG and WebM export
 - [ ] Gallery of precomputed famous repositories
 - [ ] Persian + English UI, mobile layout, keyboard shortcuts
@@ -102,16 +105,19 @@ where it stands, and the view only draws. Design decisions are recorded in [`doc
 - Picking uses a ground-plane grid instead of testing every instance per pointer move.
 - More than 30,000 buildings (12,000 on touch devices) are capped by merging each folder's
   smallest files into a block.
-- Windows are procedural (a fragment shader), so they cost screen pixels rather than geometry, and
-  they fade to an average glow at a distance instead of shimmering.
+- Windows, cracks and burning floors are procedural (a fragment shader), so they cost screen pixels
+  rather than geometry, and they fade to an average at a distance instead of shimmering.
+- Rain, flames and stars animate on the GPU; the render loop only runs continuously while
+  something moves (storm, clouds, fire) and everything is frozen for `prefers-reduced-motion`.
 - All dependency roads are a single draw call; at most 12,000 are drawn.
 
 ## Limitations
 
 - Only **public** repositories are supported.
 - Anonymous GitHub API access is limited to **60 requests per hour per IP address** (shared with
-  everything else on that IP). A cold load costs 4 requests; cached repositories cost none. Add a
-  token for 5,000 requests per hour.
+  everything else on that IP). A cold city costs about 6 requests to appear and up to ~13 more for
+  activity and CI in the background; cached repositories cost little or nothing. Add a token for
+  5,000 requests per hour.
 - GitHub truncates recursive trees for very large repositories (~100k entries); the app says so
   when it happens.
 - Commit activity is a sample: the last 100 commits are compared as a whole, and only the newest
@@ -121,6 +127,10 @@ where it stands, and the view only draws. Design decisions are recorded in [`doc
   wrong one). Repositories with more than 600 eligible source files get roads for a sample.
 - Time travel samples 8 moments of history anonymously (24 with a token) and interpolates in
   between, so short-lived files that came and went between two samples never appear.
+- City life is approximate by design: "abandoned" means identical to the tree from the first day
+  of the month a year ago; ruins cover files deleted since then (or during time travel); fires
+  need two sampled bug-fix commits ("fix"/"bug" in the message); the weather reflects the head
+  commit's checks, falling back to the latest workflow runs on the branch.
 
 ## Roadmap
 
