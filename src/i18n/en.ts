@@ -314,6 +314,27 @@ export const en = {
   'atlas.snapshot': 'Snapshot',
   'atlas.live': 'Live repository',
   'atlas.methods': 'Analysis notes',
+
+  'tour.button': 'Guided tour',
+  'tour.hint': 'Visit the landmarks found in this city’s data',
+  'tour.stop': 'Stop {current} / {total}',
+  'tour.tower': 'This is the longest non-generated text file in the model: {count} measured lines.',
+  'tour.estimate':
+    'This tower leads the non-generated text files by estimated length: about {count} lines.',
+  'tour.crossroads': 'The dependency graph shows {count} files importing this one.',
+  'tour.hotspot': 'This file was touched by {count} sampled bug-fix commits.',
+  'tour.active': 'It appears in {count} of the sampled commits.',
+  'tour.district':
+    'This district contains {count} represented files directly inside it, more than any other district or tied for first.',
+  'tour.previous': 'Previous stop',
+  'tour.next': 'Next stop',
+  'tour.auto': 'Autoplay',
+  'tour.pause': 'Pause tour',
+  'tour.exit': 'Exit tour',
+  'tour.keys': 'Start or close the landmark tour',
+  'tour.keysNav': 'Step through history or tour stops',
+  'tour.keysPlay': 'Play or pause history or the tour',
+  'tour.openSample': 'Tour this snapshot',
 } as const;
 
 export type StringKey = keyof typeof en;
