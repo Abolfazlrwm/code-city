@@ -1,5 +1,5 @@
 import type { StringKey } from '../i18n/en.ts';
-import { formatNumber, t, textDirection } from '../i18n/i18n.ts';
+import { formatNumber, isolate, joinList, t, textDirection } from '../i18n/i18n.ts';
 import type { Award, AwardId, CityStats } from '../model/awards.ts';
 import type { CiStatus } from '../model/ci.ts';
 
@@ -126,13 +126,13 @@ function drawCover(
 }
 
 function statLine(city: CardCity): string {
-  return [
+  return joinList([
     t('card.files', { count: city.stats.files }),
     t('card.lines', {
       count: formatNumber(city.stats.lines, { notation: 'compact', maximumFractionDigits: 1 }),
     }),
     `⭐ ${formatNumber(city.stars, { notation: 'compact', maximumFractionDigits: 1 })}`,
-  ].join('  ·  ');
+  ]);
 }
 
 /** Paint the shareable City card (1200×630) for one city or a comparison of two. */
@@ -209,15 +209,16 @@ function drawSingle(context: CanvasRenderingContext2D, options: CardOptions): vo
   y += 54;
   context.fillStyle = '#e8ecf7';
   context.font = `800 40px ${FONT}`;
+  // Names and descriptions keep their own direction inside a Persian card.
   for (const line of wrap(context, city.title, width, 2)) {
-    context.fillText(line, left, y);
+    context.fillText(isolate(line), left, y);
     y += 46;
   }
   if (city.description) {
     context.fillStyle = 'rgba(232, 236, 247, 0.7)';
     context.font = `400 18px ${FONT}`;
     for (const line of wrap(context, city.description, width, 2)) {
-      context.fillText(line, left, y);
+      context.fillText(isolate(line), left, y);
       y += 26;
     }
   }
@@ -267,7 +268,7 @@ function drawCompare(context: CanvasRenderingContext2D, options: CardOptions): v
     context.textAlign = align;
     context.fillStyle = '#e8ecf7';
     context.font = `800 30px ${FONT}`;
-    context.fillText(ellipsize(context, city.title, columnWidth), left, y);
+    context.fillText(isolate(ellipsize(context, city.title, columnWidth)), left, y);
     y += 30;
     context.font = `600 16px ${FONT}`;
     context.fillStyle = 'rgba(232, 236, 247, 0.85)';
