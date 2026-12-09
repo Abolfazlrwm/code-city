@@ -141,6 +141,12 @@ function routeKey(route: Route): string {
   }
 }
 
+/** When the data on show was taken: a snapshot's date, or when a live city was loaded. */
+function dataDate(city: LoadedCity): number {
+  const snapshot = city.snapshotDate === null ? Number.NaN : Date.parse(city.snapshotDate);
+  return Number.isFinite(snapshot) ? snapshot : city.loadedAt;
+}
+
 /** A line of the summary notes, re-evaluated when the language changes. */
 type Note = () => string;
 
@@ -579,12 +585,7 @@ export class App {
       target: () => {
         const city = this.insightsCity();
         if (!city?.instance) return null;
-        const snapshot = city.snapshotDate === null ? Number.NaN : Date.parse(city.snapshotDate);
-        return {
-          repo: city.data.info.fullName,
-          date: Number.isFinite(snapshot) ? snapshot : city.loadedAt,
-          instance: city.instance,
-        };
+        return { repo: city.data.info.fullName, date: dataDate(city), instance: city.instance };
       },
       look: () => this.preferences.look,
       onToggle: (open) => {
@@ -1667,12 +1668,11 @@ export class App {
   private explorerTarget(): ExplorerTarget | null {
     const city = this.insightsCity();
     if (!city?.instance) return null;
-    const snapshot = city.snapshotDate === null ? Number.NaN : Date.parse(city.snapshotDate);
     return {
       instance: city.instance,
       city: {
         repo: city.data.info.fullName,
-        date: Number.isFinite(snapshot) ? snapshot : city.loadedAt,
+        date: dataDate(city),
         snapshot: city.snapshotDate !== null,
         model: city.model,
         layout: city.instance.layout,
@@ -2275,8 +2275,12 @@ export class App {
     if (this.cities.length === 0 || this.recording) {
       return;
     }
-    const { browserVideoFormat, recordOrbit } = await import('../export/recorder.ts');
-    const { exportFileName } = await import('../export/cityCard.ts');
+    const [{ browserVideoFormat, recordOrbit }, { exportFileName }, { drawCaption }] =
+      await Promise.all([
+        import('../export/recorder.ts'),
+        import('../export/cityCard.ts'),
+        import('../export/caption.ts'),
+      ]);
     const format = browserVideoFormat();
     if (!format) {
       this.showStatusError(() => {
@@ -2291,6 +2295,8 @@ export class App {
     }
     const seconds = 10;
     const recordedCities = this.cities;
+    const caption = recordedCities.map((city) => city.data.info.fullName).join(' vs ');
+    const captionDate = Math.min(...recordedCities.map(dataDate));
     const controller = new AbortController();
     this.recording = controller;
     this.selection.hide();
@@ -2304,6 +2310,9 @@ export class App {
         signal: controller.signal,
         onProgress: (fraction) => {
           this.recordingBar.update(fraction, seconds);
+        },
+        overlay: (canvas) => {
+          drawCaption(canvas, caption, captionDate);
         },
       });
       if (recordedCities !== this.cities || this.galleryPage.visible) return;
@@ -2354,7 +2363,7 @@ export class App {
               description: single.data.info.description,
               insights,
               ci: single.ci?.state ?? null,
-              surveyed: single.snapshotDate === null ? Date.now() : Date.parse(single.snapshotDate),
+              surveyed: dataDate(single),
               commit: single.data.head.sha,
               url,
             }),
@@ -2362,6 +2371,7 @@ export class App {
           )
         : card.drawCompareCard({
             snapshot,
+            date: Math.min(...cities.map(dataDate)),
             cities: cities.map((city) => {
               const stats = this.statsOf(city);
               return {
@@ -2392,6 +2402,7 @@ export class App {
                   repo: single.data.info.fullName,
                   files: insights.totals.files,
                   language: insights.languages[0]?.info.name ?? null,
+                  date: dataDate(single),
                 }),
                 fileName: card.exportFileName(titles, 'svg'),
                 alt: t('share.badgeAlt', { repo: repoTitle }),
@@ -2425,9 +2436,15 @@ export class App {
   /** The current view at 4K (2.5K on phones), offered as a PNG. */
   private async saveScreenshot(): Promise<void> {
     if (this.cities.length === 0) return;
-    const { canvasToPng, exportFileName } = await import('../export/cityCard.ts');
-    const titles = this.cities.map((city) => city.data.info.fullName);
+    const [{ canvasToPng, exportFileName }, { drawCaption }] = await Promise.all([
+      import('../export/cityCard.ts'),
+      import('../export/caption.ts'),
+    ]);
+    const cities = this.cities;
+    if (cities.length === 0) return;
+    const titles = cities.map((city) => city.data.info.fullName);
     const canvas = this.scene.stage.captureFrame(compactLayout() ? 2560 : 3840);
+    drawCaption(canvas, titles.join(' vs '), Math.min(...cities.map(dataDate)));
     const blob = await canvasToPng(canvas);
     this.cardDialog.openImage(
       blob,

@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { badgeMessage, badgeSvg, embedSnippet, textWidth } from './badge.ts';
 
+// Local mid-day: the badge shows the local calendar day, whatever zone the tests run in.
+const date = new Date(2026, 11, 9, 12, 0, 0).getTime();
+
 describe('badgeSvg', () => {
-  const svg = badgeSvg({ repo: 'vitejs/vite', files: 3033, language: 'TypeScript' });
+  const svg = badgeSvg({ repo: 'vitejs/vite', files: 3033, language: 'TypeScript', date });
 
   it('is a self-contained, accessible SVG with the city facts', () => {
     expect(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"')).toBe(true);
     expect(svg).toContain('role="img"');
-    expect(svg).toContain('<title>Code City: vitejs/vite · 3K files · TypeScript</title>');
+    expect(svg).toContain('<title>Code City: vitejs/vite, data of 2026-12-09</title>');
+    expect(svg).toContain('vitejs/vite · 3K files · TypeScript · 2026-12-09</text>');
     expect(svg).toContain('>CODE CITY</text>');
     // No external references: it renders the same when committed to any repository.
     expect(svg).not.toMatch(/href=|url\(|<image/);
@@ -15,24 +19,28 @@ describe('badgeSvg', () => {
 
   it('sizes the badge to its text and fixes the text width', () => {
     const width = Number(/width="(\d+)"/.exec(svg)?.[1]);
-    expect(width).toBeGreaterThan(textWidth('vitejs/vite · 3K files · TypeScript'));
+    expect(width).toBeGreaterThan(textWidth('vitejs/vite · 3K files · TypeScript · 2026-12-09'));
     expect(svg).toMatch(/textLength="\d+" lengthAdjust="spacingAndGlyphs"/);
   });
 
   it('escapes names that would break the markup', () => {
-    const odd = badgeSvg({ repo: 'a&b/<c>', files: 1, language: null });
+    const odd = badgeSvg({ repo: 'a&b/<c>', files: 1, language: null, date });
     expect(odd).toContain('a&amp;b/&lt;c&gt; · 1 file');
     expect(odd).not.toContain('<c>');
   });
 });
 
 describe('badgeMessage', () => {
-  it('rounds large file counts', () => {
-    expect(badgeMessage({ repo: 'r/r', files: 7304, language: 'JavaScript' })).toBe(
-      'r/r · 7.3K files · JavaScript',
+  it('rounds large file counts and dates the data', () => {
+    expect(badgeMessage({ repo: 'r/r', files: 7304, language: 'JavaScript', date })).toBe(
+      'r/r · 7.3K files · JavaScript · 2026-12-09',
     );
-    expect(badgeMessage({ repo: 'g/g', files: 130, language: null })).toBe('g/g · 130 files');
-    expect(badgeMessage({ repo: 'b/b', files: 123_456, language: null })).toBe('b/b · 123K files');
+    expect(badgeMessage({ repo: 'g/g', files: 130, language: null, date })).toBe(
+      'g/g · 130 files · 2026-12-09',
+    );
+    expect(badgeMessage({ repo: 'b/b', files: 123_456, language: null, date })).toBe(
+      'b/b · 123K files · 2026-12-09',
+    );
   });
 });
 

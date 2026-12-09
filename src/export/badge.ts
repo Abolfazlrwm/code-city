@@ -9,6 +9,8 @@ export interface BadgeInfo {
   readonly repo: string;
   readonly files: number;
   readonly language: string | null;
+  /** When the data was taken (ms since 1970); shown as an ISO date. */
+  readonly date: number;
 }
 
 const HEIGHT = 28;
@@ -48,10 +50,18 @@ function compact(files: number): string {
   return `${thousands >= 100 ? Math.round(thousands) : Math.round(thousands * 10) / 10}K`;
 }
 
-/** The badge's right-hand text, e.g. `vitejs/vite · 3K files · TypeScript`. */
+/** `2026-12-09`: short and unambiguous in any language (the local calendar day, as captions use). */
+function isoDate(time: number): string {
+  const date = new Date(time);
+  const pad = (value: number): string => String(value).padStart(2, '0');
+  return `${String(date.getFullYear())}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/** The badge's right-hand text, e.g. `vitejs/vite · 3K files · TypeScript · 2026-12-09`. */
 export function badgeMessage(info: BadgeInfo): string {
   const parts = [info.repo, `${compact(info.files)} ${info.files === 1 ? 'file' : 'files'}`];
   if (info.language) parts.push(info.language);
+  parts.push(isoDate(info.date));
   return parts.join(' · ');
 }
 
@@ -62,7 +72,7 @@ export function badgeSvg(info: BadgeInfo): string {
   const messageWidth = textWidth(message);
   const left = PAD + MARK + 6 + labelWidth + PAD;
   const width = left + PAD + messageWidth + PAD;
-  const title = escapeXml(`Code City: ${message}`);
+  const title = escapeXml(`Code City: ${info.repo}, data of ${isoDate(info.date)}`);
   const baseline = 18;
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${String(width)}" height="${String(HEIGHT)}" viewBox="0 0 ${String(width)} ${String(HEIGHT)}" role="img" aria-label="${title}">`,

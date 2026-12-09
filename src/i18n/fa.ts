@@ -1091,4 +1091,5 @@ export const fa: StringTable = {
     '{name} راهنمایی می‌کند: دوربینش را دنبال می‌کنید. برای گشتن به تنهایی بکشید.',
   'session.followLost': '{name} جلسه را ترک کرد.',
   'session.guideStopped': '{name} راهنمایی را متوقف کرد.',
+  'card.dataDate': 'داده‌های {date}',
 };

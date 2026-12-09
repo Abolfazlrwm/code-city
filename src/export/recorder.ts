@@ -36,6 +36,32 @@ export interface RecordOptions {
   readonly fps: number;
   readonly onProgress?: (fraction: number) => void;
   readonly signal?: AbortSignal;
+  /** Drawn over every frame, e.g. a caption naming the repository and the data date. */
+  readonly overlay?: (canvas: HTMLCanvasElement) => void;
+}
+
+/**
+ * The stream to record: the 3D canvas itself, or a 2D copy of each frame with
+ * the overlay drawn on top (copied right after rendering, while the frame is valid).
+ */
+function recordingStream(
+  stage: Stage,
+  fps: number,
+  overlay: ((canvas: HTMLCanvasElement) => void) | undefined,
+): { stream: MediaStream; stop: () => void } {
+  const source = stage.renderer.domElement;
+  const context = overlay ? document.createElement('canvas').getContext('2d') : null;
+  if (!overlay || !context) return { stream: source.captureStream(fps), stop: () => undefined };
+  const canvas = context.canvas;
+  // A fixed size: dynamic resolution may resize the 3D canvas mid-recording.
+  canvas.width = source.width;
+  canvas.height = source.height;
+  const copy = (): void => {
+    context.drawImage(source, 0, 0, canvas.width, canvas.height);
+    overlay(canvas);
+  };
+  copy();
+  return { stream: canvas.captureStream(fps), stop: stage.onRendered(copy) };
 }
 
 /**
@@ -56,7 +82,7 @@ export async function recordOrbit(
   const radius = Math.hypot(offset.x, offset.z);
   const angleAtStart = Math.atan2(offset.z, offset.x);
   const wasEnabled = controls.enabled;
-  const stream = stage.renderer.domElement.captureStream(options.fps);
+  const { stream, stop: stopCopying } = recordingStream(stage, options.fps, options.overlay);
   let stopFrames: (() => void) | undefined;
   let stopRecording: (() => void) | undefined;
   let deadline: ReturnType<typeof setTimeout> | undefined;
@@ -109,6 +135,7 @@ export async function recordOrbit(
     if (deadline !== undefined) clearTimeout(deadline);
     if (stopRecording) options.signal?.removeEventListener('abort', stopRecording);
     stopFrames?.();
+    stopCopying();
     for (const track of stream.getTracks()) track.stop();
     controls.enabled = wasEnabled;
     controls.target.copy(target);

@@ -1090,6 +1090,7 @@ export const en = {
     '{name} is guiding: you follow their camera. Drag to look around on your own.',
   'session.followLost': '{name} left the session.',
   'session.guideStopped': '{name} stopped guiding.',
+  'card.dataDate': 'Data of {date}',
 } as const;
 
 export type StringKey = keyof typeof en;

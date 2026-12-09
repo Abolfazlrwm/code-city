@@ -94,6 +94,7 @@ export class Stage {
 
   private readonly container: HTMLElement;
   private readonly frameCallbacks = new Set<FrameCallback>();
+  private readonly renderedCallbacks = new Set<() => void>();
   private readonly resizeCallbacks = new Set<(width: number, height: number) => void>();
   private readonly resizeObserver: ResizeObserver;
   private dirty = true;
@@ -306,6 +307,17 @@ export class Stage {
     };
   }
 
+  /**
+   * Called right after each frame is drawn, while the canvas still holds it
+   * (for copying frames, e.g. to caption a recording). Returns an unsubscribe function.
+   */
+  onRendered(callback: () => void): () => void {
+    this.renderedCallbacks.add(callback);
+    return () => {
+      this.renderedCallbacks.delete(callback);
+    };
+  }
+
   /** Register a callback for canvas size changes (CSS pixels); called immediately too. */
   onResize(callback: (width: number, height: number) => void): () => void {
     this.resizeCallbacks.add(callback);
@@ -452,6 +464,7 @@ export class Stage {
     if (this.dirty || animating) {
       this.renderer.render(this.scene, this.camera);
       this.dirty = false;
+      for (const callback of this.renderedCallbacks) callback();
     }
   }
 }

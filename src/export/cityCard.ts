@@ -1,5 +1,5 @@
 import type { StringKey } from '../i18n/en.ts';
-import { formatNumber, isolate, joinList, t, textDirection, tn } from '../i18n/i18n.ts';
+import { formatDate, formatNumber, isolate, joinList, t, textDirection, tn } from '../i18n/i18n.ts';
 import type { Award, AwardId, CityStats } from '../model/awards.ts';
 
 export const CARD_WIDTH = 1200;
@@ -18,6 +18,8 @@ export interface CardOptions {
   readonly snapshot: CanvasImageSource & { width: number; height: number };
   readonly cities: readonly CardCity[];
   readonly url: string;
+  /** When the data was taken (the older of the two cities). */
+  readonly date: number;
 }
 
 const AWARD_LABEL: Record<AwardId, StringKey> = {
@@ -242,11 +244,18 @@ export function drawCompareCard(
   context.font = `700 16px ${MONO}`;
   context.fillText('VS', CARD_WIDTH / 2, y);
 
+  // Every shared card says when its data was taken.
+  context.textAlign = rtl ? 'left' : 'right';
+  context.fillStyle = MUTED;
+  context.font = `500 13px ${SANS}`;
+  const dated = t('card.dataDate', { date: formatDate(options.date) });
+  context.fillText(dated, X(CARD_WIDTH - 48), CARD_HEIGHT - 30);
+  const dateWidth = context.measureText(dated).width;
   context.textAlign = start;
   context.fillStyle = MINT;
   context.font = `500 13px ${MONO}`;
   context.fillText(
-    isolate(ellipsize(context, options.url, CARD_WIDTH - 96)),
+    isolate(ellipsize(context, options.url, CARD_WIDTH - 96 - dateWidth - 24)),
     X(48),
     CARD_HEIGHT - 30,
   );
