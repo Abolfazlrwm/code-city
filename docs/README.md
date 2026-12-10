@@ -17,7 +17,7 @@ Short architecture decision records (ADRs) for the choices that shape Code City.
 | [0011](adr/0011-shared-sessions.md)                 | Shared sessions: local by default, optional relay    |
 | [0012](adr/0012-living-city.md)                     | Refresh, changes, commit timeline, moments compared  |
 | [0013](adr/0013-photos-sharing-and-embeds.md)       | Traffic, photo mode, dated exports, embeds, previews |
-| [0014](adr/0014-framing-around-the-interface.md)    | Frame the city in the part of the map panels leave   |
+| [0014](adr/0014-framing-around-the-interface.md)    | Frame the city in the space the panels leave free    |
 
 Also: [performance goals, method and measurements](performance.md) and the
 [v3 audit and plan](v3-plan.md).
