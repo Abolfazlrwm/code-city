@@ -1682,7 +1682,7 @@ export class App {
     const repo = cities.map((city) => city.data.info.fullName).join(' vs ');
     const date = formatDate(Math.min(...cities.map(dataDate)));
     const snapshot = cities.every((city) => city.snapshotDate !== null);
-    this.embedBadge.href = `${window.location.origin}${window.location.pathname}${this.shareHash()}`;
+    this.embedBadge.href = this.appUrl(this.shareHash());
     this.embedBadge.setAttribute('aria-label', t('embed.openLabel', { repo }));
     replaceChildren(
       this.embedBadge,
@@ -2490,7 +2490,7 @@ export class App {
         imageAlt: t('share.passportAlt', { repo: repoTitle }),
         url,
         embed: {
-          url: `${url}?embed`,
+          url: this.appUrl(`${this.shareHash()}?embed`),
           title: t('share.embedTitle', { repo: repoTitle }),
           live: cities.some((city) => city.snapshotDate === null),
         },
@@ -2519,9 +2519,27 @@ export class App {
     );
   }
 
-  /** The address of what is on screen, without the tour. */
+  /**
+   * The address to share for what is on screen, without the tour: a gallery
+   * city's share page (its own link preview, see scripts/share-pages.mjs),
+   * otherwise the app's route.
+   */
   private shareUrl(): string {
-    return `${window.location.origin}${window.location.pathname}${this.shareHash()}`;
+    const [city, other] = this.cities;
+    const route = parseRoute(window.location.hash);
+    const snapshot = city !== undefined && city.snapshotDate !== null;
+    // The dev server answers every page with the app, so its links stay hash routes.
+    if (import.meta.env.PROD && route.kind === 'gallery' && route.repo && snapshot && !other) {
+      const { owner, name } = route.repo;
+      return new URL(`s/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/`, this.appUrl(''))
+        .href;
+    }
+    return this.appUrl(this.shareHash());
+  }
+
+  /** The app itself at a hash route. */
+  private appUrl(hash: string): string {
+    return `${window.location.origin}${window.location.pathname}${hash}`;
   }
 
   /** The hash of what is on screen, without the tour (or a camera view). */
