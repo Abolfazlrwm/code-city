@@ -39,7 +39,7 @@ export interface AnalysisResult {
 }
 
 /**
- * What is persisted per repository, keyed by blob SHA so unchanged files are
+ * What is persisted per repository, keyed by blob SHA and analyzer language so unchanged files are
  * never refetched: [lines, imports, branches (-1: no rules for the language)].
  * Entries cached before branches were counted have two items and are refreshed.
  */
@@ -159,7 +159,10 @@ export async function loadAnalysis(params: LoadAnalysisParams): Promise<Analysis
   const options = params.options ?? DEFAULT_ANALYSIS;
   const key = `analysis:${repoKey(repo)}`;
   const stored: StoredAnalysis = cache.get<StoredAnalysis>(key)?.value ?? { files: {}, meta: {} };
-  const shaByPath = new Map(files.map((file) => [file.path, file.sha]));
+  // Identical bytes can be renamed from TS to Go, or exist under both names.
+  // Old SHA-only entries intentionally miss rather than reusing the wrong parser.
+  const sourceKey = (b: Building) => `${b.sha}:${b.language.name}`;
+  const manifestKey = (f: TreeFile) => `${f.sha}:${f.path.endsWith('go.mod') ? 'go' : 'js'}`;
 
   let downloaded = 0;
   let failed = 0;
@@ -181,7 +184,8 @@ export async function loadAnalysis(params: LoadAnalysisParams): Promise<Analysis
   const metadataFiles = files
     .filter(
       (file) =>
-        (file.path.endsWith('go.mod') || file.path.endsWith('package.json')) &&
+        file.size > 0 &&
+        file.size <= options.maxBytes &&
         (file.path === 'go.mod' ||
           file.path === 'package.json' ||
           file.path.endsWith('/go.mod') ||
@@ -192,17 +196,17 @@ export async function loadAnalysis(params: LoadAnalysisParams): Promise<Analysis
     .sort((a, b) => a.path.split('/').length - b.path.split('/').length)
     .slice(0, 150);
   await mapWithConcurrency(metadataFiles, options.concurrency, async (file) => {
-    if (stored.meta[file.sha] === undefined) {
+    if (stored.meta[manifestKey(file)] === undefined) {
       const text = await download(file.path);
       if (text !== null) {
-        stored.meta[file.sha] = metadataEssentials(file.path, text);
+        stored.meta[manifestKey(file)] = metadataEssentials(file.path, text);
       }
     }
   });
   const goModules: GoModule[] = [];
   const jsPackages: JsPackage[] = [];
   for (const file of metadataFiles) {
-    const essentials = stored.meta[file.sha];
+    const essentials = stored.meta[manifestKey(file)];
     if (!essentials) {
       continue;
     }
@@ -226,7 +230,7 @@ export async function loadAnalysis(params: LoadAnalysisParams): Promise<Analysis
   let cached = 0;
   const pending: Building[] = [];
   for (const building of selected) {
-    const entry = stored.files[building.sha];
+    const entry = stored.files[sourceKey(building)];
     if (entry === undefined || (entry !== null && entry.length < 3)) {
       pending.push(building);
     } else {
@@ -252,7 +256,7 @@ export async function loadAnalysis(params: LoadAnalysisParams): Promise<Analysis
     const text = await download(building.path);
     if (text !== null) {
       const analysis = analyzeFile(building.path, text);
-      stored.files[building.sha] = analysis
+      stored.files[sourceKey(building)] = analysis
         ? [analysis.lines, [...analysis.imports], analysis.branches ?? -1]
         : null;
       if (analysis) {
@@ -267,15 +271,16 @@ export async function loadAnalysis(params: LoadAnalysisParams): Promise<Analysis
   params.onProgress?.(total, total);
 
   // 3. Persist, keeping only blobs that still exist in this tree.
-  const liveShas = new Set(shaByPath.values());
+  signal?.throwIfAborted();
+  const liveShas = new Set(files.map((file) => file.sha));
   const pruned: StoredAnalysis = { files: {}, meta: {} };
   for (const [sha, value] of Object.entries(stored.files)) {
-    if (liveShas.has(sha)) {
+    if (sha.includes(':') && liveShas.has(sha.slice(0, sha.indexOf(':')))) {
       pruned.files[sha] = value;
     }
   }
   for (const [sha, value] of Object.entries(stored.meta)) {
-    if (liveShas.has(sha)) {
+    if (sha.includes(':') && liveShas.has(sha.slice(0, sha.indexOf(':')))) {
       pruned.meta[sha] = value;
     }
   }

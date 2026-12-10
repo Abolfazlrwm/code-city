@@ -125,6 +125,45 @@ describe('loadAnalysis', () => {
     expect(again.analyses.get('assets/logo.svg')?.branches).toBeUndefined();
   });
 
+  it('does not carry import rules across a rename with unchanged bytes', async () => {
+    const cache = new TieredCache();
+    const source = "import { api } from './api';\n";
+    const client = new GitHubClient({ cache, fetch: () => Promise.resolve(new Response(source)) });
+    const load = (path: string) => {
+      const tree = [{ path, sha: 'shared', size: source.length }];
+      return loadAnalysis({
+        client,
+        cache,
+        repo: REPO,
+        commitSha: 'c0ffee',
+        files: tree,
+        model: buildCityModel(REPO, tree),
+        activity: NO_ACTIVITY,
+      });
+    };
+    const first = await load('index.ts');
+    expect(first.analyses.get('index.ts')?.imports).toHaveLength(1);
+    const renamed = await load('index.rs');
+    expect(renamed.analyses.get('index.rs')?.imports).toEqual([]);
+    expect((await load('moved.rs')).cached).toBe(1);
+  });
+
+  it('does not download oversized manifests to resolve imports', async () => {
+    const { client, requested } = rawClient();
+    const tree = [{ path: 'package.json', sha: 'large', size: DEFAULT_ANALYSIS.maxBytes + 1 }];
+    const result = await loadAnalysis({
+      client,
+      cache: new TieredCache(),
+      repo: REPO,
+      commitSha: 'c0ffee',
+      files: tree,
+      model: buildCityModel(REPO, tree),
+      activity: NO_ACTIVITY,
+    });
+    expect(requested).toEqual([]);
+    expect(result.jsPackages).toEqual([]);
+  });
+
   it('refreshes analyses cached before branches were counted', async () => {
     const storage = new MemoryStorage();
     const cache = new TieredCache({ storage });
