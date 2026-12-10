@@ -66,7 +66,7 @@ export function toRepoInfo(raw: unknown): RepoInfo {
     createdAt: strOrNull(raw.created_at),
     pushedAt: strOrNull(raw.pushed_at),
     sizeKb: num(raw.size),
-    isPrivate: raw.private === true,
+    isPrivate: raw.private,
     isFork: raw.fork === true,
     isArchived: raw.archived === true,
     primaryLanguage: strOrNull(raw.language),

@@ -38,14 +38,14 @@ function afterPaint(): Promise<void> {
   });
 }
 
-let runtimeDownloadFailed = false;
+class RendererDownloadError extends Error {}
+
 try {
   const app = new App(root);
   // The interface paints first; the 3D stage (a WebGL context) is built next.
   await afterPaint();
   const runtime = await import('./app/sceneRuntime.ts').catch((error: unknown) => {
-    runtimeDownloadFailed = true;
-    throw error;
+    throw new RendererDownloadError('Could not load the renderer', { cause: error });
   });
   app.start(runtime);
   if (import.meta.env.DEV) {
@@ -53,6 +53,7 @@ try {
     (window as unknown as { codecity: App }).codecity = app;
   }
 } catch (error) {
+  const runtimeDownloadFailed = error instanceof RendererDownloadError;
   if (!runtimeDownloadFailed && !(error instanceof WebGLUnavailableError)) throw error;
   root.replaceChildren(
     h(
