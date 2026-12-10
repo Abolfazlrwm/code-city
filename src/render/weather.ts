@@ -83,6 +83,19 @@ const RAIN_STREAKS = 6000;
 const CLOUDS = 16;
 const STARS = 900;
 
+/**
+ * How much of a cloud to draw for a camera at `cameraY` (0–1): all of it from
+ * below, nothing once the camera is well above the cloud.
+ */
+export function cloudVisibility(cameraY: number, cloudY: number): number {
+  const start = cloudY * 0.9;
+  const end = cloudY * 1.5;
+  if (cameraY <= start) return 1;
+  if (cameraY >= end) return 0;
+  const t = (cameraY - start) / (end - start);
+  return 1 - t * t * (3 - 2 * t);
+}
+
 function cloudTexture(): CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
@@ -196,6 +209,14 @@ export class WeatherSystem {
         angle: random() * Math.PI * 2,
         radius: 0.2 + random() * 0.9,
         lift: random(),
+        opacity: 0.7,
+      };
+      // Seen from above (an aerial view, a plan view), clouds would veil the
+      // whole city: they thin out as the camera climbs through their layer.
+      sprite.onBeforeRender = (_renderer, _scene, camera) => {
+        const data = sprite.userData as { opacity: number };
+        sprite.material.opacity =
+          data.opacity * cloudVisibility(camera.position.y, sprite.position.y);
       };
       this.clouds.push(sprite);
       this.group.add(sprite);
@@ -436,6 +457,7 @@ export class WeatherSystem {
     this.stars.visible = preset.stars > 0.01;
     for (const cloud of this.clouds) {
       cloud.material.color.setHex(preset.cloudColor);
+      (cloud.userData as { opacity: number }).opacity = 0.75 * preset.clouds;
       cloud.material.opacity = 0.75 * preset.clouds;
     }
     this.onLight?.(preset);
