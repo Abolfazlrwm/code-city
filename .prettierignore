@@ -3,5 +3,6 @@ coverage/
 node_modules/
 .artifacts/
 package-lock.json
-# Generated gallery snapshots are machine-written JSON.
+# Generated gallery snapshots and share pages are machine-written.
 public/gallery/
+public/s/
