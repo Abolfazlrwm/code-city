@@ -2259,6 +2259,9 @@ a.button {
 }
 .landing-form:focus-within {
   border-color: var(--mint);
+  box-shadow:
+    0 0 0 3px rgb(129 220 198 / 28%),
+    var(--shadow);
 }
 .landing-input-mark {
   display: grid;

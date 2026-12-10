@@ -348,6 +348,8 @@ export class CityScene {
     this.showcase = on;
     const controls = this.stage.controls;
     controls.enabled = !on;
+    // A backdrop that cannot be steered is not a stop for the Tab key.
+    this.stage.renderer.domElement.tabIndex = on ? -1 : 0;
     controls.autoRotate = on && !this.reducedMotion;
     controls.autoRotateSpeed = 0.32;
     this.stage.setViewShift(on ? shift : 0);
