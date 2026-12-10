@@ -25,9 +25,7 @@ Code City is a browser-only product (no backend) that reads public data from the
 and draws it with Three.js. It is built to be read, not only admired: every figure on screen comes
 from the repository's own tree, commits, sources and CI, and every rule behind a judgement is shown.
 
-<!-- Reserved animated demo slot. Uncomment when assets/demo.gif is supplied:
-![Code City demo](assets/demo.gif)
--->
+![Code City in 18 seconds: the start screen, Vite's city, Insights flying to its most connected file with the import roads lit, the Architecture Explorer and time travel from 2020 to today](assets/demo.webp)
 
 ## Features
 
@@ -363,19 +361,19 @@ provider behind the architecture provider interface (with explicit consent and k
 hosted session relay, per-district culling for very large cities, and more gallery snapshots.
 Private repositories and a hosted token proxy are deliberately out of scope.
 
-## Record the demo GIF
+## The demo animation
 
-Open a gallery city (for example
+`assets/demo.webp` was captured from the real app on the dev server (Vite's gallery snapshot, no
+GitHub requests): a scripted browser session stepped the 3D stage 1/10 s per frame, so the clip is
+smooth even under software rendering, and the frames were encoded as an animated WebP (800 px,
+10 fps). To show your own recording instead, open a gallery city (for example
 [Vite](https://abolfazlrwm.github.io/code-city/#/gallery/vitejs/vite)), choose **Passport &
-share → Record a turn (WebM)**, download the clip to `.artifacts/demo.webm`, then convert it with
-[FFmpeg](https://ffmpeg.org/download.html):
+share → Record a turn (WebM)**, download the clip to `.artifacts/demo.webm`, convert it with
+[FFmpeg](https://ffmpeg.org/download.html) and point the image near the top of this README at it:
 
 ```powershell
-New-Item -ItemType Directory -Force -Path assets | Out-Null
 ffmpeg -i .artifacts/demo.webm -filter_complex "[0:v]fps=12,scale=720:-1:flags=lanczos,split[a][b];[a]palettegen[p];[b][p]paletteuse" -loop 0 assets/demo.gif
 ```
-
-Then uncomment the reserved demo line near the top of this README.
 
 ## Contributing
 
