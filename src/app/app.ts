@@ -1816,7 +1816,8 @@ export class App {
     this.embed = on;
     if (on) this.root.dataset.embed = 'on';
     else delete this.root.dataset.embed;
-    this.embedBadge.hidden = !on;
+    // Shown once a city names it, not as an empty pill while it loads.
+    if (!on) this.embedBadge.hidden = true;
     this.updateViewInsets(false);
   }
 
@@ -1845,6 +1846,7 @@ export class App {
       h('span', { class: 'embed-badge-open', text: t('embed.open') }),
       h('span', { class: 'visually-hidden', text: ` (${t('embed.newTab')})` }),
     );
+    this.embedBadge.hidden = false;
     this.startEmbedDrift();
   }
 
