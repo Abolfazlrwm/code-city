@@ -6,6 +6,14 @@ each release has full notes, screenshots and known limitations on
 
 ## [Unreleased]
 
+## [4.0.0] — 2026-12-10
+
+- The repository form paints before Three.js downloads. The toolbar waits for its controllers; a failed renderer download offers a localized retry at the original address. The landing city uses measured heights on its first pass.
+- The sample tour now has a working destination even before the featured index arrives. Correcting an invalid repository clears the old error and the input identifies its message for assistive technology.
+- Cached imports and branch counts are tied to both blob and language. Oversized manifests skip source analysis. Repository visibility must be explicit and CI links are limited to credential-free web URLs.
+- Added a repeatable Chromium / Firefox / WebKit first-visit check, interrupted-download recovery check, refreshed screenshots and a [presentation guide](docs/presentation.md). The release includes a recorded walkthrough.
+- Graphs still describe sampled imports in JS/TS, Python, Go and C/C++. WebKit automation on Windows does not certify Safari on Apple hardware. See [performance observations](docs/performance.md) and [limitations](README.md#limitations).
+
 ## [3.1.0] — 2026-12-10
 
 A polish release: the city stays in view around the interface, every screen passes an automated
@@ -103,7 +111,8 @@ commits.
 Project scaffold, CI and Pages deployment, and the GitHub client with caching and rate-limit
 handling.
 
-[Unreleased]: https://github.com/Abolfazlrwm/code-city/compare/v3.1.0...HEAD
+[Unreleased]: https://github.com/Abolfazlrwm/code-city/compare/v4.0.0...HEAD
+[4.0.0]: https://github.com/Abolfazlrwm/code-city/releases/tag/v4.0.0
 [3.1.0]: https://github.com/Abolfazlrwm/code-city/releases/tag/v3.1.0
 [3.0.0]: https://github.com/Abolfazlrwm/code-city/releases/tag/v3.0.0
 [2.0.0]: https://github.com/Abolfazlrwm/code-city/releases/tag/v2.0.0
