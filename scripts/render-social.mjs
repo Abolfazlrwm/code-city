@@ -11,7 +11,7 @@ import { chromium } from 'playwright-core';
 
 const root = join(import.meta.dirname, '..');
 const base = new URL(process.env.ATLAS_URL ?? 'http://localhost:5173/');
-const repo = process.env.SOCIAL_REPO ?? 'redis/redis';
+const repo = process.env.SOCIAL_REPO ?? 'vitejs/vite';
 const width = 1200;
 const height = 630;
 
@@ -31,7 +31,7 @@ try {
       'codecity:prefs',
       JSON.stringify({
         locale: 'en',
-        look: { preset: 'cinematic', timeOfDay: 'sunset', quality: 'high', motion: 'reduced' },
+        look: { preset: 'cinematic', timeOfDay: 'night', quality: 'high', motion: 'reduced' },
       }),
     );
   });
@@ -48,7 +48,7 @@ try {
   );
   await page.waitForTimeout(1500);
   const png = await page.evaluate(
-    async ({ width, height }) => {
+    async ({ width, height, repo }) => {
       const scene = window.codecity.scene;
       scene.setShowcase(true, 0.22);
       scene.resetCamera();
@@ -61,7 +61,9 @@ try {
       const scale = Math.max(width / frame.width, height / frame.height);
       const w = frame.width * scale;
       const h = frame.height * scale;
-      ctx.drawImage(frame, (width - w) / 2, (height - h) / 2, w, h);
+      ctx.fillStyle = '#08131c';
+      ctx.fillRect(0, 0, width, height);
+      ctx.drawImage(frame, (width - w) / 2 + 174, (height - h) / 2, w, h);
       const shade = ctx.createLinearGradient(0, 0, width, 0);
       shade.addColorStop(0, 'rgba(6, 12, 19, 0.96)');
       shade.addColorStop(0.38, 'rgba(6, 12, 19, 0.82)');
@@ -91,21 +93,21 @@ try {
       ctx.fillText('CODE CITY', left + 44, 118);
       ctx.fillStyle = '#f2f6f5';
       ctx.font = `700 64px ${sans}`;
-      ctx.fillText('Every repository', left, 232);
+      ctx.fillText('Your repository.', left, 232);
       ctx.fillStyle = '#81dcc6';
-      ctx.fillText('is a living city.', left, 304);
+      ctx.fillText('A living city.', left, 304);
       ctx.fillStyle = '#c2ced3';
       ctx.font = `400 23px ${sans}`;
       ctx.fillText('Explore any public GitHub repository', left, 368);
       ctx.fillText('as an interactive 3D city.', left, 400);
       ctx.fillStyle = '#8fa3ad';
       ctx.font = `500 18px ${mono}`;
-      ctx.fillText('abolfazlrwm.github.io/code-city', left, height - 70);
+      ctx.fillText(repo + '  /  SNAPSHOT SURVEY', left, height - 70);
       ctx.font = `400 16px ${sans}`;
       ctx.fillText('by Abolfazl Ranjbaran', left, height - 44);
       return canvas.toDataURL('image/png');
     },
-    { width, height },
+    { width, height, repo },
   );
   await writeFile(
     join(root, 'public', 'social-preview.png'),
