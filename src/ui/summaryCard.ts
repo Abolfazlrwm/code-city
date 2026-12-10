@@ -1,3 +1,4 @@
+import { publicLink } from '../util/publicLink.ts';
 import type { RepoData } from '../app/loadRepository.ts';
 import type { StringKey } from '../i18n/en.ts';
 import { formatDate, formatNumber, t } from '../i18n/i18n.ts';
@@ -145,6 +146,7 @@ export class SummaryCard {
       replaceChildren(this.ciLine, t('ci.loading'));
       return;
     }
+    const link = publicLink(status.url);
     this.ciLine.dataset.state = status.state;
     this.ciLine.title =
       status.failing.length > 0 ? t('ci.failingChecks', { names: status.failing.join(', ') }) : '';
@@ -152,11 +154,11 @@ export class SummaryCard {
       this.ciLine,
       icon(CI_ICON[status.state], 15),
       t(CI_TEXT[status.state]),
-      status.url
+      link
         ? h('a', {
             class: 'ci-link',
             text: t('ci.open'),
-            attrs: { href: status.url, target: '_blank', rel: 'noopener noreferrer' },
+            attrs: { href: link, target: '_blank', rel: 'noopener noreferrer' },
           })
         : null,
     );

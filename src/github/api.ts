@@ -49,8 +49,8 @@ function unexpected(what: string): GitHubError {
 }
 
 export function toRepoInfo(raw: unknown): RepoInfo {
-  if (!isObject(raw)) {
-    throw unexpected('repository');
+  if (!isObject(raw) || typeof raw.private !== 'boolean') {
+    throw unexpected('repository visibility');
   }
   const owner = isObject(raw.owner) ? str(raw.owner.login) : '';
   return {

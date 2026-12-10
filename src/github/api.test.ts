@@ -177,6 +177,17 @@ describe('endpoint helpers', () => {
     expect(second.calls).toHaveLength(0);
   });
 
+  it('requires an explicit visibility flag before caching metadata', async () => {
+    const storage = new MemoryStorage();
+    const { client } = clientFor(
+      { '/repos/octo/city': { ...repoJson, private: undefined } },
+      storage,
+    );
+    client.setToken('unit-test-only');
+    await expect(fetchRepoInfo(client, REPO)).rejects.toMatchObject({ kind: 'unknown' });
+    expect(storage.length).toBe(0);
+  });
+
   it('refuses private repositories without persisting them', async () => {
     const storage = new MemoryStorage();
     const { client } = clientFor({ '/repos/octo/city': { ...repoJson, private: true } }, storage);
