@@ -51,10 +51,15 @@ export class WelcomeCard {
         spellcheck: 'false',
         dir: 'auto',
         enterkeyhint: 'go',
+        'aria-describedby': 'landing-error',
       },
       i18nAttrs: { placeholder: 'form.placeholder' },
     });
-    this.error = h('p', { class: 'landing-error', attrs: { role: 'alert' } });
+    this.error = h('p', { id: 'landing-error', class: 'landing-error', attrs: { role: 'alert' } });
+    this.input.addEventListener('input', () => {
+      this.error.textContent = '';
+      this.input.removeAttribute('aria-invalid');
+    });
     this.shelf = h('div', {
       class: 'landing-shelf',
       attrs: { role: 'group' },
@@ -64,7 +69,7 @@ export class WelcomeCard {
     this.enter = h('a', { class: 'button landing-enter', attrs: { href: '#/gallery' } });
     this.tour = h(
       'a',
-      { class: 'landing-link', attrs: { href: '#/gallery' } },
+      { class: 'landing-link', attrs: { href: '#/gallery/pallets/flask/tour' } },
       icon('tour', 16),
       h('span', { i18n: 'landing.tour' }),
     );
@@ -255,7 +260,7 @@ export class WelcomeCard {
       button.setAttribute('aria-pressed', String(i === index));
     }
     this.enter.hidden = !entry;
-    this.tour.hidden = !entry;
+    this.tour.href = '#/gallery/pallets/flask/tour';
     if (!entry) {
       this.showing.textContent = '';
       return;

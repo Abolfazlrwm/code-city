@@ -358,7 +358,7 @@ export const en = {
   'landing.input': 'Repository to build',
   'landing.build': 'Build the city',
   'landing.gallery': 'Explore the gallery',
-  'landing.tour': 'Watch a guided tour',
+  'landing.tour': 'Try a sample tour',
   'landing.featured': 'Featured cities',
   'landing.showing': 'Now showing',
   'landing.enter': 'Enter {repo}',

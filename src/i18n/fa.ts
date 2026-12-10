@@ -367,7 +367,7 @@ export const fa: StringTable = {
   'landing.input': 'مخزنی که ساخته شود',
   'landing.build': 'ساختن شهر',
   'landing.gallery': 'کاوش در گالری',
-  'landing.tour': 'دیدن تور راهنما',
+  'landing.tour': 'شروع تور نمونه',
   'landing.featured': 'شهرهای منتخب',
   'landing.showing': 'در حال نمایش',
   'landing.enter': 'ورود به {repo}',
