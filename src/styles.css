@@ -12,7 +12,7 @@
   --warn: #e3b341;
   --danger: #ff7b72;
   --radius: 10px;
-  --shadow: 0 10px 30px rgb(0 0 0 / 35%);
+  --shadow: 0 14px 40px rgb(0 4 10 / 38%), 0 2px 6px rgb(0 4 10 / 25%);
   --font:
     system-ui, -apple-system, 'Segoe UI', Roboto, Tahoma, 'Vazirmatn', 'Noto Sans Arabic',
     sans-serif;
@@ -1314,13 +1314,19 @@ a.button {
 :root {
   --bg: #09121b;
   --panel: rgb(13 26 38 / 94%);
-  --panel-solid: #101f2c;
+  --panel-solid: #10212c;
   --panel-border: rgb(152 185 199 / 20%);
   --text: #ecf1f0;
   --muted: #afc0ca;
   --accent: #f5c778;
   --accent-strong: #ffda97;
-  --mint: #81dcc6;
+  --mint: #8edfcc;
+  --surface-deep: #08131c;
+  --hairline: rgb(157 191 202 / 26%);
+  --measure-font: 600 0.7rem / 1.5 var(--mono);
+  --ease-panel: cubic-bezier(0.16, 1, 0.3, 1);
+  --motion-fast: 140ms;
+  --gutter: clamp(20px, 5.6vw, 104px);
   --ink: #09121b;
   --rule: #30454f;
   --mono: ui-monospace, SFMono-Regular, Consolas, 'Courier New', monospace;
@@ -2203,7 +2209,7 @@ a.button {
 }
 .landing-content {
   position: absolute;
-  inset-inline-start: clamp(20px, 6vw, 112px);
+  inset-inline-start: var(--gutter);
   inset-block-start: calc(var(--topbar-height, 56px) + clamp(28px, 9vh, 112px));
   width: min(580px, 44vw);
 }
@@ -2222,7 +2228,7 @@ a.button {
 .landing-title {
   margin: 0;
   font-size: clamp(2.7rem, 5.2vw, 5.4rem);
-  font-weight: 680;
+  font-weight: 640;
   line-height: 0.98;
   letter-spacing: -0.048em;
   color: #f2f6f5;
@@ -2240,7 +2246,7 @@ a.button {
   letter-spacing: -0.01em;
 }
 .landing-lede {
-  margin: 22px 0 28px;
+  margin: 18px 0 24px;
   max-width: 46ch;
   color: #c2ced3;
   font-size: clamp(0.95rem, 1.08vw, 1.08rem);
@@ -2352,12 +2358,12 @@ a.button {
 }
 .landing-featured {
   position: absolute;
-  inset-inline: clamp(20px, 6vw, 112px);
+  inset-inline: var(--gutter);
   inset-block-end: calc(max(12px, env(safe-area-inset-bottom)) + 26px);
 }
 .landing-foot {
   position: absolute;
-  inset-inline: clamp(20px, 6vw, 112px);
+  inset-inline: var(--gutter);
   inset-block-end: max(10px, env(safe-area-inset-bottom));
   display: flex;
   flex-wrap: wrap;
@@ -2430,7 +2436,7 @@ a.button {
   gap: 3px;
   justify-items: start;
   min-width: 0;
-  padding: 12px 12px 11px;
+  padding: 8px 12px 10px;
   border: 1px solid rgb(152 185 199 / 22%);
   border-radius: 10px;
   background: rgb(9 19 28 / 82%);
@@ -2442,14 +2448,101 @@ a.button {
     border-color 0.15s,
     background 0.15s;
 }
-.landing-city-ink {
-  position: absolute;
-  inset-block-start: -1px;
-  inset-inline: 12px;
-  height: 2px;
-  background: var(--ink);
-  border-radius: 2px;
+.survey-profile {
+  display: block;
+  width: 100%;
+  height: 22px;
+  fill: var(--ink);
+  opacity: 0.75;
+  grid-column: 1 / -1;
 }
+.survey-seq {
+  position: absolute;
+  inset-inline-end: 9px;
+  inset-block-end: 8px;
+  font: var(--measure-font);
+  color: var(--muted);
+}
+.survey-plate {
+  position: absolute;
+  inset-inline-end: var(--gutter);
+  inset-block-start: calc(var(--topbar-height, 56px) + 22px);
+  display: grid;
+  justify-items: end;
+  gap: 1px;
+  padding: 8px 12px;
+  border-inline-end: 2px solid var(--mint);
+  color: var(--text);
+  background: rgb(7 17 25 / 88%);
+  font: 500 0.72rem / 1.5 var(--font);
+  pointer-events: none;
+}
+.survey-plate bdi {
+  font: 650 1rem var(--mono);
+}
+.survey-plate > span:last-child {
+  color: var(--muted);
+}
+.film-open {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  font-family: inherit;
+}
+.landing-kicker::before {
+  content: '';
+  display: inline-block;
+  width: 24px;
+  height: 3px;
+  margin-inline-end: 10px;
+  background: var(--mint);
+  vertical-align: middle;
+}
+.landing-legend > div {
+  border-inline-start: 1px solid var(--hairline);
+  padding-inline-start: 12px;
+}
+.landing-featured {
+  border-block-start: 1px solid var(--hairline);
+  padding-block-start: 9px;
+}
+.landing-content .landing-submit {
+  background: var(--mint);
+  border-color: var(--mint);
+  color: var(--surface-deep);
+}
+.landing-content .landing-submit:hover {
+  background: #b9efdf;
+}
+.landing-link:hover,
+.film-chapter:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .film-room[open],
+  .insights-panel:not([hidden]),
+  .selection-card:not([hidden]) {
+    animation: field-arrive var(--motion-fast) var(--ease-panel);
+  }
+  @keyframes field-arrive {
+    from {
+      opacity: 0.7;
+      translate: 0 4px;
+    }
+    to {
+      opacity: 1;
+      translate: 0 0;
+    }
+  }
+}
+@media (max-width: 899px) {
+  .survey-plate {
+    display: none;
+  }
+}
+
 .landing-city-name {
   max-width: 100%;
   overflow: hidden;
@@ -2530,6 +2623,57 @@ a.button {
   }
   .landing-enter {
     margin-inline-start: 0;
+  }
+}
+/* Compact screens scroll as one sheet: the shelf cannot cover the form, even
+   in landscape or with enlarged Persian text. The working camera remains behind it. */
+@media (max-width: 899px), (max-height: 640px) {
+  .landing {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    pointer-events: auto;
+    overscroll-behavior: contain;
+    padding: calc(var(--topbar-height, 64px) + 18px) 16px 12px;
+  }
+  .landing-content,
+  .landing-featured,
+  .landing-foot {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    flex: none;
+  }
+  .landing-content {
+    max-width: 550px;
+  }
+  .landing-featured {
+    margin-block-start: auto;
+  }
+  .landing-content::after {
+    content: '';
+    display: block;
+    height: clamp(70px, 12vh, 145px);
+    pointer-events: none;
+  }
+  .landing-foot {
+    gap: 2px 14px;
+  }
+  .landing-scrim {
+    position: fixed;
+  }
+  .survey-plate {
+    display: none;
+  }
+}
+@media (min-width: 900px) and (max-height: 780px) {
+  .landing-content {
+    inset-block-start: calc(var(--topbar-height, 56px) + 30px);
+  }
+  .landing-legend {
+    margin-block-start: 16px;
   }
 }
 @media (max-height: 560px) and (max-width: 899px) {

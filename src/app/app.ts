@@ -297,6 +297,9 @@ export class App {
   constructor(root: HTMLElement) {
     this.root = root;
     this.welcome = new WelcomeCard({
+      onScreening: (open) => {
+        this.sceneRef?.setCovered(open || this.galleryPage.visible);
+      },
       onSubmit: (value) => {
         const repo = parseRepoInput(value);
         if (!repo) return t('form.invalid');
@@ -1165,12 +1168,11 @@ export class App {
         instance.setDependencies(graphFromEdges(model, analysis.edges));
       }
       this.scene.setWeather(weatherFor(restored.ci?.state ?? 'none'));
-      const wide = window.innerWidth >= 900;
-      const rtl = document.documentElement.dir === 'rtl';
-      this.scene.setShowcase(true, wide ? (rtl ? -0.19 : 0.19) : 0);
+      this.scene.setShowcase(true);
+      this.composeLandingView();
       if (!this.landingPhaseSet) {
         this.landingPhaseSet = true;
-        this.scene.setDayPhase(0.45);
+        this.scene.setDayPhase(0.565);
       }
     } catch {
       // The hero still works without its background city.
@@ -1823,6 +1825,12 @@ export class App {
    * and bottom. Not on the start screen, in embeds, in photo mode or while a
    * video is recorded: those show the whole canvas.
    */
+  private composeLandingView(): void {
+    const wide = window.innerWidth >= 900 || window.innerWidth > window.innerHeight;
+    const rtl = document.documentElement.dir === 'rtl';
+    this.sceneRef?.stage.setViewShift(wide ? (rtl ? -0.19 : 0.19) : 0, wide ? 0 : 0.15);
+  }
+
   private updateViewInsets(animate = true): void {
     const scene = this.sceneRef;
     if (!scene) return;
@@ -1832,6 +1840,7 @@ export class App {
       this.root.dataset.photo === 'on' ||
       this.welcome.visible;
     if (whole) {
+      if (this.welcome.visible) this.composeLandingView();
       scene.setViewInsets(NO_INSETS, animate);
       return;
     }

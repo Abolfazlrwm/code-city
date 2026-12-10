@@ -1,0 +1,102 @@
+.film-room {
+  width: min(820px, calc(100% - 28px));
+  max-height: min(92dvh, 900px);
+  padding: 0;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--panel-solid);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.film-room::backdrop {
+  background: rgb(2 8 15 / 88%);
+}
+.film-head,
+.film-notes {
+  padding: clamp(14px, 2vw, 24px);
+}
+.film-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.film-head p,
+.film-head h2,
+.film-notes h3 {
+  margin: 0;
+}
+.film-head h2 {
+  font-size: 1.5rem;
+  font-weight: 620;
+}
+.film-close {
+  min-width: 40px;
+  min-height: 40px;
+}
+.film-frame {
+  position: relative;
+  aspect-ratio: 16/9;
+  background: #050a10;
+}
+.film-frame img,
+.film-frame video {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+}
+.film-play {
+  position: absolute;
+  inset-inline-end: 16px;
+  inset-block-start: 16px;
+  min-height: 40px;
+  background: var(--mint);
+  border-color: var(--mint);
+  color: var(--ink);
+  font-weight: 650;
+}
+.film-index {
+  display: flex;
+  flex-wrap: wrap;
+  background: var(--ink);
+  border-block-end: 1px solid var(--rule);
+}
+.film-chapter {
+  flex: 1 1 auto;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 8px;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.82rem;
+  background: transparent;
+  border: 0;
+  border-block-end: 2px solid transparent;
+  cursor: pointer;
+}
+.film-chapter[aria-pressed='true'] {
+  border-color: var(--mint);
+  color: var(--text);
+  background: var(--panel-solid);
+}
+.film-seq {
+  font: 600 0.72rem var(--mono);
+  color: var(--mint);
+}
+.film-notes p {
+  margin: 0.45em 0;
+  color: var(--muted);
+  line-height: 1.55;
+}
+.film-notes .film-status:empty {
+  display: none;
+}
+.film-room :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}

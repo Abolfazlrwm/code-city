@@ -107,6 +107,7 @@ export class Stage {
   private previousFrame = 0;
   private wasAnimating = false;
   private viewShift = 0;
+  private viewDrop = 0;
   /** Panels covering the map's edges (CSS px); the view centres between them. */
   private insets: Insets = NO_INSETS;
   /** Current shift for those panels (CSS px, right and up), easing towards its target. */
@@ -279,8 +280,10 @@ export class Stage {
    * Move the rendered image sideways by a share of the width (e.g. 0.18
    * puts the city to the right of a hero text column). 0 clears it.
    */
-  setViewShift(fraction: number): void {
+  setViewShift(fraction: number, drop = 0): void {
+    if (this.viewShift === fraction && this.viewDrop === drop) return;
     this.viewShift = fraction;
+    this.viewDrop = drop;
     this.applyViewShift();
     this.dirty = true;
   }
@@ -328,7 +331,7 @@ export class Stage {
   private applyViewShift(): void {
     const { width, height } = this;
     const right = this.viewShift * width + this.shift.x;
-    const up = this.shift.y;
+    const up = this.shift.y - this.viewDrop * height;
     if (right === 0 && up === 0) {
       this.camera.clearViewOffset();
     } else {

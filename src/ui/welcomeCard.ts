@@ -1,5 +1,6 @@
+import type { ScreeningRoom } from './screeningRoom.ts';
 import type { StringKey } from '../i18n/en.ts';
-import { formatNumber, t, tn } from '../i18n/i18n.ts';
+import { formatDate, formatNumber, t, tn } from '../i18n/i18n.ts';
 import { DEFAULT_QUERY, discover } from '../snapshot/discover.ts';
 import type { GalleryEntry } from '../snapshot/gallery.ts';
 import type { IconName } from './dom.ts';
@@ -14,7 +15,26 @@ const LEGEND: readonly [IconName, StringKey, StringKey][] = [
 
 const SHELF_SIZE = 6;
 
+/** One path rather than dozens of nodes: actual file-height bins from the gallery index. */
+function profile(entry: GalleryEntry): SVGSVGElement {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  const bars = entry.skyline;
+  svg.setAttribute('viewBox', `0 0 ${String(Math.max(1, bars.length) * 4)} 24`);
+  svg.setAttribute('preserveAspectRatio', 'none');
+  svg.setAttribute('class', 'survey-profile');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(ns, 'path');
+  path.setAttribute(
+    'd',
+    bars.map(([h], i) => `M${String(i * 4)} 24v-${String(Math.round(h * 23))}h3V24z`).join(' '),
+  );
+  svg.append(path);
+  return svg;
+}
+
 export interface LandingHandlers {
+  readonly onScreening: (open: boolean) => void;
   /** The visitor submitted a repository (raw input). Return an error message to show, or null. */
   readonly onSubmit: (value: string) => string | null;
   /** Show this featured city behind the hero. */
@@ -38,6 +58,9 @@ export class WelcomeCard {
   private readonly note: HTMLElement;
   private entries: readonly GalleryEntry[] = [];
   private chosen = -1;
+  private readonly plate = h('div', { class: 'survey-plate', attrs: { hidden: true } });
+  private theatre: ScreeningRoom | null = null;
+  private loadingRoom = false;
 
   constructor(handlers: LandingHandlers) {
     this.handlers = handlers;
@@ -146,6 +169,20 @@ export class WelcomeCard {
             h('span', { i18n: 'landing.gallery' }),
           ),
           this.tour,
+          h(
+            'button',
+            {
+              class: 'landing-link film-open',
+              attrs: { type: 'button', 'aria-haspopup': 'dialog' },
+              on: {
+                click: () => {
+                  void this.openRoom();
+                },
+              },
+            },
+            icon('play', 15),
+            h('span', { i18n: 'film.open' }),
+          ),
         ),
         h(
           'dl',
@@ -160,6 +197,7 @@ export class WelcomeCard {
           ),
         ),
       ),
+      this.plate,
       this.featured,
       h(
         'footer',
@@ -237,7 +275,12 @@ export class WelcomeCard {
               },
             },
           },
-          h('span', { class: 'landing-city-ink', attrs: { 'aria-hidden': 'true' } }),
+          h('span', {
+            class: 'survey-seq',
+            text: String(i + 1).padStart(2, '0'),
+            attrs: { dir: 'ltr', 'aria-hidden': 'true' },
+          }),
+          profile(entry),
           h('bdi', { class: 'landing-city-name', attrs: { dir: 'ltr' }, text: entry.fullName }),
           h('span', {
             class: 'landing-city-meta',
@@ -258,6 +301,23 @@ export class WelcomeCard {
     this.chosen = index;
     for (const [i, button] of Array.from(this.shelf.children).entries()) {
       button.setAttribute('aria-pressed', String(i === index));
+    }
+    this.plate.hidden = !entry;
+    if (entry) {
+      const date = Date.parse(entry.snapshotDate);
+      replaceChildren(
+        this.plate,
+        h('span', { class: 'atlas-eyebrow', i18n: 'landing.plate' }),
+        h('bdi', { text: entry.fullName, attrs: { dir: 'ltr' } }),
+        h('span', {
+          text: [
+            Number.isFinite(date) ? formatDate(date) : '',
+            t('landing.roads', { count: formatNumber(entry.roads) }),
+          ]
+            .filter(Boolean)
+            .join(' · '),
+        }),
+      );
     }
     this.enter.hidden = !entry;
     this.tour.href = '#/gallery/pallets/flask/tour';
@@ -282,11 +342,34 @@ export class WelcomeCard {
     if (preview) this.handlers.onPreview(entry);
   }
 
+  private async openRoom(): Promise<void> {
+    if (this.loadingRoom) return;
+    this.loadingRoom = true;
+    try {
+      const { ScreeningRoom } = await import('./screeningRoom.ts');
+      if (!this.visible) return;
+      this.theatre ??= new ScreeningRoom((open) => {
+        this.handlers.onScreening(open);
+        // WebKit does not always focus a clicked button before opening a modal.
+        if (!open && this.visible)
+          this.element
+            .querySelector<HTMLButtonElement>('.film-open')
+            ?.focus({ preventScroll: true });
+      });
+      this.theatre.open();
+    } catch {
+      this.error.textContent = t('error.download.body');
+    } finally {
+      this.loadingRoom = false;
+    }
+  }
+
   show(): void {
     this.element.hidden = false;
   }
 
   hide(): void {
+    this.theatre?.close();
     this.element.hidden = true;
   }
 }
