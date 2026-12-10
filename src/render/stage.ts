@@ -110,6 +110,9 @@ export class Stage {
   private lastTime = -1;
   private elapsed = 0;
   private contextLost = false;
+  /** The render loop has been allowed to start (after the page's first paint). */
+  private started = false;
+  private disposed = false;
   private readonly contextListeners = new Set<(available: boolean) => void>();
 
   constructor(container: HTMLElement, options: StageOptions = {}) {
@@ -173,6 +176,17 @@ export class Stage {
     this.resizeObserver.observe(container);
     this.resize();
 
+    // The first frame compiles every shader, which can take a second on slow
+    // GPUs. Let the page paint its interface first, then start drawing.
+    requestAnimationFrame(() => {
+      setTimeout(() => {
+        this.started = true;
+        if (!this.suspended && !this.disposed) this.startLoop();
+      }, 0);
+    });
+  }
+
+  private startLoop(): void {
     this.renderer.setAnimationLoop((time: number) => {
       this.tick(time);
     });
@@ -198,10 +212,7 @@ export class Stage {
     this.lastTime = -1;
     this.dirty = true;
     if (suspended) this.renderer.setAnimationLoop(null);
-    else
-      this.renderer.setAnimationLoop((time) => {
-        this.tick(time);
-      });
+    else if (this.started && !this.disposed) this.startLoop();
   }
 
   get pixelRatio(): number {
@@ -412,6 +423,7 @@ export class Stage {
   }
 
   dispose(): void {
+    this.disposed = true;
     this.renderer.setAnimationLoop(null);
     this.resizeObserver.disconnect();
     this.controls.dispose();
