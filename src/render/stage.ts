@@ -364,8 +364,11 @@ export class Stage {
    * (in parallel where the browser has KHR_parallel_shader_compile) and hold
    * back drawing until they are ready, instead of compiling them all in one
    * long frame. Gives up waiting after a few seconds (a lost context, say).
+   * Browsers without that extension compile on the first frame, as before.
    */
   warmUp(): void {
+    // Without parallel compilation there is nothing to gain (and three.js would warn).
+    if (!this.renderer.extensions.has('KHR_parallel_shader_compile')) return;
     this.warming++;
     const ready = this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined);
     const patience = new Promise((resolve) => setTimeout(resolve, 4000));
