@@ -335,6 +335,35 @@ try {
     },
   );
 
+  await session(
+    'switching cities ends time travel started on the old one',
+    {},
+    async (page, load) => {
+      await load('#/gallery/vitejs/vite');
+      await city(page);
+      // Press T while the next city is still loading: the old city's time travel must not survive.
+      await page.evaluate(() => {
+        window.location.hash = '#/gallery/sveltejs/svelte';
+      });
+      await page.keyboard.press('t');
+      await page.waitForFunction(
+        () =>
+          document
+            .querySelector('.summary-card .card-title')
+            ?.textContent.includes('sveltejs/svelte'),
+        null,
+        { polling: 100, timeout: 180_000 },
+      );
+      await page.waitForTimeout(1500);
+      const stale = await page.evaluate(() => {
+        const bar = document.querySelector('.time-bar');
+        return Boolean(bar) && !bar.hidden && getComputedStyle(bar).display !== 'none';
+      });
+      assert.equal(stale, false, 'no time bar from the previous city');
+      return { stale };
+    },
+  );
+
   await session('large city (golang/go, 16k files)', {}, async (page, load) => {
     const started = Date.now();
     await load('#/gallery/golang/go');
