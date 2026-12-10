@@ -1,7 +1,11 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import { setLocale } from '../i18n/i18n.ts';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { loadLocale, setLocale } from '../i18n/i18n.ts';
 import type { TourStop } from '../model/tour.ts';
 import { dwellFor, narrate } from './tourNarration.ts';
+
+beforeAll(async () => {
+  await loadLocale('fa');
+});
 
 const stops: TourStop[] = [
   {

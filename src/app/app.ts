@@ -15,6 +15,7 @@ import {
   formatRelativeTime,
   getLocale,
   joinList,
+  loadLocale,
   t,
   tn,
 } from '../i18n/i18n.ts';
@@ -454,7 +455,7 @@ export class App {
             attrs: { type: 'button' },
             on: {
               click: () => {
-                this.switchLocale();
+                void this.switchLocale();
               },
             },
           }),
@@ -797,7 +798,7 @@ export class App {
         else window.location.hash = '#/gallery';
         break;
       case 'language':
-        this.switchLocale();
+        void this.switchLocale();
         break;
       case 'tour':
         if (this.tour) this.endTour(true);
@@ -1236,8 +1237,15 @@ export class App {
   }
 
   /** Switch between English and Persian in place: no reload, the token and the city stay. */
-  private switchLocale(): void {
+  /** The other language: its strings load on first use (a moment's wait), then everything relabels. */
+  private async switchLocale(): Promise<void> {
     const next: Locale = getLocale() === 'fa' ? 'en' : 'fa';
+    try {
+      await loadLocale(next);
+    } catch {
+      return; // Offline and never loaded: stay in the current language.
+    }
+    if (getLocale() === next) return;
     useLocale(next);
     this.preferences.locale = next;
     savePreferences(this.preferences);

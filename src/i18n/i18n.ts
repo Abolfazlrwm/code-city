@@ -1,13 +1,13 @@
 import type { StringKey, StringTable } from './en.ts';
 import { en } from './en.ts';
-import { fa } from './fa.ts';
 
 export type Locale = 'en' | 'fa';
 export type Params = Readonly<Record<string, string | number>>;
 
 export const LOCALES: readonly Locale[] = ['en', 'fa'];
 
-const tables: Record<Locale, StringTable> = { en, fa };
+/** English ships with the app; other languages load on first use (see loadLocale). */
+const tables: Partial<Record<Locale, StringTable>> = { en };
 const directions: Record<Locale, 'ltr' | 'rtl'> = { en: 'ltr', fa: 'rtl' };
 let current: Locale = 'en';
 
@@ -58,7 +58,20 @@ export function getLocale(): Locale {
   return current;
 }
 
+/** Fetch a language's strings (once) so that it can be used. */
+export async function loadLocale(locale: Locale): Promise<void> {
+  if (tables[locale]) return;
+  if (locale === 'fa') tables.fa = (await import('./fa.ts')).fa;
+}
+
+/** Whether a language's strings are available without waiting. */
+export function localeLoaded(locale: Locale): boolean {
+  return tables[locale] !== undefined;
+}
+
+/** Switch the language; its strings must have been loaded (see loadLocale). */
 export function setLocale(locale: Locale): void {
+  if (!tables[locale]) throw new Error(`Strings for "${locale}" are not loaded`);
   current = locale;
 }
 
@@ -83,7 +96,7 @@ export function joinList(parts: readonly string[]): string {
  * locales (see isolate).
  */
 export function t(key: StringKey, params: Params = {}): string {
-  const template = tables[current][key];
+  const template = (tables[current] ?? en)[key];
   return template.replace(/\{(\w+)\}/g, (match, name: string) => {
     const value = params[name];
     if (value === undefined) {

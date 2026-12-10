@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { en } from './en.ts';
 import { fa } from './fa.ts';
 import {
@@ -7,11 +7,16 @@ import {
   formatNumber,
   formatRelativeTime,
   joinList,
+  loadLocale,
   setLocale,
   t,
   textDirection,
   tn,
 } from './i18n.ts';
+
+beforeAll(async () => {
+  await loadLocale('fa');
+});
 
 const NOW = Date.UTC(2026, 0, 1, 12);
 
@@ -94,5 +99,22 @@ describe('Persian', () => {
       expect(persian.trim(), key).not.toBe('');
       expect(placeholders(persian), key).toEqual(placeholders(english));
     }
+  });
+});
+
+describe('loadLocale', () => {
+  it('loads Persian only when asked, and refuses to switch to it before', async () => {
+    vi.resetModules();
+    const fresh = await import('./i18n.ts');
+    expect(fresh.localeLoaded('en')).toBe(true);
+    expect(fresh.localeLoaded('fa')).toBe(false);
+    expect(() => {
+      fresh.setLocale('fa');
+    }).toThrow(/not loaded/);
+    await fresh.loadLocale('fa');
+    fresh.setLocale('fa');
+    expect(fresh.t('form.submit')).toBe(fa['form.submit']);
+    expect(fresh.textDirection()).toBe('rtl');
+    fresh.setLocale('en');
   });
 });

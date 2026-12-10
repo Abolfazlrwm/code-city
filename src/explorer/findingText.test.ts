@@ -1,7 +1,11 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { Finding, FindingKind } from '../analysis/architecture/architecture.ts';
-import { setLocale } from '../i18n/i18n.ts';
+import { loadLocale, setLocale } from '../i18n/i18n.ts';
 import { describeFinding, formatMetric, moduleName, searchText } from './findingText.ts';
+
+beforeAll(async () => {
+  await loadLocale('fa');
+});
 
 function finding(kind: FindingKind, overrides: Partial<Finding> = {}): Finding {
   return {

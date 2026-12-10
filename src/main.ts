@@ -2,7 +2,8 @@ import './styles.css';
 import { App } from './app/app.ts';
 import { useLocale } from './app/locale.ts';
 import { loadPreferences, savePreferences } from './app/preferences.ts';
-import { detectLocale, getLocale } from './i18n/i18n.ts';
+import type { Locale } from './i18n/i18n.ts';
+import { detectLocale, getLocale, loadLocale } from './i18n/i18n.ts';
 import { WebGLUnavailableError } from './render/stage.ts';
 import { h, relabel } from './ui/dom.ts';
 
@@ -11,8 +12,18 @@ if (!root) {
   throw new Error('Missing #app root element');
 }
 
+/** Load a language's strings and use it; English (bundled) if they cannot be fetched. */
+async function chooseLocale(locale: Locale): Promise<void> {
+  try {
+    await loadLocale(locale);
+    useLocale(locale);
+  } catch {
+    useLocale('en');
+  }
+}
+
 // The language must be known before the interface is built.
-useLocale(detectLocale(loadPreferences().locale, navigator.languages));
+await chooseLocale(detectLocale(loadPreferences().locale, navigator.languages));
 
 try {
   const app = new App(root);
@@ -49,9 +60,10 @@ try {
           on: {
             click: () => {
               const locale = getLocale() === 'fa' ? 'en' : 'fa';
-              useLocale(locale);
-              savePreferences({ ...loadPreferences(), locale });
-              relabel(document.body);
+              void chooseLocale(locale).then(() => {
+                savePreferences({ ...loadPreferences(), locale: getLocale() });
+                relabel(document.body);
+              });
             },
           },
         }),
