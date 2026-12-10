@@ -7,6 +7,7 @@ import type { HeightScale } from '../model/metrics.ts';
 import { joinList, t } from '../i18n/i18n.ts';
 import { CameraRig } from '../render/cameraRig.ts';
 import type { PickTarget } from '../render/cityView.ts';
+import type { Insets } from '../render/insets.ts';
 import { createPlaceholderSkyline } from '../render/placeholder.ts';
 import { landmarkDistricts, placeLabels } from '../render/districtLabels.ts';
 import type { ScreenBox } from '../render/districtLabels.ts';
@@ -363,11 +364,11 @@ export class CityScene {
   }
 
   /**
-   * Side panels cover `left` and `right` CSS pixels of the map: the view
-   * centres in the free part between them (and framing fits the city there).
+   * Panels cover the map's edges by `insets`: the view centres in the free
+   * part between them (and framing fits the city there).
    */
-  setViewInsets(left: number, right: number, animate = true): void {
-    this.stage.setViewInsets(left, right, animate && !this.reducedMotion);
+  setViewInsets(insets: Insets, animate = true): void {
+    this.stage.setViewInsets(insets, animate && !this.reducedMotion);
   }
 
   /** Jump the automatic day cycle (the start screen opens at dusk). */

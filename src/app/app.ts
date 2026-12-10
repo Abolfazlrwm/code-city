@@ -42,6 +42,7 @@ import { buildTimeline, unionFiles } from '../model/timeline.ts';
 import { diffCities } from '../model/cityDiff.ts';
 import { compareMoments, comparisonColors } from '../model/compareMoments.ts';
 import { growIn } from '../render/growIn.ts';
+import { NO_INSETS, panelInsets } from '../render/insets.ts';
 import { buildingRows, fileUrl, historyUrl } from '../ui/buildingInfo.ts';
 import { CardDialog } from '../ui/cardDialog.ts';
 import { CompareCard } from '../ui/compareCard.ts';
@@ -231,7 +232,7 @@ export class App {
   private readonly dockObserver = new ResizeObserver(() => {
     this.updateDock();
   });
-  /** The map and the panels along its sides; the city centres between them. */
+  /** The map and the panels along its edges; the city centres between them. */
   private readonly sideObserver = new ResizeObserver(() => {
     this.updateViewInsets();
   });
@@ -555,8 +556,9 @@ export class App {
   private attachScene(): void {
     const root = this.root;
     this.sceneRef = new CityScene(this.viewport);
-    for (const element of [this.viewport, this.panel, this.insights.element]) {
-      this.sideObserver.observe(element);
+    const header = root.querySelector('header');
+    for (const element of [this.viewport, this.panel, this.insights.element, header]) {
+      if (element) this.sideObserver.observe(element);
     }
     this.explorer = new ExplorerControl({
       mount: (element) => {
@@ -1741,31 +1743,42 @@ export class App {
 
   /**
    * Centre the city in the part of the map the panels leave free: the side
-   * panel on one side, insights or the explorer on the other. Not on phones
-   * (their panels are sheets), in embeds, or while a video of the whole
-   * canvas is being recorded.
+   * panel, insights and the explorer stand along the sides (along the bottom
+   * on phones, as sheets); the toolbar and docked panels lie along the top
+   * and bottom. Not on the start screen, in embeds, in photo mode or while a
+   * video is recorded: those show the whole canvas.
    */
   private updateViewInsets(animate = true): void {
     const scene = this.sceneRef;
     if (!scene) return;
-    const area = this.viewport.getBoundingClientRect();
-    let left = 0;
-    let right = 0;
-    if (!this.embed && this.recording === null && !compactLayout()) {
-      const panels = this.root.querySelectorAll<HTMLElement>(
-        '.side-panel, .insights-panel, .explorer-panel',
-      );
-      for (const panel of panels) {
-        const rect = panel.getBoundingClientRect();
-        if (panel.hidden || rect.width === 0) continue;
-        if (rect.left + rect.right < area.left + area.right) {
-          left = Math.max(left, rect.right - area.left);
-        } else {
-          right = Math.max(right, area.right - rect.left);
-        }
-      }
+    const whole =
+      this.embed ||
+      this.recording !== null ||
+      this.root.dataset.photo === 'on' ||
+      this.welcome.visible;
+    if (whole) {
+      scene.setViewInsets(NO_INSETS, animate);
+      return;
     }
-    scene.setViewInsets(left, right, animate);
+    const measure = (element: Element | null): DOMRect[] =>
+      element instanceof HTMLElement && element.isConnected && !element.hidden
+        ? [element.getBoundingClientRect()]
+        : [];
+    const panels = [
+      this.panel,
+      this.insights.element,
+      this.root.querySelector('.explorer-panel'),
+    ].flatMap(measure);
+    const bars = [this.root.querySelector('header'), ...this.docked].flatMap(measure);
+    const compact = compactLayout();
+    scene.setViewInsets(
+      panelInsets(
+        this.viewport.getBoundingClientRect(),
+        compact ? [] : panels,
+        compact ? [...bars, ...panels] : bars,
+      ),
+      animate,
+    );
   }
 
   private dock(element: HTMLElement): void {
@@ -1782,6 +1795,7 @@ export class App {
       if (rect.height > 0) height = Math.max(height, window.innerHeight - rect.top);
     }
     this.root.style.setProperty('--dock-height', `${String(Math.round(height))}px`);
+    this.updateViewInsets();
   }
 
   private setEmbed(on: boolean): void {

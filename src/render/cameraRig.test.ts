@@ -4,7 +4,11 @@ import { CameraRig } from './cameraRig.ts';
 import type { Stage } from './stage.ts';
 
 /** Just enough of a stage for framing: a camera, a target and the map's size. */
-function fakeStage(width: number, height: number, visibleWidth = width): Stage {
+function fakeStage(
+  width: number,
+  height: number,
+  free: { width?: number; height?: number } = {},
+): Stage {
   const camera = new PerspectiveCamera(50, width / height, 0.5, 6000);
   const scene = new Scene();
   scene.fog = new Fog(0x000000, 600, 2400);
@@ -26,7 +30,8 @@ function fakeStage(width: number, height: number, visibleWidth = width): Stage {
     scene,
     width,
     height,
-    visibleWidth,
+    visibleWidth: free.width ?? width,
+    visibleHeight: free.height ?? height,
     onFrame: () => () => undefined,
     stopInertia: () => undefined,
     requestRender: () => undefined,
@@ -69,13 +74,22 @@ describe('CameraRig.frame', () => {
   it('fits the city into the part of the map that side panels leave free', () => {
     const full = fakeStage(1440, 900);
     new CameraRig(full).frame(center, radius, false, [roof]);
-    const narrow = fakeStage(1440, 900, 560);
+    const narrow = fakeStage(1440, 900, { width: 560 });
     new CameraRig(narrow).frame(center, radius, false, [roof]);
     expect(narrow.camera.position.length()).toBeGreaterThan(full.camera.position.length());
     // Within the free share of the width around the (shifted) centre.
     const point = onScreen(narrow, roof);
     expect(Math.abs(point.x)).toBeLessThanOrEqual(0.94 * (560 / 1440));
     expect(point.y).toBeLessThanOrEqual(0.9);
+  });
+
+  it('fits the city above docked panels and below the toolbar', () => {
+    const full = fakeStage(1440, 900);
+    new CameraRig(full).frame(center, radius, false, [roof]);
+    const docked = fakeStage(1440, 900, { height: 600 });
+    new CameraRig(docked).frame(center, radius, false, [roof]);
+    expect(docked.camera.position.length()).toBeGreaterThan(full.camera.position.length());
+    expect(onScreen(docked, roof).y).toBeLessThanOrEqual(0.9 * (600 / 900));
   });
 
   it('frames portrait screens by their width', () => {

@@ -67,14 +67,18 @@ export class CameraRig {
    * limits. The sphere overestimates a flat city, so the camera comes 15 %
    * closer than the sphere needs; `keep` (the tallest roofs) moves it back
    * just enough that those points stay in the picture. Only the part of the
-   * map that side panels leave free counts (the stage centres the view there).
+   * map that panels leave free counts (the stage centres the view there).
    */
   frame(center: Vector3, radius: number, animate = true, keep: readonly Vector3[] = []): void {
     const { camera, controls, scene } = this.stage;
     const fov = (camera.fov * Math.PI) / 180;
-    const freeShare = this.stage.visibleWidth / this.stage.width;
+    const freeX = this.stage.visibleWidth / this.stage.width;
+    const freeY = this.stage.visibleHeight / this.stage.height;
     // Portrait screens run out of horizontal field of view before vertical.
-    const halfFov = Math.min(fov / 2, Math.atan(Math.tan(fov / 2) * camera.aspect * freeShare));
+    const halfFov = Math.min(
+      Math.atan(Math.tan(fov / 2) * freeY),
+      Math.atan(Math.tan(fov / 2) * camera.aspect * freeX),
+    );
     let distance = (radius / Math.sin(halfFov)) * 0.85;
     const direction = new Vector3(1, 0.9, 1.25).normalize();
     const near = Math.max(0.1, radius / 3000);
@@ -93,7 +97,7 @@ export class CameraRig {
         probe.updateMatrixWorld();
         const inside = keep.every((target) => {
           point.copy(target).project(probe);
-          return point.z < 1 && Math.abs(point.x) <= 0.94 * freeShare && point.y <= 0.9;
+          return point.z < 1 && Math.abs(point.x) <= 0.94 * freeX && point.y <= 0.9 * freeY;
         });
         if (inside) break;
         distance *= 1.07;

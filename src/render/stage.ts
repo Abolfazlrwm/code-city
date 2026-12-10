@@ -13,6 +13,8 @@ import {
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { Material } from 'three';
+import { insetShift, NO_INSETS } from './insets.ts';
+import type { Insets } from './insets.ts';
 import type { QualityProfile } from './look.ts';
 
 /**
@@ -107,11 +109,10 @@ export class Stage {
   private previousFrame = 0;
   private wasAnimating = false;
   private viewShift = 0;
-  /** Panels covering the map's sides (CSS px); the view centres between them. */
-  private insetLeft = 0;
-  private insetRight = 0;
-  /** Current sideways shift for those panels (CSS px), easing towards its target. */
-  private insetShift = 0;
+  /** Panels covering the map's edges (CSS px); the view centres between them. */
+  private insets: Insets = NO_INSETS;
+  /** Current shift for those panels (CSS px, right and up), easing towards its target. */
+  private shift = { x: 0, y: 0 };
   private lastTime = -1;
   private elapsed = 0;
   private contextLost = false;
@@ -285,46 +286,53 @@ export class Stage {
   }
 
   /**
-   * Panels cover `left` and `right` CSS pixels of the map's sides: centre the
-   * view in the free part between them, easing there unless `animate` is false.
+   * Panels cover the map's edges by `insets`: centre the view in the free
+   * part between them, easing there unless `animate` is false.
    */
-  setViewInsets(left: number, right: number, animate = true): void {
-    this.insetLeft = Math.max(0, left);
-    this.insetRight = Math.max(0, right);
+  setViewInsets(insets: Insets, animate = true): void {
+    this.insets = insets;
     if (!animate) {
-      this.insetShift = this.insetTarget;
+      this.shift = insetShift(insets);
       this.applyViewShift();
     }
     this.dirty = true;
   }
 
-  /** Width of the map the side panels leave free (CSS px), at least a third of it. */
+  /** Width of the map the panels leave free (CSS px). */
   get visibleWidth(): number {
     const { width } = this;
-    return Math.max(width / 3, width - this.insetLeft - this.insetRight);
+    return Math.max(width / 4, width - this.insets.left - this.insets.right);
   }
 
-  private get insetTarget(): number {
-    return (this.insetLeft - this.insetRight) / 2;
+  /** Height of the map the panels leave free (CSS px). */
+  get visibleHeight(): number {
+    const { height } = this;
+    return Math.max(height / 4, height - this.insets.top - this.insets.bottom);
   }
 
   /** Ease the panel shift towards its target; true while it is still moving. */
   private easeViewShift(deltaSeconds: number): boolean {
-    const target = this.insetTarget;
-    if (this.insetShift === target) return false;
-    this.insetShift += (target - this.insetShift) * (1 - Math.exp(-deltaSeconds * 9));
-    if (Math.abs(target - this.insetShift) < 0.5) this.insetShift = target;
+    const target = insetShift(this.insets);
+    const shift = this.shift;
+    if (shift.x === target.x && shift.y === target.y) return false;
+    const step = 1 - Math.exp(-deltaSeconds * 9);
+    shift.x += (target.x - shift.x) * step;
+    shift.y += (target.y - shift.y) * step;
+    if (Math.abs(target.x - shift.x) < 0.5 && Math.abs(target.y - shift.y) < 0.5) {
+      this.shift = { ...target };
+    }
     this.applyViewShift();
     return true;
   }
 
   private applyViewShift(): void {
     const { width, height } = this;
-    const shift = this.viewShift * width + this.insetShift;
-    if (shift === 0) {
+    const right = this.viewShift * width + this.shift.x;
+    const up = this.shift.y;
+    if (right === 0 && up === 0) {
       this.camera.clearViewOffset();
     } else {
-      this.camera.setViewOffset(width, height, -shift, 0, width, height);
+      this.camera.setViewOffset(width, height, -right, up, width, height);
     }
     this.camera.updateProjectionMatrix();
   }
