@@ -1727,8 +1727,12 @@ export class App {
   }
 
   private coachSteps(): CoachStep[] {
-    const action = (id: string) => (): HTMLElement | null =>
-      this.panel.querySelector<HTMLElement>(`[data-action="${id}"]`);
+    // On phones the city's controls live in the Details sheet: open it so the
+    // control being explained is on screen.
+    const action = (id: string) => (): HTMLElement | null => {
+      if (compactLayout()) this.setPanelOpen(true);
+      return this.panel.querySelector<HTMLElement>(`[data-action="${id}"]`);
+    };
     return [
       { target: () => null, title: 'coach.city.title', body: 'coach.city.body' },
       { target: action('insights'), title: 'coach.insights.title', body: 'coach.insights.body' },

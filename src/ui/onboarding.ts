@@ -158,7 +158,10 @@ export class Onboarding {
       ),
     );
     const target = step.target();
-    this.highlight(target && target.getClientRects().length > 0 ? target : null);
+    const shown = target && target.getClientRects().length > 0 ? target : null;
+    // A control further down a scrolled panel comes into view first.
+    shown?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    this.highlight(shown);
     this.place();
     if (moveFocus) next.focus({ preventScroll: true });
   }
