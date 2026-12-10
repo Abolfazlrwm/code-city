@@ -60,6 +60,12 @@ a {
   text-align: right;
 }
 
+/* Paragraphs keep the alignment of their own language (an English description in the
+   Persian interface reads left to right from the left edge, and its ellipsis shows). */
+[dir='rtl'] p.bidi {
+  text-align: start;
+}
+
 [dir='ltr'] .bidi {
   text-align: left;
 }
