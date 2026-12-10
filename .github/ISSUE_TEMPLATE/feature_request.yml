@@ -1,0 +1,23 @@
+name: Idea or improvement
+description: Suggest a feature or a change to how Code City works.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would it help you do?
+      description: The question about a codebase, or the task, that Code City does not support well yet.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: How it could work. Sketches and links to similar tools are welcome.
+    validations:
+      required: true
+  - type: textarea
+    id: data
+    attributes:
+      label: Data it needs
+      description: Optional. Which public GitHub data it would use, and roughly how many API requests.
