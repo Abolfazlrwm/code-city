@@ -40,13 +40,13 @@ function afterPaint(): Promise<void> {
 
 try {
   const app = new App(root);
-  if (import.meta.env.DEV) {
-    // Available for local debugging only; production has no global app object.
-    (window as unknown as { codecity: App }).codecity = app;
-  }
   // The interface paints first; the 3D stage (a WebGL context) is built next.
   await afterPaint();
   app.start();
+  if (import.meta.env.DEV) {
+    // Available for local debugging only (once started); production has no global app object.
+    (window as unknown as { codecity: App }).codecity = app;
+  }
 } catch (error) {
   if (!(error instanceof WebGLUnavailableError)) throw error;
   root.replaceChildren(
