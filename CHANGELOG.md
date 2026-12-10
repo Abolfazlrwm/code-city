@@ -35,6 +35,9 @@ animation and the usual community files.
 
 ### Fixed
 
+- A feature whose code fails to download (a dropped connection, or files replaced by a new
+  deployment) now says so and loads on the next try; before, its button did nothing until the
+  page was reloaded.
 - The overview keeps the tallest tower in the picture on cities with one dominant tower.
 - On tablets the side panel no longer hides half of the city, and the tour frames its overview in
   the free part of the map.
