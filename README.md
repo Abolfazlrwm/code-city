@@ -357,11 +357,13 @@ full comparison with v2.0.0 are in [docs/performance.md](docs/performance.md).
 | v1.1.0  | Repository atlas, real captured plates and evidence-backed guided tours                 |
 | v2.0.0  | Cinematic city and landing, Insights, Tour 2.0, presets, passports and badges, Discover |
 | v3.0.0  | Architecture Explorer, City Quests, living city, sessions, photo mode, embeds, previews |
+| v3.1.0  | Framing around the interface, WCAG 2.2 AA audit, parallel shader compile, README demo   |
 
-Possible next steps: import resolvers for more languages (Rust, Java, Ruby), an optional AI
+Possible next steps: import resolvers for more languages (Rust, Java, Ruby, C#), an optional AI
 provider behind the architecture provider interface (with explicit consent and key handling), a
-hosted session relay, per-district culling for very large cities, and more gallery snapshots.
-Private repositories and a hosted token proxy are deliberately out of scope.
+hosted session relay, testing with real screen readers (NVDA, VoiceOver), per-district culling
+for very large cities, offline gallery cities through a service worker, and more gallery
+snapshots. Private repositories and a hosted token proxy are deliberately out of scope.
 
 ## The demo animation
 
