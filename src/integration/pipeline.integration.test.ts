@@ -66,40 +66,49 @@ const cities = {
 };
 
 describe('the analysis pipeline on gallery snapshots', () => {
-  it.each(Object.entries(cities))('%s: every stage agrees with the files', (_, city) => {
-    const { model, layout, insights, report, quests, tour, timeline, diff } = runPipeline(city);
-    const paths = new Set(city.data.tree.files.map((file) => file.path));
-    const half = layout.size / 2;
+  it.each(Object.entries(cities))(
+    '%s: every stage agrees with the files',
+    (_, city) => {
+      const { model, layout, insights, report, quests, tour, timeline, diff } = runPipeline(city);
+      const paths = new Set(city.data.tree.files.map((file) => file.path));
+      const half = layout.size / 2;
 
-    // Every building stands on its own lot inside the city square.
-    expect(layout.lots).toHaveLength(model.buildings.length);
-    for (const lot of layout.lots) {
-      expect(Math.abs(lot.cx) + lot.w / 2).toBeLessThanOrEqual(half + 1e-6);
-      expect(Math.abs(lot.cz) + lot.d / 2).toBeLessThanOrEqual(half + 1e-6);
-    }
-    // Buildings (or blocks of several files) account for every file at head.
-    const atHead = model.buildings.filter((building) => building.atHead);
-    expect(atHead.reduce((sum, building) => sum + building.fileCount, 0)).toBe(paths.size);
-    expect(insights.totals.files).toBe(paths.size);
+      // Every building stands on its own lot inside the city square.
+      expect(layout.lots).toHaveLength(model.buildings.length);
+      for (const lot of layout.lots) {
+        expect(Math.abs(lot.cx) + lot.w / 2).toBeLessThanOrEqual(half + 1e-6);
+        expect(Math.abs(lot.cz) + lot.d / 2).toBeLessThanOrEqual(half + 1e-6);
+      }
+      // Buildings (or blocks of several files) account for every file at head.
+      const atHead = model.buildings.filter((building) => building.atHead);
+      expect(atHead.reduce((sum, building) => sum + building.fileCount, 0)).toBe(paths.size);
+      expect(insights.totals.files).toBe(paths.size);
 
-    for (const finding of report.findings) {
-      for (const path of finding.files) expect(paths.has(path), path).toBe(true);
-    }
-    expect(quests.length).toBeGreaterThan(0);
-    for (const quest of quests) {
-      for (const path of quest.targets) expect(paths.has(path), `${quest.id}: ${path}`).toBe(true);
-    }
-    for (const stop of tour) {
-      if (stop.target === 'building') expect(paths.has(stop.path), stop.path).toBe(true);
-    }
-    // Oldest first, inside the timeline's span.
-    for (let i = 1; i < timeline.commits.length; i++) {
-      expect(timeline.commits[i]?.date).toBeGreaterThanOrEqual(timeline.commits[i - 1]?.date ?? 0);
-    }
-    // Refreshing an unchanged city reports nothing.
-    expect(diff).toMatchObject({ newCommits: [], added: [], removed: [], modified: [] });
-    expect(diff.addedLinks).toEqual([]);
-  });
+      for (const finding of report.findings) {
+        for (const path of finding.files) expect(paths.has(path), path).toBe(true);
+      }
+      expect(quests.length).toBeGreaterThan(0);
+      for (const quest of quests) {
+        for (const path of quest.targets)
+          expect(paths.has(path), `${quest.id}: ${path}`).toBe(true);
+      }
+      for (const stop of tour) {
+        if (stop.target === 'building') expect(paths.has(stop.path), stop.path).toBe(true);
+      }
+      // Oldest first, inside the timeline's span.
+      for (let i = 1; i < timeline.commits.length; i++) {
+        expect(timeline.commits[i]?.date).toBeGreaterThanOrEqual(
+          timeline.commits[i - 1]?.date ?? 0,
+        );
+      }
+      // Refreshing an unchanged city reports nothing.
+      expect(diff).toMatchObject({ newCommits: [], added: [], removed: [], modified: [] });
+      expect(diff.addedLinks).toEqual([]);
+      // Correctness, not speed (docs/performance.md measures that): golang/go's
+      // 16,779 files can outlast Vitest's 5 s default on a busy machine.
+    },
+    30_000,
+  );
 
   it('caps a huge city to the building budget and still lays out every block', () => {
     const go = cities['golang/go'];
@@ -109,7 +118,7 @@ describe('the analysis pipeline on gallery snapshots', () => {
     expect(layout.lots).toHaveLength(model.buildings.length);
     // Aggregated blocks still count their files.
     expect(insights.totals.files).toBe(go.data.tree.files.length);
-  });
+  }, 30_000);
 });
 
 describe('degenerate repositories', () => {
