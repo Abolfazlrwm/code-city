@@ -6,6 +6,9 @@
  * Headless Chrome with software WebGL. Gallery checks must not touch the GitHub API
  * (requests to it are counted, and the gallery must need none). Exits non-zero on
  * the first failed check; timings are reported, not judged (software rendering).
+ * SMOKE_GPU=1 renders on the machine's GPU instead: much faster, and still able to
+ * record video when other work keeps the CPU busy (software WebGL then drops to about
+ * one frame per second and the video encoder gets no frames).
  */
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
@@ -17,7 +20,10 @@ const github = /https:\/\/(api\.github\.com|raw\.githubusercontent\.com)\//;
 const browser = await chromium.launch({
   channel: process.env.SMOKE_CHANNEL ?? 'chrome',
   headless: true,
-  args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+  args:
+    process.env.SMOKE_GPU === '1'
+      ? ['--enable-gpu', '--ignore-gpu-blocklist']
+      : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
 });
 
 async function session(name, options, body) {

@@ -45,7 +45,8 @@ requests. A personal access token (Token button) raises the live limit; it stays
 
 ```bash
 npm run check                          # lint, format check, type check, tests, build
-npm run smoke                          # browser smoke test (with npm run dev running)
+npm run smoke                          # browser smoke test (with npm run dev running;
+                                       # SMOKE_GPU=1 renders on the GPU, for busy machines)
 npm run audit:ui -- http://localhost:5173/ desktop,mobile all   # for visible changes
 ```
 
