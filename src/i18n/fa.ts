@@ -1108,4 +1108,5 @@ export const fa: StringTable = {
   'actions.explore': 'کاوش',
   'actions.share': 'اشتراک',
   'actions.more': 'بیشتر',
+  'embed.newTab': 'در زبانهٔ تازه باز می‌شود',
 };

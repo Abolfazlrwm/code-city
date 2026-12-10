@@ -171,10 +171,8 @@ export class TourPanel {
     this.marks.forEach((mark, i) => {
       const state = i === view.index ? 'current' : i < view.index ? 'past' : 'next';
       mark.dataset.state = state;
-      mark.setAttribute(
-        'aria-label',
-        t('tour.goto', { current: i + 1, total: count, label: view.labels[i] ?? '' }),
-      );
+      // The visible "3 Tower" names the button; the list gives its position.
+      mark.title = t('tour.goto', { current: i + 1, total: count, label: view.labels[i] ?? '' });
       if (state === 'current') mark.setAttribute('aria-current', 'step');
       else mark.removeAttribute('aria-current');
       // A fresh element restarts the dwell animation.

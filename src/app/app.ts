@@ -1753,7 +1753,8 @@ export class App {
     const date = formatDate(Math.min(...cities.map(dataDate)));
     const snapshot = cities.every((city) => city.snapshotDate !== null);
     this.embedBadge.href = this.appUrl(this.shareHash());
-    this.embedBadge.setAttribute('aria-label', t('embed.openLabel', { repo }));
+    // The visible text names the link; a hidden note says where it opens.
+    this.embedBadge.title = t('embed.openLabel', { repo });
     replaceChildren(
       this.embedBadge,
       h('span', { class: 'embed-badge-mark', attrs: { 'aria-hidden': 'true' } }, icon('atlas', 18)),
@@ -1767,6 +1768,7 @@ export class App {
         }),
       ),
       h('span', { class: 'embed-badge-open', text: t('embed.open') }),
+      h('span', { class: 'visually-hidden', text: ` (${t('embed.newTab')})` }),
     );
     this.startEmbedDrift();
   }

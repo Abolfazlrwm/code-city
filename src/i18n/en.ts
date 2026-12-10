@@ -1106,6 +1106,7 @@ export const en = {
   'actions.explore': 'Explore',
   'actions.share': 'Share',
   'actions.more': 'More',
+  'embed.newTab': 'opens in a new tab',
 } as const;
 
 export type StringKey = keyof typeof en;

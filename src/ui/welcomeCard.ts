@@ -223,7 +223,8 @@ export class WelcomeCard {
             attrs: {
               type: 'button',
               'aria-pressed': String(i === this.chosen),
-              'aria-label': t('landing.preview', { repo: entry.fullName }),
+              // The visible name is the accessible name; the action is the tooltip.
+              title: t('landing.preview', { repo: entry.fullName }),
             },
             on: {
               click: () => {
