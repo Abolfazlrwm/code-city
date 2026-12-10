@@ -10,7 +10,8 @@
 **[Discover 12 cities (no API requests)](https://abolfazlrwm.github.io/code-city/#/gallery)** ·
 **[Take the Vite tour](https://abolfazlrwm.github.io/code-city/#/gallery/vitejs/vite/tour)** ·
 [Releases](https://github.com/Abolfazlrwm/code-city/releases) ·
-[Design notes](docs/README.md)
+[Design notes](docs/README.md) ·
+[فارسی](README.fa.md)
 
 [![CI](https://github.com/Abolfazlrwm/code-city/actions/workflows/ci.yml/badge.svg)](https://github.com/Abolfazlrwm/code-city/actions/workflows/ci.yml)
 [![Deploy](https://github.com/Abolfazlrwm/code-city/actions/workflows/deploy.yml/badge.svg)](https://github.com/Abolfazlrwm/code-city/actions/workflows/deploy.yml)
@@ -18,6 +19,7 @@
 
 **شهر کد:** نام یک مخزن عمومی گیت‌هاب را وارد کنید یا یکی از شهرهای آمادهٔ بخش «کشف شهرها» را باز
 کنید. رابط کاربری کاملاً فارسی و راست‌به‌چپ است؛ با دکمهٔ **فارسی** زبان را عوض کنید.
+[راهنمای کامل فارسی](README.fa.md)
 
 ## What it is
 
