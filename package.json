@@ -36,6 +36,7 @@
     "atlas:plates": "node scripts/render-plates.mjs",
     "social:preview": "node scripts/render-social.mjs",
     "share:pages": "node scripts/share-pages.mjs",
+    "launch:check": "node scripts/launch-check.mjs",
     "smoke": "node scripts/smoke.mjs",
     "audit:ui": "node scripts/audit-ui.mjs",
     "relay": "node --experimental-strip-types scripts/relay.ts"
