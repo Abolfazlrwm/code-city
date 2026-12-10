@@ -325,7 +325,6 @@ export class SettingsDialog {
     });
     this.syncs.push((state) => {
       button.setAttribute('aria-checked', String(read(state)));
-      button.setAttribute('aria-pressed', String(read(state)));
     });
     return h('div', { class: 'setting-row' }, button);
   }
