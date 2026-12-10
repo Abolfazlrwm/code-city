@@ -33,6 +33,8 @@ export interface SessionControlOptions {
   /** Select a file's building and fly to it. */
   readonly showFile: (path: string) => void;
   readonly onChange: (active: boolean) => void;
+  /** Make the card visible (on phones it lives in a sheet that may be folded away). */
+  readonly reveal: () => void;
 }
 
 /** What the lazily loaded session code provides. */
@@ -220,8 +222,13 @@ export class SessionControl {
 
   /** Start a session (or show the current one). */
   toggle(): void {
-    if (this.link) this.panel?.focus();
+    if (this.link) this.showCard();
     else void this.start();
+  }
+
+  private showCard(): void {
+    this.options.reveal();
+    this.panel?.focus();
   }
 
   async start(): Promise<void> {
@@ -231,7 +238,7 @@ export class SessionControl {
     window.history.replaceState(null, '', withSession(window.location.hash, link));
     await this.join(link);
     this.panel?.say(t('session.started'));
-    this.panel?.focus();
+    this.showCard();
   }
 
   /** The address changed: join the session it names, or keep the current one in it. */

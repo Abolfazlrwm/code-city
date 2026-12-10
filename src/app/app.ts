@@ -654,6 +654,9 @@ export class App {
       onChange: (active) => {
         this.summary.setActionExpanded('together', active, 'session-card');
       },
+      reveal: () => {
+        this.setPanelOpen(true);
+      },
     });
     this.scene.stage.controls.addEventListener('start', () => {
       this.pauseTour();
