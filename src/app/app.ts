@@ -2390,6 +2390,19 @@ export class App {
     const instance = entry?.city.instance;
     if (!session || !entry || !instance) return;
     const { stop } = entry;
+    const narration = narrate(stop);
+    session.dwell = dwellFor(narration);
+    this.tourPanel.show({
+      repo: entry.city.data.info.fullName,
+      narration,
+      index: session.index,
+      labels: session.stops.map((other) => narrate(other.stop).label),
+      playing: session.playing,
+      dwell: session.dwell,
+    });
+    // Fly with the tour panel in place (and the side panel gone), so the
+    // camera frames each stop in the part of the map that stays free.
+    this.updateViewInsets();
     if (fly) {
       if (stop.target === 'city') this.scene.overviewCity(instance);
       else
@@ -2401,16 +2414,6 @@ export class App {
         );
     }
     this.scene.setTourDrift(session.playing);
-    const narration = narrate(stop);
-    session.dwell = dwellFor(narration);
-    this.tourPanel.show({
-      repo: entry.city.data.info.fullName,
-      narration,
-      index: session.index,
-      labels: session.stops.map((other) => narrate(other.stop).label),
-      playing: session.playing,
-      dwell: session.dwell,
-    });
   }
 
   /** Jump to a stop from the timeline (manual navigation pauses autoplay). */
