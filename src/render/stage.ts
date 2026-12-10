@@ -107,6 +107,11 @@ export class Stage {
   private previousFrame = 0;
   private wasAnimating = false;
   private viewShift = 0;
+  /** Panels covering the map's sides (CSS px); the view centres between them. */
+  private insetLeft = 0;
+  private insetRight = 0;
+  /** Current sideways shift for those panels (CSS px), easing towards its target. */
+  private insetShift = 0;
   private lastTime = -1;
   private elapsed = 0;
   private contextLost = false;
@@ -279,12 +284,47 @@ export class Stage {
     this.dirty = true;
   }
 
+  /**
+   * Panels cover `left` and `right` CSS pixels of the map's sides: centre the
+   * view in the free part between them, easing there unless `animate` is false.
+   */
+  setViewInsets(left: number, right: number, animate = true): void {
+    this.insetLeft = Math.max(0, left);
+    this.insetRight = Math.max(0, right);
+    if (!animate) {
+      this.insetShift = this.insetTarget;
+      this.applyViewShift();
+    }
+    this.dirty = true;
+  }
+
+  /** Width of the map the side panels leave free (CSS px), at least a third of it. */
+  get visibleWidth(): number {
+    const { width } = this;
+    return Math.max(width / 3, width - this.insetLeft - this.insetRight);
+  }
+
+  private get insetTarget(): number {
+    return (this.insetLeft - this.insetRight) / 2;
+  }
+
+  /** Ease the panel shift towards its target; true while it is still moving. */
+  private easeViewShift(deltaSeconds: number): boolean {
+    const target = this.insetTarget;
+    if (this.insetShift === target) return false;
+    this.insetShift += (target - this.insetShift) * (1 - Math.exp(-deltaSeconds * 9));
+    if (Math.abs(target - this.insetShift) < 0.5) this.insetShift = target;
+    this.applyViewShift();
+    return true;
+  }
+
   private applyViewShift(): void {
     const { width, height } = this;
-    if (this.viewShift === 0) {
+    const shift = this.viewShift * width + this.insetShift;
+    if (shift === 0) {
       this.camera.clearViewOffset();
     } else {
-      this.camera.setViewOffset(width, height, -this.viewShift * width, 0, width, height);
+      this.camera.setViewOffset(width, height, -shift, 0, width, height);
     }
     this.camera.updateProjectionMatrix();
   }
@@ -377,6 +417,8 @@ export class Stage {
     );
     const ratio = Math.min(longSide, limit) / Math.max(width, height);
     const previous = this.renderer.getPixelRatio();
+    // The picture has no panels over it: the city goes back to its middle.
+    this.camera.clearViewOffset();
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(width, height, false);
     this.renderer.render(this.scene, this.camera);
@@ -387,6 +429,7 @@ export class Stage {
     copy.getContext('2d')?.drawImage(source, 0, 0);
     this.renderer.setPixelRatio(previous);
     this.renderer.setSize(width, height, false);
+    this.applyViewShift();
     this.dirty = true;
     return copy;
   }
@@ -466,6 +509,7 @@ export class Stage {
     this.elapsed += deltaSeconds;
 
     let animating = this.controls.update(deltaSeconds);
+    if (this.easeViewShift(deltaSeconds)) animating = true;
     this.adaptResolution(time);
     for (const callback of this.frameCallbacks) {
       if (callback(deltaSeconds, this.elapsed) === true) {

@@ -4,7 +4,7 @@ import { CameraRig } from './cameraRig.ts';
 import type { Stage } from './stage.ts';
 
 /** Just enough of a stage for framing: a camera, a target and the map's size. */
-function fakeStage(width: number, height: number): Stage {
+function fakeStage(width: number, height: number, visibleWidth = width): Stage {
   const camera = new PerspectiveCamera(50, width / height, 0.5, 6000);
   const scene = new Scene();
   scene.fog = new Fog(0x000000, 600, 2400);
@@ -26,6 +26,7 @@ function fakeStage(width: number, height: number): Stage {
     scene,
     width,
     height,
+    visibleWidth,
     onFrame: () => () => undefined,
     stopInertia: () => undefined,
     requestRender: () => undefined,
@@ -63,6 +64,18 @@ describe('CameraRig.frame', () => {
     new CameraRig(stage).frame(new Vector3(40, 0, -10), radius, false);
     expect(stage.controls.target.toArray()).toEqual([40, 0, -10]);
     expect(stage.controls.maxDistance).toBeGreaterThan(stage.camera.position.distanceTo(center));
+  });
+
+  it('fits the city into the part of the map that side panels leave free', () => {
+    const full = fakeStage(1440, 900);
+    new CameraRig(full).frame(center, radius, false, [roof]);
+    const narrow = fakeStage(1440, 900, 560);
+    new CameraRig(narrow).frame(center, radius, false, [roof]);
+    expect(narrow.camera.position.length()).toBeGreaterThan(full.camera.position.length());
+    // Within the free share of the width around the (shifted) centre.
+    const point = onScreen(narrow, roof);
+    expect(Math.abs(point.x)).toBeLessThanOrEqual(0.94 * (560 / 1440));
+    expect(point.y).toBeLessThanOrEqual(0.9);
   });
 
   it('frames portrait screens by their width', () => {

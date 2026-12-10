@@ -362,6 +362,14 @@ export class CityScene {
     this.stage.requestRender();
   }
 
+  /**
+   * Side panels cover `left` and `right` CSS pixels of the map: the view
+   * centres in the free part between them (and framing fits the city there).
+   */
+  setViewInsets(left: number, right: number, animate = true): void {
+    this.stage.setViewInsets(left, right, animate && !this.reducedMotion);
+  }
+
   /** Jump the automatic day cycle (the start screen opens at dusk). */
   setDayPhase(phase: number): void {
     if (this.look.timeOfDay === 'auto') this.weather.setPhase(phase);

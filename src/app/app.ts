@@ -231,6 +231,10 @@ export class App {
   private readonly dockObserver = new ResizeObserver(() => {
     this.updateDock();
   });
+  /** The map and the panels along its sides; the city centres between them. */
+  private readonly sideObserver = new ResizeObserver(() => {
+    this.updateViewInsets();
+  });
   /** Embed mode (`?embed`): only the city, with a badge naming it and its data date. */
   private embed = false;
   /** The visitor took the camera in an embedded city: it stops turning by itself. */
@@ -551,9 +555,13 @@ export class App {
   private attachScene(): void {
     const root = this.root;
     this.sceneRef = new CityScene(this.viewport);
+    for (const element of [this.viewport, this.panel, this.insights.element]) {
+      this.sideObserver.observe(element);
+    }
     this.explorer = new ExplorerControl({
       mount: (element) => {
         root.append(element);
+        this.sideObserver.observe(element);
       },
       scene: this.scene,
       target: () => this.explorerTarget(),
@@ -1532,6 +1540,8 @@ export class App {
     this.timeline.close();
     this.setPanelOpen(false);
     this.compareCard.hide();
+    // Panels just closed: frame the city for the space they leave free.
+    this.updateViewInsets();
     const layout = this.layoutOf(city.model);
     city.instance = measure('codecity:scene', () =>
       this.scene.showCity(city.model, layout, this.preferences.heightScale),
@@ -1729,6 +1739,35 @@ export class App {
     ];
   }
 
+  /**
+   * Centre the city in the part of the map the panels leave free: the side
+   * panel on one side, insights or the explorer on the other. Not on phones
+   * (their panels are sheets), in embeds, or while a video of the whole
+   * canvas is being recorded.
+   */
+  private updateViewInsets(animate = true): void {
+    const scene = this.sceneRef;
+    if (!scene) return;
+    const area = this.viewport.getBoundingClientRect();
+    let left = 0;
+    let right = 0;
+    if (!this.embed && this.recording === null && !compactLayout()) {
+      const panels = this.root.querySelectorAll<HTMLElement>(
+        '.side-panel, .insights-panel, .explorer-panel',
+      );
+      for (const panel of panels) {
+        const rect = panel.getBoundingClientRect();
+        if (panel.hidden || rect.width === 0) continue;
+        if (rect.left + rect.right < area.left + area.right) {
+          left = Math.max(left, rect.right - area.left);
+        } else {
+          right = Math.max(right, area.right - rect.left);
+        }
+      }
+    }
+    scene.setViewInsets(left, right, animate);
+  }
+
   private dock(element: HTMLElement): void {
     this.docked.add(element);
     this.dockObserver.observe(element);
@@ -1751,6 +1790,7 @@ export class App {
     if (on) this.root.dataset.embed = 'on';
     else delete this.root.dataset.embed;
     this.embedBadge.hidden = !on;
+    this.updateViewInsets(false);
   }
 
   /** Name the embedded city and the date of its data; link to the full app. */
@@ -2065,6 +2105,7 @@ export class App {
     this.setPanelOpen(false);
     this.summary.hide();
     this.closeInsights();
+    this.updateViewInsets();
     const placements = this.cities.map((city) => ({
       model: city.model,
       layout: this.layoutOf(city.model),
@@ -2491,6 +2532,8 @@ export class App {
     const captionDate = Math.min(...recordedCities.map(dataDate));
     const controller = new AbortController();
     this.recording = controller;
+    // The video shows the whole canvas: the city goes back to its middle.
+    this.updateViewInsets(false);
     this.selection.hide();
     this.recordingBar.show(() => {
       controller.abort();
@@ -2523,6 +2566,7 @@ export class App {
     } finally {
       this.recording = null;
       this.recordingBar.hide();
+      this.updateViewInsets();
     }
   }
 
