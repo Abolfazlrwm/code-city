@@ -76,7 +76,8 @@ warm-up call removed.
   second long task (280–410 ms) that still runs after the first paint.
 - **What changed:** a new city's shaders are compiled with `renderer.compileAsync`, which lets
   the browser compile them in parallel (`KHR_parallel_shader_compile`), and the stage holds back
-  drawing until they are ready (giving up after 4 s). The long task becomes two shorter ones
+  drawing until they are ready (giving up after 4 s); browsers without the extension compile on
+  the first frame as before. The long task becomes two shorter ones
   (city construction ≈ 170–230 ms, first frame ≈ 175–195 ms); the WebGL context is now the
   longest task.
 - Largest Contentful Paint (the hero headline) moved by less than its run-to-run variation, and
