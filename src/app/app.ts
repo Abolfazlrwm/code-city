@@ -1,4 +1,4 @@
-import { Vector3 } from 'three';
+import type * as SceneRuntime from './sceneRuntime.ts';
 import type { CityAnalysis } from '../analysis/cityAnalysis.ts';
 import { applyExactLines, graphFromEdges, summarizeAnalysis } from '../analysis/cityAnalysis.ts';
 import { browserStorage, TieredCache } from '../github/cache.ts';
@@ -76,16 +76,16 @@ import { buildingBudget } from '../render/look.ts';
 import { reducedMotion, setMotionMode } from '../render/motion.ts';
 import type { SettingsState } from '../ui/settingsDialog.ts';
 import { SettingsDialog } from '../ui/settingsDialog.ts';
-import { CityScene } from './cityScene.ts';
+import type { CityScene } from './cityScene.ts';
 import type { ExplorerTarget } from './explorerControl.ts';
 import { ExplorerControl } from './explorerControl.ts';
 import type { QuestTarget } from './questControl.ts';
 import { QuestControl } from './questControl.ts';
 import type { TimelineTarget } from './timelineControl.ts';
 import { TimelineControl } from './timelineControl.ts';
-import { PhotoControl } from './photoControl.ts';
+import type { PhotoControl } from './photoControl.ts';
 import type { SessionCity } from './sessionControl.ts';
-import { SessionControl, TIME_SUFFIX } from './sessionControl.ts';
+import type { SessionControl } from './sessionControl.ts';
 import { loadActivity, planActivityBudget } from './loadActivity.ts';
 import { loadAnalysis } from './loadAnalysis.ts';
 import { loadCiStatus } from './loadCi.ts';
@@ -99,7 +99,7 @@ import { loadRepository } from './loadRepository.ts';
 import { loadPreferences, savePreferences } from './preferences.ts';
 import type { Route } from './router.ts';
 import type { CameraView } from './router.ts';
-import { formatRoute, isEmbed, parseRoute, parseView } from './router.ts';
+import { formatRoute, isEmbed, parseRoute, parseView, TIME_SUFFIX } from './router.ts';
 import { TimeTravel } from './timeTravel.ts';
 
 const STEP_MESSAGES: Record<LoadStep, StringKey> = {
@@ -542,7 +542,12 @@ export class App {
       }
     });
     const header = root.querySelector('header');
-    if (header) chrome.observe(header);
+    if (header instanceof HTMLElement) {
+      // Toolbar commands use scene controllers. The landing form and its links
+      // already work: start() will pick up their route when the renderer arrives.
+      header.inert = true;
+      chrome.observe(header);
+    }
     chrome.observe(this.timeBar.element);
     this.dock(this.timeBar.element);
     this.dock(this.tourPanel.element);
@@ -559,7 +564,7 @@ export class App {
    * The 3D stage and everything that works on it. Built by start(), after the
    * interface has painted: creating a WebGL context takes a while on slow devices.
    */
-  private attachScene(): void {
+  private attachScene({ CityScene, PhotoControl, SessionControl }: typeof SceneRuntime): void {
     const root = this.root;
     this.sceneRef = new CityScene(this.viewport);
     const header = root.querySelector('header');
@@ -757,8 +762,10 @@ export class App {
   }
 
   /** Build the 3D stage and follow the address. Throws WebGLUnavailableError without WebGL 2. */
-  start(): void {
-    this.attachScene();
+  start(runtime: typeof SceneRuntime): void {
+    this.attachScene(runtime);
+    const header = this.root.querySelector('header');
+    if (header) header.inert = false;
     this.client.onRateLimitChange((info) => {
       this.rate.update(info, this.client.hasToken);
     });
@@ -1145,6 +1152,8 @@ export class App {
           maxBuildings: maxBuildingsForDevice(this.preferences.look.density),
         },
       );
+      const analysis = restored.analysis;
+      if (analysis && !analysis.failed) applyExactLines(model, analysis.lines);
       const instance = this.scene.showCity(
         model,
         this.layoutOf(model),
@@ -1152,10 +1161,8 @@ export class App {
       );
       instance.setAge(restored.age);
       if (restored.activity) instance.setActivity(restored.activity);
-      if (restored.analysis && !restored.analysis.failed) {
-        applyExactLines(model, restored.analysis.lines);
-        instance.refreshHeights();
-        instance.setDependencies(graphFromEdges(model, restored.analysis.edges));
+      if (analysis && !analysis.failed) {
+        instance.setDependencies(graphFromEdges(model, analysis.edges));
       }
       this.scene.setWeather(weatherFor(restored.ci?.state ?? 'none'));
       const wide = window.innerWidth >= 900;
@@ -1619,7 +1626,7 @@ export class App {
     const view = this.pendingView;
     if (view) {
       this.pendingView = null;
-      this.scene.rig.goTo(new Vector3(...view.position), new Vector3(...view.target), false);
+      this.scene.rig.goToView(view, false);
     }
     this.session.cityChanged();
     this.updateEmbedBadge();

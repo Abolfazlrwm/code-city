@@ -4,7 +4,7 @@ import { useLocale } from './app/locale.ts';
 import { loadPreferences, savePreferences } from './app/preferences.ts';
 import type { Locale } from './i18n/i18n.ts';
 import { detectLocale, getLocale, loadLocale } from './i18n/i18n.ts';
-import { WebGLUnavailableError } from './render/stage.ts';
+import { WebGLUnavailableError } from './render/graphicsError.ts';
 import { h, relabel } from './ui/dom.ts';
 
 const root = document.querySelector<HTMLDivElement>('#app');
@@ -38,24 +38,32 @@ function afterPaint(): Promise<void> {
   });
 }
 
+let runtimeDownloadFailed = false;
 try {
   const app = new App(root);
   // The interface paints first; the 3D stage (a WebGL context) is built next.
   await afterPaint();
-  app.start();
+  const runtime = await import('./app/sceneRuntime.ts').catch((error: unknown) => {
+    runtimeDownloadFailed = true;
+    throw error;
+  });
+  app.start(runtime);
   if (import.meta.env.DEV) {
     // Available for local debugging only (once started); production has no global app object.
     (window as unknown as { codecity: App }).codecity = app;
   }
 } catch (error) {
-  if (!(error instanceof WebGLUnavailableError)) throw error;
+  if (!runtimeDownloadFailed && !(error instanceof WebGLUnavailableError)) throw error;
   root.replaceChildren(
     h(
       'main',
       { class: 'card unsupported', attrs: { 'aria-labelledby': 'graphics-title' } },
       h('h1', { i18n: 'app.name' }),
-      h('h2', { id: 'graphics-title', i18n: 'webgl.title' }),
-      h('p', { i18n: 'webgl.body' }),
+      h('h2', {
+        id: 'graphics-title',
+        i18n: runtimeDownloadFailed ? 'error.download.title' : 'webgl.title',
+      }),
+      h('p', { i18n: runtimeDownloadFailed ? 'error.download.body' : 'webgl.body' }),
       h(
         'div',
         { class: 'action-row' },

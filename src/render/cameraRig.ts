@@ -1,4 +1,5 @@
 import { Fog, MathUtils, Spherical, Vector3 } from 'three';
+import type { CameraView } from '../app/router.ts';
 import type { Box3Like } from './cityView.ts';
 import { reducedMotion } from './motion.ts';
 import type { Stage } from './stage.ts';
@@ -54,6 +55,10 @@ export class CameraRig {
   }
 
   /** Move the camera to a position looking at a target (a photo preset, a shared view). */
+  goToView(view: CameraView, animate = true): void {
+    this.goTo(new Vector3(...view.position), new Vector3(...view.target), animate);
+  }
+
   goTo(position: Vector3, target: Vector3, animate = true): void {
     this.flyTo(position, target, animate ? 1.2 : 0);
   }

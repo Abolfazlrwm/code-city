@@ -1,4 +1,3 @@
-import { Vector3 } from 'three';
 import type { CameraPreset } from '../photo/cameraPresets.ts';
 import type { PhotoBar, PhotoSize } from '../photo/photoBar.ts';
 import type { Look } from '../render/look.ts';
@@ -134,7 +133,7 @@ export class PhotoControl {
       fov: camera.fov,
       aspect: camera.aspect,
     });
-    this.options.scene.rig.goTo(new Vector3(...view.position), new Vector3(...view.target));
+    this.options.scene.rig.goToView(view);
   }
 
   private async capture(size: PhotoSize): Promise<void> {

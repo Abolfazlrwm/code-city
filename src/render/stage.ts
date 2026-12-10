@@ -23,10 +23,7 @@ import type { QualityProfile } from './look.ts';
  */
 export type FrameCallback = (deltaSeconds: number, elapsedSeconds: number) => boolean | undefined;
 
-/** Renderer creation failed before a stage could be displayed. */
-export class WebGLUnavailableError extends Error {
-  override readonly name = 'WebGLUnavailableError';
-}
+import { WebGLUnavailableError } from './graphicsError.ts';
 
 export interface StageOptions {
   background?: number;

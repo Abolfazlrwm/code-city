@@ -159,3 +159,6 @@ export function formatRoute(route: Route): string {
         : '#/gallery';
   }
 }
+
+/** Suffix identifying a historical view in a shared session. */
+export const TIME_SUFFIX = '~time';

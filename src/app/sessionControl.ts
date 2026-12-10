@@ -9,7 +9,7 @@ import { h } from '../ui/dom.ts';
 import type { CityInstance } from './cityInstance.ts';
 import type { CityScene, PeerMarker } from './cityScene.ts';
 import type { Route, SessionLink } from './router.ts';
-import { formatRoute, parseRoute, parseSession, withSession } from './router.ts';
+import { formatRoute, parseRoute, parseSession, TIME_SUFFIX, withSession } from './router.ts';
 
 /** Where this explorer is, as far as the session is concerned. */
 export interface SessionCity {
@@ -54,7 +54,7 @@ type Arrival =
   | { readonly kind: 'file'; readonly path: string };
 
 const NAME_KEY = 'codecity:explorer';
-export const TIME_SUFFIX = '~time';
+export { TIME_SUFFIX } from './router.ts';
 const PATH_LIMIT = 400;
 /** Presence goes out at most this often while the camera moves (guides: smoother). */
 const PRESENCE_MS = 250;
