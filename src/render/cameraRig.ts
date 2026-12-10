@@ -62,18 +62,43 @@ export class CameraRig {
     return this.flight !== null;
   }
 
-  /** Frame a bounding sphere from a 3/4 view and adapt clipping, fog and zoom limits. */
-  frame(center: Vector3, radius: number, animate = true): void {
+  /**
+   * Frame a bounding sphere from a 3/4 view and adapt clipping, fog and zoom
+   * limits. The sphere overestimates a flat city, so the camera comes 15 %
+   * closer than the sphere needs; `keep` (the tallest roofs) moves it back
+   * just enough that those points stay in the picture.
+   */
+  frame(center: Vector3, radius: number, animate = true, keep: readonly Vector3[] = []): void {
     const { camera, controls, scene } = this.stage;
     const fov = (camera.fov * Math.PI) / 180;
     // Portrait screens run out of horizontal field of view before vertical.
     const halfFov = Math.min(fov / 2, Math.atan(Math.tan(fov / 2) * camera.aspect));
-    const distance = (radius / Math.sin(halfFov)) * 0.85;
+    let distance = (radius / Math.sin(halfFov)) * 0.85;
     const direction = new Vector3(1, 0.9, 1.25).normalize();
+    const near = Math.max(0.1, radius / 3000);
+    const far = Math.max(2000, radius * 30);
+    if (keep.length > 0) {
+      const probe = camera.clone();
+      probe.near = near;
+      probe.far = far;
+      probe.updateProjectionMatrix();
+      const point = new Vector3();
+      for (let step = 0; step < 12; step++) {
+        probe.position.copy(center).addScaledVector(direction, distance);
+        probe.lookAt(center);
+        probe.updateMatrixWorld();
+        const inside = keep.every((target) => {
+          point.copy(target).project(probe);
+          return point.z < 1 && Math.abs(point.x) <= 0.94 && point.y <= 0.9;
+        });
+        if (inside) break;
+        distance *= 1.07;
+      }
+    }
     const position = center.clone().addScaledVector(direction, distance);
 
-    camera.near = Math.max(0.1, radius / 3000);
-    camera.far = Math.max(2000, radius * 30);
+    camera.near = near;
+    camera.far = far;
     camera.updateProjectionMatrix();
     controls.minDistance = Math.max(2, radius / 150);
     controls.maxDistance = distance * 4;

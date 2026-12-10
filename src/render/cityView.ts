@@ -206,6 +206,20 @@ export class CityView {
     );
   }
 
+  /** The roof centre of the tallest building (local units), or null for an empty city. */
+  tallestTop(): { x: number; y: number; z: number } | null {
+    let tallest = -1;
+    let id = -1;
+    for (const [index, height] of this.heights.entries()) {
+      if (height > tallest) {
+        tallest = height;
+        id = index;
+      }
+    }
+    const box = id < 0 ? null : this.buildingBox(id);
+    return box ? { x: (box.minX + box.maxX) / 2, y: box.maxY, z: (box.minZ + box.maxZ) / 2 } : null;
+  }
+
   /** Radius of a sphere containing the whole city (for camera framing). */
   get radius(): number {
     let tallest = 0;

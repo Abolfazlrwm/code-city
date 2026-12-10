@@ -296,7 +296,7 @@ export class CityScene {
     const skyline = Math.max(...this.cities.map((city) => city.view.radius)) * 0.5;
     this.weather.setCitySize(radius, skyline);
     this.atmosphere.setCitySize(radius, skyline);
-    this.rig.frame(new Vector3(0, 0, 0), radius);
+    this.rig.frame(new Vector3(0, 0, 0), radius, true, this.roofs());
     this.pointerDirty = true;
     this.stage.requestRender();
     return this.cities;
@@ -621,7 +621,12 @@ export class CityScene {
   overviewCity(instance: CityInstance): void {
     this.clearTourMarker();
     for (const city of this.cities) city.setSelected(null);
-    this.rig.frame(new Vector3(instance.offsetX, 0, 0), instance.view.radius);
+    this.rig.frame(
+      new Vector3(instance.offsetX, 0, 0),
+      instance.view.radius,
+      true,
+      this.roofs(instance),
+    );
     this.stage.requestRender();
   }
 
@@ -693,8 +698,18 @@ export class CityScene {
   /** Fly back to the overview of all cities. */
   resetCamera(): void {
     if (this.cities.length > 0) {
-      this.rig.frame(new Vector3(0, 0, 0), this.radius());
+      this.rig.frame(new Vector3(0, 0, 0), this.radius(), true, this.roofs());
     }
+  }
+
+  /** The tallest roof of each city (or of one), kept in the picture when framing. */
+  private roofs(only?: CityInstance): Vector3[] {
+    const roofs: Vector3[] = [];
+    for (const city of only ? [only] : this.cities) {
+      const top = city.view.tallestTop();
+      if (top) roofs.push(new Vector3(top.x + city.offsetX, top.y, top.z));
+    }
+    return roofs;
   }
 
   private radius(): number {
