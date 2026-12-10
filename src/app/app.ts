@@ -191,8 +191,8 @@ interface LoadedCity {
 export class App {
   private readonly cache = new TieredCache({ storage: browserStorage() });
   private readonly client: GitHubClient;
-  /** Exposed for debugging and tests. */
-  readonly scene: CityScene;
+  private sceneRef: CityScene | null = null;
+  private readonly viewport: HTMLElement;
   private readonly panel: HTMLElement;
   private readonly panelToggle: HTMLButtonElement;
   private readonly status = new StatusCard();
@@ -220,11 +220,12 @@ export class App {
   private readonly welcome: WelcomeCard;
   private readonly insights: InsightsPanel;
   private insightsOpen = false;
-  private readonly explorer: ExplorerControl;
-  private readonly quests: QuestControl;
-  private readonly timeline: TimelineControl;
-  private readonly photo: PhotoControl;
-  private readonly session: SessionControl;
+  // Built with the 3D stage by start().
+  private explorer!: ExplorerControl;
+  private quests!: QuestControl;
+  private timeline!: TimelineControl;
+  private photo!: PhotoControl;
+  private session!: SessionControl;
   /** Embed mode (`?embed`): only the city, with a badge naming it and its data date. */
   private embed = false;
   /** The visitor took the camera in an embedded city: it stops turning by itself. */
@@ -376,6 +377,7 @@ export class App {
     });
     this.embedBadge.hidden = true;
     const viewport = h('main', { class: 'viewport', id: 'viewport' });
+    this.viewport = viewport;
     this.panelToggle = h('button', {
       class: 'sheet-handle',
       attrs: { type: 'button', 'aria-controls': 'panel-body', 'aria-expanded': 'true' },
@@ -526,7 +528,22 @@ export class App {
     const header = root.querySelector('header');
     if (header) chrome.observe(header);
     chrome.observe(this.timeBar.element);
-    this.scene = new CityScene(viewport);
+    // Until start() builds the 3D stage, show what the address asks for: the
+    // start screen's hero at once, or nothing for a city that is about to load.
+    if (parseRoute(window.location.hash).kind === 'home') {
+      this.welcome.show();
+      this.panel.hidden = true;
+      root.dataset.view = 'home';
+    }
+  }
+
+  /**
+   * The 3D stage and everything that works on it. Built by start(), after the
+   * interface has painted: creating a WebGL context takes a while on slow devices.
+   */
+  private attachScene(): void {
+    const root = this.root;
+    this.sceneRef = new CityScene(this.viewport);
     this.explorer = new ExplorerControl({
       mount: (element) => {
         root.append(element);
@@ -685,7 +702,15 @@ export class App {
     this.scene.setLook(this.preferences.look);
   }
 
+  /** The 3D scene (built by start()). Exposed for debugging and tests. */
+  get scene(): CityScene {
+    if (!this.sceneRef) throw new Error('The 3D scene is built by start()');
+    return this.sceneRef;
+  }
+
+  /** Build the 3D stage and follow the address. Throws WebGLUnavailableError without WebGL 2. */
   start(): void {
+    this.attachScene();
     this.client.onRateLimitChange((info) => {
       this.rate.update(info, this.client.hasToken);
     });

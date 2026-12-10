@@ -25,13 +25,28 @@ async function chooseLocale(locale: Locale): Promise<void> {
 // The language must be known before the interface is built.
 await chooseLocale(detectLocale(loadPreferences().locale, navigator.languages));
 
+/** Resolves once the page has painted (or soon, in a tab that is not drawing). */
+function afterPaint(): Promise<void> {
+  return new Promise((resolve) => {
+    const fallback = setTimeout(resolve, 200);
+    requestAnimationFrame(() => {
+      setTimeout(() => {
+        clearTimeout(fallback);
+        resolve();
+      }, 0);
+    });
+  });
+}
+
 try {
   const app = new App(root);
-  app.start();
   if (import.meta.env.DEV) {
     // Available for local debugging only; production has no global app object.
     (window as unknown as { codecity: App }).codecity = app;
   }
+  // The interface paints first; the 3D stage (a WebGL context) is built next.
+  await afterPaint();
+  app.start();
 } catch (error) {
   if (!(error instanceof WebGLUnavailableError)) throw error;
   root.replaceChildren(
