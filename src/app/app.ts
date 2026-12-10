@@ -381,9 +381,10 @@ export class App {
       this.closeGallery();
     });
 
+    // A real link from the start (the city's own address replaces it in embeds).
     this.embedBadge = h('a', {
       class: 'embed-badge',
-      attrs: { target: '_blank', rel: 'noopener' },
+      attrs: { href: './', target: '_blank', rel: 'noopener' },
     });
     this.embedBadge.hidden = true;
     const viewport = h('main', { class: 'viewport', id: 'viewport' });
