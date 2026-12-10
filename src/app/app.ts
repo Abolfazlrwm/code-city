@@ -1225,6 +1225,7 @@ export class App {
       this.status.showProgress(message());
     };
     this.statusPresenter();
+    this.revealStatus();
   }
 
   private showStatusError(render: () => void): void {
@@ -1232,6 +1233,14 @@ export class App {
     this.setPanelOpen(true);
     this.statusPresenter = render;
     render();
+    this.revealStatus();
+  }
+
+  /** The status card leads the side panel: scroll back to it, however far down it was. */
+  private revealStatus(): void {
+    this.panel.scrollTop = 0;
+    const body = this.panel.querySelector('.panel-body');
+    if (body) body.scrollTop = 0;
   }
 
   private hideStatus(): void {
