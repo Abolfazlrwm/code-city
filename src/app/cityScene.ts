@@ -210,6 +210,9 @@ export class CityScene {
       }
       this.pointerDirty = true;
     });
+    this.stage.onViewChange(() => {
+      this.pointerDirty = true;
+    });
     this.stage.onFrame((delta) => {
       if (this.pointerDirty) {
         this.pointerDirty = false;

@@ -98,6 +98,7 @@ export class Stage {
   private readonly frameCallbacks = new Set<FrameCallback>();
   private readonly renderedCallbacks = new Set<() => void>();
   private readonly resizeCallbacks = new Set<(width: number, height: number) => void>();
+  private readonly viewCallbacks = new Set<() => void>();
   private readonly resizeObserver: ResizeObserver;
   private dirty = true;
   private suspended = false;
@@ -337,6 +338,18 @@ export class Stage {
       this.camera.setViewOffset(width, height, -right, up, width, height);
     }
     this.camera.updateProjectionMatrix();
+    for (const callback of this.viewCallbacks) callback();
+  }
+
+  /**
+   * Called when the picture moves without the camera moving (a view shift),
+   * so whatever is placed over the canvas can follow. Returns an unsubscribe function.
+   */
+  onViewChange(callback: () => void): () => void {
+    this.viewCallbacks.add(callback);
+    return () => {
+      this.viewCallbacks.delete(callback);
+    };
   }
 
   /** Ground tone and survey-grid ink (time of day and visual style decide). */
