@@ -82,6 +82,8 @@ warm-up call removed.
   longest task.
 - Largest Contentful Paint (the hero headline) moved by less than its run-to-run variation, and
   first contentful paint by 17 ms (median 544 → 561 ms).
+- On the deployed site the same Lighthouse version scores 100 for accessibility, best practices
+  and SEO (desktop preset, 2026-12-10).
 
 ## Large repositories and stability
 
