@@ -56,6 +56,32 @@ GPU.
   not depend on any script; the render-blocking stylesheet is 3.5 KB larger (48.0 KB against
   44.5 KB) and more chunks are preloaded, but the cause was not investigated further.
 
+## v3.1: shader warm-up
+
+Lighthouse 12 (desktop preset, performance only) against `vite preview` of the production
+build, headless Chrome 158 on the **hardware GPU** (ANGLE D3D11, Intel Iris Xe of the i5-1235U
+above), three runs per build, alternating builds. The baseline is the same commit with the
+warm-up call removed.
+
+| Median of 3 runs     | Before   | After    | Change |
+| -------------------- | -------- | -------- | ------ |
+| Total Blocking Time  | 924 ms   | 694 ms   | −25 %  |
+| Time to Interactive  | 1,699 ms | 1,520 ms | −11 %  |
+| Longest task         | 609 ms   | 384 ms   | −37 %  |
+| Performance score    | 72       | 74       | +2     |
+| Largest Contentful P | 597 ms   | 635 ms   | +38 ms |
+
+- **Where the time went:** the start screen's background city spent one 570–650 ms task on its
+  first frame, mostly compiling and linking shader programs. Creating the WebGL context is a
+  second long task (280–410 ms) that still runs after the first paint.
+- **What changed:** a new city's shaders are compiled with `renderer.compileAsync`, which lets
+  the browser compile them in parallel (`KHR_parallel_shader_compile`), and the stage holds back
+  drawing until they are ready (giving up after 4 s). The long task becomes two shorter ones
+  (city construction ≈ 170–230 ms, first frame ≈ 175–195 ms); the WebGL context is now the
+  longest task.
+- Largest Contentful Paint (the hero headline) moved by less than its run-to-run variation, and
+  first contentful paint by 17 ms (median 544 → 561 ms).
+
 ## Large repositories and stability
 
 - **golang/go (16,779 files):** the gallery city opens in 2.8–4.2 s in the smoke test (SwiftShader,
