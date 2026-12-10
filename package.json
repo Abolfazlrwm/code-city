@@ -35,6 +35,7 @@
     "snapshot": "node --experimental-strip-types scripts/snapshot.ts",
     "atlas:plates": "node scripts/render-plates.mjs",
     "social:preview": "node scripts/render-social.mjs",
+    "share:pages": "node scripts/share-pages.mjs",
     "smoke": "node scripts/smoke.mjs",
     "relay": "node --experimental-strip-types scripts/relay.ts"
   },
