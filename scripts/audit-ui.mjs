@@ -12,7 +12,8 @@
  * Console errors count too. Screenshots and a JSON report per run go to
  * .artifacts/audit/<viewport>-<language>/. Exits non-zero when anything is found.
  *
- * Headless Chrome with software WebGL; the gallery cities need no GitHub requests.
+ * Headless Chrome with software WebGL (SMOKE_GPU=1: the GPU); the gallery cities
+ * need no GitHub requests.
  */
 import { mkdir, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -410,7 +411,11 @@ async function auditRun(browser, viewportName, locale) {
 const browser = await chromium.launch({
   channel: process.env.SMOKE_CHANNEL ?? 'chrome',
   headless: true,
-  args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+  // SMOKE_GPU=1 renders on the machine's GPU, as for the smoke test.
+  args:
+    process.env.SMOKE_GPU === '1'
+      ? ['--enable-gpu', '--ignore-gpu-blocklist']
+      : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
 });
 let problems = 0;
 try {
