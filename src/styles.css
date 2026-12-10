@@ -1095,7 +1095,8 @@ a.button {
 /* Match the map overlays to the real toolbar and replay controls in both directions. */
 .side-panel {
   inset-block-start: calc(var(--topbar-height, 48px) + 8px);
-  max-height: calc(100% - var(--topbar-height, 48px) - var(--time-height, 0px) - 32px);
+  /* End above whatever is docked at the bottom: time bar, tour, quests, commit timeline. */
+  max-height: calc(100% - var(--topbar-height, 48px) - max(var(--dock-height, 0px), 16px) - 16px);
   overflow: visible;
 }
 .panel-body {
@@ -2528,12 +2529,13 @@ a.button {
 .insights-panel {
   position: absolute;
   z-index: 6;
-  inset-block-start: 64px;
+  inset-block-start: calc(var(--topbar-height, 48px) + 8px);
   inset-inline-end: 16px;
   display: flex;
   flex-direction: column;
-  width: min(380px, calc(100vw - 32px));
-  max-height: calc(100% - 80px);
+  /* Beside the side panel on tablets, never over it. */
+  width: min(380px, calc(100vw - 32px), max(300px, calc(100vw - 408px)));
+  max-height: calc(100% - var(--topbar-height, 48px) - max(var(--dock-height, 0px), 16px) - 16px);
   overflow: hidden;
   border: 1px solid var(--panel-border);
   border-radius: var(--radius);

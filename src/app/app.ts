@@ -226,6 +226,11 @@ export class App {
   private timeline!: TimelineControl;
   private photo!: PhotoControl;
   private session!: SessionControl;
+  /** Panels docked along the bottom edge; the side columns end above the tallest one. */
+  private readonly docked = new Set<HTMLElement>();
+  private readonly dockObserver = new ResizeObserver(() => {
+    this.updateDock();
+  });
   /** Embed mode (`?embed`): only the city, with a badge naming it and its data date. */
   private embed = false;
   /** The visitor took the camera in an embedded city: it stops turning by itself. */
@@ -528,6 +533,8 @@ export class App {
     const header = root.querySelector('header');
     if (header) chrome.observe(header);
     chrome.observe(this.timeBar.element);
+    this.dock(this.timeBar.element);
+    this.dock(this.tourPanel.element);
     // Until start() builds the 3D stage, show what the address asks for: the
     // start screen's hero at once, or nothing for a city that is about to load.
     if (parseRoute(window.location.hash).kind === 'home') {
@@ -568,6 +575,7 @@ export class App {
     this.quests = new QuestControl({
       mount: (element) => {
         root.append(element);
+        this.dock(element);
       },
       scene: this.scene,
       target: () => this.questTarget(),
@@ -589,6 +597,7 @@ export class App {
     this.timeline = new TimelineControl({
       mount: (element) => {
         root.append(element);
+        this.dock(element);
       },
       scene: this.scene,
       target: () => this.timelineTarget(),
@@ -1710,6 +1719,22 @@ export class App {
         body: 'coach.settings.body',
       },
     ];
+  }
+
+  private dock(element: HTMLElement): void {
+    this.docked.add(element);
+    this.dockObserver.observe(element);
+  }
+
+  /** How much of the bottom edge docked panels take (0 when none is open). */
+  private updateDock(): void {
+    let height = 0;
+    for (const element of this.docked) {
+      if (element.hidden || !element.isConnected) continue;
+      const rect = element.getBoundingClientRect();
+      if (rect.height > 0) height = Math.max(height, window.innerHeight - rect.top);
+    }
+    this.root.style.setProperty('--dock-height', `${String(Math.round(height))}px`);
   }
 
   private setEmbed(on: boolean): void {

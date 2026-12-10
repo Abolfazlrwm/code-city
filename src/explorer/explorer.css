@@ -3,12 +3,13 @@
 .explorer-panel {
   position: absolute;
   z-index: 6;
-  inset-block-start: 64px;
+  inset-block-start: calc(var(--topbar-height, 48px) + 8px);
   inset-inline-end: 16px;
   display: flex;
   flex-direction: column;
-  width: min(520px, calc(100vw - 32px));
-  max-height: calc(100% - 80px);
+  /* Beside the side panel on tablets, never over it. */
+  width: min(520px, calc(100vw - 32px), max(340px, calc(100vw - 408px)));
+  max-height: calc(100% - var(--topbar-height, 48px) - max(var(--dock-height, 0px), 16px) - 16px);
   overflow: hidden;
   border: 1px solid var(--panel-border);
   border-radius: var(--radius);
