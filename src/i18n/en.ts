@@ -1103,6 +1103,9 @@ export const en = {
   'embed.openLabel': 'Open {repo} in Code City (new tab)',
   'embed.snapshot': 'Snapshot of {date}',
   'embed.live': 'Live data of {date}',
+  'actions.explore': 'Explore',
+  'actions.share': 'Share',
+  'actions.more': 'More',
 } as const;
 
 export type StringKey = keyof typeof en;

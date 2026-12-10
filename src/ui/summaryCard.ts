@@ -104,9 +104,23 @@ const HEIGHT_LABELS: Record<HeightScale, StringKey> = {
   log: 'height.log',
 };
 
-/** The two main experiences lead the action list. */
-function launchOrder(id: string): number {
-  return id === 'tour' ? 0 : id === 'insights' ? 1 : 2;
+/**
+ * The two main experiences lead; the rest are grouped so that a first visit
+ * is not a wall of buttons. Unknown actions join "More".
+ */
+const ACTION_GROUPS: readonly {
+  readonly title: StringKey | null;
+  readonly ids: readonly string[];
+}[] = [
+  { title: null, ids: ['tour', 'insights'] },
+  { title: 'actions.explore', ids: ['architecture', 'quests', 'find', 'timeline', 'time'] },
+  { title: 'actions.share', ids: ['card', 'photo', 'video', 'together'] },
+  { title: 'actions.more', ids: ['compare', 'refresh', 'live'] },
+];
+
+function groupOf(id: string): number {
+  const index = ACTION_GROUPS.findIndex((group) => group.ids.includes(id));
+  return index < 0 ? ACTION_GROUPS.length - 1 : index;
 }
 
 /** Card describing the loaded city: stats, legend, height scale and notes. */
@@ -297,17 +311,28 @@ export class SummaryCard {
     if (actions.length === 0) {
       return null;
     }
-    return h(
-      'div',
-      { class: 'action-row city-actions' },
-      ...[...actions]
-        .sort((a, b) => launchOrder(a.id) - launchOrder(b.id))
-        .map((action) => {
-          const button = actionButton(action);
-          this.actionButtons.set(action.id, button);
-          return button;
-        }),
-    );
+    const groups = ACTION_GROUPS.map((group, index) => {
+      const members = actions
+        .filter((action) => groupOf(action.id) === index)
+        .sort((a, b) => group.ids.indexOf(a.id) - group.ids.indexOf(b.id));
+      if (members.length === 0) return null;
+      const buttons = members.map((action) => {
+        const button = actionButton(action);
+        this.actionButtons.set(action.id, button);
+        return button;
+      });
+      if (group.title === null) {
+        return h('div', { class: 'action-row city-actions city-actions-lead' }, ...buttons);
+      }
+      const id = `actions-${String(index)}`;
+      return h(
+        'div',
+        { class: 'action-group', attrs: { role: 'group', 'aria-labelledby': id } },
+        h('h3', { class: 'action-group-title', id, i18n: group.title }),
+        h('div', { class: 'city-actions' }, ...buttons),
+      );
+    });
+    return h('div', { class: 'city-action-groups' }, ...groups);
   }
 
   setNotes(notes: readonly string[], headline = ''): void {

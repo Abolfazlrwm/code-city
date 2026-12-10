@@ -1875,6 +1875,29 @@ a.button {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 5px;
 }
+.city-action-groups {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+.city-action-groups .action-row {
+  margin-top: 0;
+}
+.action-group {
+  display: grid;
+  gap: 5px;
+}
+.action-group-title {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+:lang(fa) .action-group-title {
+  letter-spacing: 0;
+}
 .city-actions .button {
   white-space: normal;
   text-align: start;

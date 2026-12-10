@@ -1105,4 +1105,7 @@ export const fa: StringTable = {
   'embed.openLabel': 'باز کردن {repo} در شهر کد (زبانهٔ تازه)',
   'embed.snapshot': 'نسخهٔ {date}',
   'embed.live': 'داده‌های زندهٔ {date}',
+  'actions.explore': 'کاوش',
+  'actions.share': 'اشتراک',
+  'actions.more': 'بیشتر',
 };
