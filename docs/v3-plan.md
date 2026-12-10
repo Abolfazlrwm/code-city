@@ -65,3 +65,11 @@ stage, to be constructed.
 - Calling an AI model: no provider, key handling or privacy review exists yet.
 - Depth of field and screen-space reflections: costly post-processing for a modest gain.
 - Per-repository Open Graph images: a static site cannot render them on request.
+
+## Outcome at release
+
+Built as planned: priorities 1–8 (ADRs [0010](adr/0010-architecture-analysis.md) to
+[0013](adr/0013-photos-sharing-and-embeds.md), measurements in [performance](performance.md)).
+Changed from the plan: gallery cities do get their own Open Graph previews, rendered at build
+time as static share pages; live repositories keep the generic one. Still deferred: a hosted
+multiplayer service, calls to an AI model, depth of field and screen-space reflections.
