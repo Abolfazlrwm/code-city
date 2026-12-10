@@ -31,6 +31,54 @@ from the repository's own tree, commits, sources and CI, and every rule behind a
 
 ## Features
 
+### New in v3.0: understand it, watch it change, explore it together
+
+- **Architecture Explorer** (`A`): layers, import cycles, coupled modules, dependency hubs, large
+  and complex files, identical files, isolated code and change hotspots. Every finding names the
+  files involved, says why it matters, shows its evidence (metrics, the actual import chain or
+  cycle) and whether it is **measured** or **heuristic**. Four views connected to the 3D city in
+  both directions: findings, a city map with lenses (language, size, complexity, change activity,
+  layers, importers), a module dependency graph and the folder tree, with search and filters. The analysis is
+  deterministic rules running in your browser; **no AI model is called**, and a provider interface
+  is ready for one ([ADR 0010](docs/adr/0010-architecture-analysis.md)).
+- **City Quests** (`Q`): onboarding challenges built from the same analysis (the tallest tower, the
+  busiest crossing, the biggest district, where the work happens, a circular dependency, an
+  isolated module, the deepest import chain), answered by selecting buildings, with hints,
+  "show me" and an explanation of why each answer matters.
+- **A living city**: refresh a live city on demand (one request when nothing changed), watch new
+  buildings rise and changed ones resize, see what changed (commits, files, import links) lit in
+  the city; a **commit timeline** (`C`) of the commits actually fetched, replayable on the city;
+  and in time travel, **two moments compared** with change colours and a before/after transition
+  ([ADR 0012](docs/adr/0012-living-city.md)).
+- **Explore together** (`M`): share a session link, see where the others look (a marker on the
+  file they selected, their district), follow someone's camera or **guide** the group, and share
+  saved views and notes. Out of the box a session connects tabs and windows of one browser; across
+  devices it needs a relay you run (`npm run relay`). No hosted service is pretended
+  ([ADR 0011](docs/adr/0011-shared-sessions.md)).
+- **Photo mode** (`P`): five camera presets, light, 1080p to 4K and square output, captioned
+  exports and links to the exact view. **Dependency traffic** flows along the roads.
+- **Embeds and link previews**: `?embed` puts an interactive city on any website (iframe code in
+  the share sheet); gallery cities are shared through pages with their own previews; every export
+  (photo, screenshot, video, passport, comparison card, badge, embed) names the repository and the
+  date of its data ([ADR 0013](docs/adr/0013-photos-sharing-and-embeds.md)).
+- **A faster start**: the interface paints before the WebGL stage is built, and heavy features and
+  the Persian strings load on first use. The hero appears in 760 ms instead of 2.3 s in the
+  measured setup ([performance](docs/performance.md)).
+
+![The Architecture Explorer on Flask: an import cycle of 20 files, measured](assets/screenshots/architecture.webp)
+
+![City Quests on Express: the tallest tower, with the answer lit](assets/screenshots/quests.webp)
+
+![The commit timeline on Vite: one commit's files lit in the city](assets/screenshots/commit-timeline.webp)
+
+![Svelte between two moments of its history: added, removed, grew, shrank](assets/screenshots/compare-moments.webp)
+
+![Exploring Express together: Ben's marker on lib/application.js, a shared view and a note](assets/screenshots/together.webp)
+
+![Photo mode over golang/go, aerial preset](assets/screenshots/photo-mode.webp)
+
+![Redis embedded in a blog post, with its repository and snapshot date](assets/screenshots/embed.webp)
+
 ### A living city (v2.0)
 
 - **Cinematic landing** with a live gallery city turning behind the hero, a prominent repository
@@ -123,6 +171,8 @@ npm run dev        # http://localhost:5173
 | `npm run snapshot`       | Freeze repositories into gallery snapshots                      |
 | `npm run atlas:plates`   | Render each gallery city's plate from the real WebGL view       |
 | `npm run social:preview` | Render `public/social-preview.png` from a real city             |
+| `npm run share:pages`    | Render the gallery's share pages and link-preview cards         |
+| `npm run relay`          | Run the reference session relay (port 8787) for other devices   |
 
 ### Maintaining the gallery
 
@@ -135,6 +185,7 @@ export GITHUB_TOKEN=$(gh auth token)      # PowerShell: $env:GITHUB_TOKEN = gh a
 npm run snapshot -- golang/go curl/curl   # freeze or refresh these repositories
 npm run snapshot                          # only rebuild the index (no API requests)
 npm run atlas:plates                      # with `npm run dev` running in another terminal
+npm run share:pages                       # link previews for the gallery cities (same)
 ```
 
 `scripts/gallery-catalog.json` holds the only editorial data — each city's shelf and whether it
@@ -155,6 +206,8 @@ over it). On a phone, **Details** opens the sheet without leaving the map.
 | `T`                          | Enter/leave time travel                                         |
 | `Space` · `[` / `]`          | Play/pause · step through history or between tour stops         |
 | `D` · `W` · `H`              | Toggle roads · toggle weather/fire effects · cycle height scale |
+| `A` · `Q` · `C`              | Architecture Explorer · City Quests · commit timeline           |
+| `P` · `M`                    | Photo mode · explore together                                   |
 | `L` · `?` · `Esc`            | Switch language · list shortcuts (and replay the intro) · close |
 
 Letter shortcuts leave text fields alone; buttons, sliders and dialogs keep their native keys.
@@ -167,17 +220,26 @@ Everything runs in the browser; there is no server.
 
 ```
 src/
-  app/      controller, scene controller, router, loaders (repository, activity, analysis, CI)
-  github/   REST client, tiered cache, typed errors, rate-limit parsing
-  analysis/ regex import extraction, import resolution, dependency graph
-  model/    city model, activity, age, insights, health rules, tour planning, classification
-  layout/   nested squarified treemap, district terraces, road routing
-  render/   stage, sky and weather, building shader, city dressing, atmosphere, looks, labels
-  export/   City Passport, comparison card, README badge, video recorder (loaded on demand)
-  snapshot/ snapshot format, gallery index, Discover filters and sorting
-  ui/       landing, insights, tour, share sheet, settings, onboarding, Discover and dialogs
-  i18n/     English and Persian strings, plural rules, Intl formatting
-scripts/    snapshot freezer, plate and social-preview renderers, browser smoke test
+  app/       controller, scene controller, router, loaders, and thin controls that load each
+             v3 feature on first use (explorer, quests, timeline, photo, session)
+  github/    REST client, tiered cache, typed errors, rate-limit parsing
+  analysis/  regex import extraction, import resolution, dependency graph, branch counts
+    architecture/  graph algorithms, modules, findings and rules, provider interface, cache
+  explorer/  Architecture Explorer: findings, city map lenses, module graph, folder tree
+  quests/    quest planning and checking, quest panel
+  timeline/  commit timeline model and panel
+  collab/    session protocol, transports (BroadcastChannel, WebSocket relay), client, card
+  photo/     camera presets and the photo bar
+  model/     city model, activity, age, insights, health, tours, refresh diff, moments compared
+  layout/    nested squarified treemap, district terraces, road routing
+  render/    stage, sky and weather, building shader, roads and traffic, dressing, labels
+  export/    passport, comparison card, badge and embed code, captions, video recorder
+  snapshot/  snapshot format, gallery index, Discover filters and sorting
+  ui/        landing, insights, tour, share sheet, settings, onboarding, Discover and dialogs
+  i18n/      English (bundled) and Persian (loaded when used) strings, plural rules, Intl
+  integration/  the whole analysis pipeline on real snapshots
+scripts/     snapshot freezer, plate, social-preview and share-page renderers, session relay,
+             load measurement, browser smoke test
 ```
 
 Data flows one way: **GitHub → `RepoData` → `CityModel` → `CityLayout` → `CityView`**, and the
@@ -190,13 +252,24 @@ tour, `passportData` → passport. Design decisions are recorded in [`docs/`](do
 [time travel](docs/adr/0005-time-travel-sampling.md),
 [snapshots](docs/adr/0006-gallery-snapshots.md),
 [visual system](docs/adr/0007-visual-system.md),
-[insights, health and tours](docs/adr/0008-insights-health-and-tours.md) and
-[sharing and Discover](docs/adr/0009-sharing-and-discover.md).
+[insights, health and tours](docs/adr/0008-insights-health-and-tours.md),
+[sharing and Discover](docs/adr/0009-sharing-and-discover.md),
+[architecture analysis](docs/adr/0010-architecture-analysis.md),
+[shared sessions](docs/adr/0011-shared-sessions.md),
+[the living city](docs/adr/0012-living-city.md) and
+[photos, sharing and embeds](docs/adr/0013-photos-sharing-and-embeds.md).
 
 ## Performance notes
 
-Measured in headless Chrome with software WebGL (SwiftShader) on a desktop CPU, so frame rates
-are not representative of a real GPU; counts and CPU timings are.
+Measured in headless Chrome with software WebGL (SwiftShader) on a laptop CPU, so frame rates
+are not representative of a real GPU; counts and CPU timings are. Method, environment and the
+full comparison with v2.0.0 are in [docs/performance.md](docs/performance.md).
+
+| Median of 15 cold loads of the start page | v2.0.0   | v3.0.0   |
+| ----------------------------------------- | -------- | -------- |
+| Hero headline painted                     | 2,292 ms | 760 ms   |
+| Landing city rendered                     | 5,178 ms | 4,974 ms |
+| JavaScript before the landing city        | 895 KiB  | 928 KiB  |
 
 - **`golang/go`, 16,774 files** (17,498 buildings with ruins, 1,933 districts): model 62 ms,
   layout 34 ms, scene 84 ms; **35 draw calls**, about 1.07 M triangles, 48 MB of JS heap; the
@@ -204,14 +277,17 @@ are not representative of a real GPU; counts and CPU timings are.
   5–7 s from GitHub Pages in the same headless setup).
 - **Phones**: a 12,000-building budget merges small files into blocks (6,117 of Go's files into
   619 blocks), the low-quality profile renders 14 draw calls without shadows at pixel ratio 1.
-- **No GPU leaks**: switching between cities nine times keeps 16 geometries, 4 textures and
-  15 shader programs alive.
+- **No leaks when switching cities**: thirteen switches between Express, Redis, Flask and Go keep
+  at most 16 geometries, 4 textures and 15 shader programs alive, and the JavaScript heap after
+  garbage collection levels off at about 44 MB over 36 city loads.
 - Every layer is instanced (buildings, districts, lamps, trees, rooftop plant); windows, cracks and
   night lighting are procedural and fade to an average below one pixel. The stage only redraws
   while something moves and lowers its resolution under sustained load.
 - Insights rank 17k buildings in one pass (about 30 ms in Node) and are memoized per city.
-- The share sheet, passport, card, badge and recorder load on demand (about 18 KB together);
-  gallery plates are lazy-loaded WebP (about 60–80 KB each).
+- The share sheet, passport, card, badge, captions and recorder load on demand (about 21 KB
+  together), as do the explorer, quests, timeline, photo mode and sessions (about 98 KB of
+  JavaScript and 24 KB of styles) and the Persian strings (75 KB); gallery plates are lazy-loaded
+  WebP (about 60–80 KB each).
 - A lost WebGL context (common on phones under memory pressure) pauses rendering with a notice and
   resumes when the browser restores it.
 
@@ -232,6 +308,18 @@ are not representative of a real GPU; counts and CPU timings are.
   no duration metadata (a MediaRecorder limitation).
 - README badges are static SVGs: regenerate them to update the numbers. The repository's GitHub
   social preview has to be uploaded manually (`public/social-preview.png`).
+- **Architecture findings** rest on the regex import graph of an analysed sample and on stated
+  thresholds; "heuristic" findings are judgement calls, labelled as such. No AI model is used.
+- **Sessions** connect tabs and windows of one browser unless you run a relay; the reference relay
+  is not hosted by this project, keeps nothing, and its operator can read what passes through it.
+  Views and notes last as long as someone is in the session.
+- The **commit timeline** shows file lists only for sampled commits; refresh diffs compare import
+  links only for files analysed both times; sizes between two moments are estimates.
+- Link previews show the city for **gallery** cities only; live repositories get the site's
+  generic preview (a per-repository image would need a server). Embedded live cities spend each
+  visitor's own GitHub quota.
+- Photo mode has no depth of field and the city has no reflections: both were judged too costly
+  for phones.
 
 ## Roadmap
 
@@ -244,10 +332,12 @@ are not representative of a real GPU; counts and CPU timings are.
 | v1.0.0  | Static gallery, English/Persian, keyboard and mobile controls, performance pass         |
 | v1.1.0  | Repository atlas, real captured plates and evidence-backed guided tours                 |
 | v2.0.0  | Cinematic city and landing, Insights, Tour 2.0, presets, passports and badges, Discover |
+| v3.0.0  | Architecture Explorer, City Quests, living city, sessions, photo mode, embeds, previews |
 
-Possible next steps: import resolvers for more languages (Rust, Java, Ruby), per-district culling
-for very large cities, and more gallery snapshots. Private repositories and a hosted token proxy
-are deliberately out of scope.
+Possible next steps: import resolvers for more languages (Rust, Java, Ruby), an optional AI
+provider behind the architecture provider interface (with explicit consent and key handling), a
+hosted session relay, per-district culling for very large cities, and more gallery snapshots.
+Private repositories and a hosted token proxy are deliberately out of scope.
 
 ## Record the demo GIF
 
