@@ -1173,7 +1173,7 @@ export class App {
         sampled === null ? NO_NOTE : () => t('load.activityDone', { count: sampled });
       city.notes.requests = () => this.snapshotNote(city);
       city.notes.life = () => this.lifeNote(city);
-      this.cities = [city];
+      this.replaceCities([city]);
       this.presentCity(city);
       this.hideStatus();
       this.updateTitle();
@@ -1382,7 +1382,7 @@ export class App {
         loaded.push(data);
       }
 
-      this.cities = loaded.map((data) => this.prepareCity(data));
+      this.replaceCities(loaded.map((data) => this.prepareCity(data)));
       if (compare) {
         this.presentCompare();
       } else if (this.cities[0]) {
@@ -1747,6 +1747,16 @@ export class App {
       }
       return false;
     });
+  }
+
+  /**
+   * Newly loaded cities take the stage. Time travel or a tour started on the
+   * old city while they loaded ends first: it belongs to a city that is gone.
+   */
+  private replaceCities(cities: LoadedCity[]): void {
+    this.exitTimeTravel(false);
+    if (this.tour) this.endTour(false);
+    this.cities = cities;
   }
 
   /**
