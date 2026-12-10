@@ -168,6 +168,7 @@ npm run dev        # http://localhost:5173
 | `npm run format:check`   | Prettier check                                                  |
 | `npm run check`          | Everything CI runs, in order                                    |
 | `npm run smoke -- <url>` | Browser smoke test of a running dev server or the deployed site |
+| `npm run audit:ui`       | Accessibility and layout audit of every screen (see below)      |
 | `npm run snapshot`       | Freeze repositories into gallery snapshots                      |
 | `npm run atlas:plates`   | Render each gallery city's plate from the real WebGL view       |
 | `npm run social:preview` | Render `public/social-preview.png` from a real city             |
@@ -213,6 +214,29 @@ over it). On a phone, **Details** opens the sheet without leaving the map.
 Letter shortcuts leave text fields alone; buttons, sliders and dialogs keep their native keys.
 Reduced motion (the system's or the one chosen in Settings) skips camera flights, stops ambient
 animation and keeps the tour manual.
+
+## Accessibility
+
+- **Keyboard:** every feature has a button and a shortcut, and the file finder (`F`) selects any
+  building by its path. Dialogs and panels take focus when they open and give it back when they
+  close.
+- **Screen readers:** the map is announced as an image named after the city. Loading progress,
+  selections, tour narration and quest feedback are live regions, and controls are named by their
+  visible text. Insights, the Architecture Explorer and the finder give text access to what the 3D
+  view shows.
+- **Vision and motion:** a visible focus ring, text contrast at WCAG AA, pointer targets of at
+  least 24 × 24 CSS pixels and a reduced-motion mode. The city keeps itself centred in the part of
+  the map that panels leave free.
+- **Languages:** English (left to right) and Persian (right to left), with localised numbers and
+  dates.
+
+`npm run audit:ui -- [url] [viewports] [languages]` checks 21 screens, from the start screen to
+the embed, with [axe-core](https://github.com/dequelabs/axe-core) (WCAG 2.0, 2.1 and 2.2 A/AA
+rules) and with layout checks axe does not make: horizontal overflow, controls pushed off screen,
+overlapping panels, clipped text and target size. It runs at four sizes (1440 × 900, 1280 × 720,
+an 820 × 1180 tablet and a 390 × 844 phone) in both languages and exits non-zero on any finding;
+reports and screenshots go to `.artifacts/audit/`. All 168 combinations pass. Automated checks do
+not replace testing with real screen readers, which has not been done yet.
 
 ## Architecture
 
