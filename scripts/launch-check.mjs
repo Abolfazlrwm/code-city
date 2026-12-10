@@ -76,6 +76,23 @@ for (const name of selected) {
       `${name} ${browser.version()}: PASS (sample tour, Insights, RTL reload, ${bytes.length}-byte PNG; no GitHub requests)`,
     );
     await context.close();
+    // Interrupt the renderer (not the shell). Retry must keep the requested city.
+    if (name === 'chromium') {
+      const recovery = await browser.newContext({ locale: 'en-US' });
+      const tab = await recovery.newPage();
+      const chunk = /\/assets\/sceneRuntime-[^/]+\.js$/;
+      await tab.route(chunk, (route) => route.abort());
+      await tab.goto(new URL('#/gallery/pallets/flask', base).href);
+      const heading = tab.locator('.unsupported h2');
+      await heading.waitFor();
+      assert.equal(await heading.innerText(), 'Part of Code City could not be loaded');
+      await tab.unroute(chunk);
+      await tab.locator('.unsupported button.primary').click();
+      await tab.locator('.summary-card:not([hidden])').waitFor();
+      assert.match(await tab.locator('.summary-card .card-title').innerText(), /pallets\/flask/);
+      await recovery.close();
+      console.log('chromium: PASS (interrupted renderer download, one-click recovery)');
+    }
   } finally {
     await browser.close();
   }
