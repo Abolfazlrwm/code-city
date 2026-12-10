@@ -116,6 +116,8 @@ export class Stage {
   private lastTime = -1;
   private elapsed = 0;
   private contextLost = false;
+  /** Shader programs compiling in the background; drawing waits for them. */
+  private warming = 0;
   /** The render loop has been allowed to start (after the page's first paint). */
   private started = false;
   private disposed = false;
@@ -344,6 +346,22 @@ export class Stage {
     this.dirty = true;
   }
 
+  /**
+   * Compile the shaders of what was just added without blocking the page
+   * (in parallel where the browser has KHR_parallel_shader_compile) and hold
+   * back drawing until they are ready, instead of compiling them all in one
+   * long frame. Gives up waiting after a few seconds (a lost context, say).
+   */
+  warmUp(): void {
+    this.warming++;
+    const ready = this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined);
+    const patience = new Promise((resolve) => setTimeout(resolve, 4000));
+    void Promise.race([ready, patience]).then(() => {
+      this.warming--;
+      this.dirty = true;
+    });
+  }
+
   /** Ask for a single frame to be rendered on the next animation frame. */
   requestRender(): void {
     this.dirty = true;
@@ -525,7 +543,7 @@ export class Stage {
       }
     }
     this.wasAnimating = animating;
-    if (this.dirty || animating) {
+    if ((this.dirty || animating) && this.warming === 0) {
       this.renderer.render(this.scene, this.camera);
       this.dirty = false;
       for (const callback of this.renderedCallbacks) callback();

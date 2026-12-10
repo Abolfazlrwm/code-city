@@ -299,6 +299,7 @@ export class CityScene {
     this.atmosphere.setCitySize(radius, skyline);
     this.rig.frame(new Vector3(0, 0, 0), radius, true, this.roofs());
     this.pointerDirty = true;
+    this.stage.warmUp();
     this.stage.requestRender();
     return this.cities;
   }
