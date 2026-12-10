@@ -11,6 +11,30 @@ function file(path: string, size: number): TreeFile {
 }
 
 describe('buildCityModel', () => {
+  it('describes a capped block by the files standing today, not by deleted ones', () => {
+    const ghost = (path: string, size: number): TreeFile => ({ path, size, sha: '' });
+    const files = [
+      file('lib/a.go', 100),
+      file('lib/b.go', 120),
+      ghost('lib/old.c', 10),
+      ghost('lib/older.c', 20),
+      file('cmd/main.go', 5000),
+      file('cmd/tool.go', 6000),
+    ];
+    const model = buildCityModel(REPO, files, { maxBuildings: 3 });
+    const block = model.buildingByPath.get('lib/…');
+    expect(block).toMatchObject({ fileCount: 2, size: 220, atHead: true });
+    expect(block?.language.name).toBe('Go');
+    // Room is still reserved for the deleted files (time travel shows them).
+    const standingOnly =
+      footprintArea(100, detectLanguage('a.go')) + footprintArea(120, detectLanguage('b.go'));
+    expect(block?.footprint).toBeGreaterThan(standingOnly);
+    // Language totals count only today's files.
+    const total = languageStats(model).reduce((sum, stat) => sum + stat.files, 0);
+    expect(total).toBe(4);
+    expect(model.buildingForFile.get('lib/old.c')).toBe(block);
+  });
+
   it('creates one building per file with estimated lines', () => {
     const model = buildCityModel(REPO, [file('src/a.ts', 3200), file('README.md', 600)]);
     expect(model.buildings).toHaveLength(2);

@@ -144,18 +144,22 @@ export function buildCityModel(
   const buildingForFile = new Map<string, Building>(buildings.map((b) => [b.path, b]));
   for (const [dir, list] of aggregation) {
     const members = list.map((index) => files[index]).filter((file) => file !== undefined);
-    const size = members.reduce((sum, file) => sum + file.size, 0);
+    // A block standing today describes today's files; files that only exist in
+    // history (time travel) still reserve room in its footprint.
+    const standing = members.filter((file) => file.sha !== '');
+    const counted = standing.length > 0 ? standing : members;
+    const size = counted.reduce((sum, file) => sum + file.size, 0);
     const languages = new Map<string, { info: LanguageInfo; count: number }>();
     let lines = 0;
-    let footprint = 0;
-    for (const file of members) {
+    for (const file of counted) {
       const info = detectLanguage(file.path);
       const entry = languages.get(info.name) ?? { info, count: 0 };
       entry.count++;
       languages.set(info.name, entry);
       lines += estimateLines(file.size, info);
-      footprint += footprintArea(file.size, info);
     }
+    let footprint = 0;
+    for (const file of members) footprint += footprintArea(file.size, detectLanguage(file.path));
     const dominant = [...languages.values()].sort((a, b) => b.count - a.count)[0];
     const path = dir === '' ? '…' : `${dir}/…`;
     const block: Building = {
@@ -166,12 +170,12 @@ export function buildCityModel(
       language: dominant?.info ?? detectLanguage(''),
       size,
       sha: '',
-      fileCount: members.length,
+      fileCount: counted.length,
       footprint,
       // A block is as tall as an average member, not the sum of them.
-      lines: Math.round(lines / Math.max(1, members.length)),
+      lines: Math.round(lines / Math.max(1, counted.length)),
       linesExact: false,
-      atHead: members.some((file) => file.sha !== ''),
+      atHead: standing.length > 0,
     };
     buildings.push(block);
     for (const file of members) {
