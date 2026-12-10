@@ -311,7 +311,7 @@ export class TimelinePanel {
         'aria-label': label,
         title: label,
         tabindex: selected || (this.selected === null && commit === this.sampled().at(-1)) ? 0 : -1,
-        style: `inset-inline-start:${(commit.at * 100).toFixed(3)}%;block-size:${size.toFixed(1)}px`,
+        style: `inset-inline-start:${(commit.at * 100).toFixed(3)}%;--size:${size.toFixed(1)}px`,
       },
       dataset: { sha: commit.sha },
       on: {

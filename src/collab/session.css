@@ -290,6 +290,7 @@
   border-block-start: 1px solid var(--rule);
 }
 .session-relay summary {
+  padding-block: 4px;
   color: var(--muted);
   font-size: 0.74rem;
   cursor: pointer;

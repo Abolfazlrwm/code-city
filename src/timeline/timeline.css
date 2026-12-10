@@ -56,6 +56,8 @@
   position: relative;
   height: 54px;
   margin: 2px 24px 8px;
+  /* Tick widths follow the track's width (cqw). */
+  container-type: inline-size;
 }
 .timeline-axis {
   position: absolute;
@@ -65,42 +67,59 @@
   background: var(--rule);
 }
 .timeline-tick {
+  /* The whole column above the axis is the target; the bar is drawn inside it. */
   position: absolute;
-  inset-block-end: 12px;
-  width: clamp(3px, calc(70% / var(--commits, 20)), 9px);
-  min-height: 6px;
+  inset-block: 0 12px;
+  width: clamp(9px, calc(100cqw / var(--commits, 20)), 24px);
   padding: 0;
   border: 0;
-  border-radius: 3px 3px 0 0;
-  background: var(--mint);
-  opacity: 0.8;
+  border-radius: 4px;
+  background: none;
   cursor: pointer;
   translate: -50% 0;
 }
 [dir='rtl'] .timeline-tick {
   translate: 50% 0;
 }
-.timeline-tick.fix {
+.timeline-tick::before {
+  content: '';
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-start: 50%;
+  width: clamp(3px, calc(70cqw / var(--commits, 20)), 9px);
+  height: max(6px, var(--size, 6px));
+  border-radius: 3px 3px 0 0;
+  background: var(--mint);
+  opacity: 0.8;
+  translate: -50% 0;
+}
+[dir='rtl'] .timeline-tick::before {
+  translate: 50% 0;
+}
+.timeline-tick.fix::before {
   background: #ff8a7a;
 }
-.timeline-tick.unsampled {
-  width: clamp(2px, calc(40% / var(--commits, 20)), 4px);
+.timeline-tick.unsampled::before {
+  width: clamp(2px, calc(40cqw / var(--commits, 20)), 4px);
   background: #5b6f7a;
   opacity: 0.7;
 }
-.timeline-tick:hover {
+.timeline-tick:hover::before {
   opacity: 1;
 }
-.timeline-tick[aria-selected='true'] {
+.timeline-tick:hover {
+  background: rgb(255 255 255 / 4%);
+}
+.timeline-tick[aria-selected='true']::before {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
   opacity: 1;
 }
 .timeline-tick:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline-offset: 0;
 }
-.timeline-tick.new {
+.timeline-tick.new::before {
   box-shadow: 0 0 0 2px var(--accent);
 }
 .timeline-changes {
