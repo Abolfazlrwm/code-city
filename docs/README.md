@@ -19,5 +19,5 @@ Short architecture decision records (ADRs) for the choices that shape Code City.
 | [0013](adr/0013-photos-sharing-and-embeds.md)       | Traffic, photo mode, dated exports, embeds, previews |
 | [0014](adr/0014-framing-around-the-interface.md)    | Frame the city in the space the panels leave free    |
 
-Also: [presentation guide](presentation.md), [performance goals, method and measurements](performance.md) and the
+Also: [visual assets](visual-assets.md), [visual quality report](visual-quality.md), [presentation guide](presentation.md), [performance goals, method and measurements](performance.md) and the
 [v3 audit and plan](v3-plan.md).

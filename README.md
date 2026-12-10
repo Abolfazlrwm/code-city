@@ -1,7 +1,6 @@
 # Code City · شهر کد
 
-> Every repository is a living city. Paste a public GitHub repository and explore it as an
-> interactive 3D city: folders become districts, files become towers, imports become roads, recent
+> Explore a public GitHub repository as a living 3D city: folders become districts, files become towers, imports become roads, recent
 > commits light the windows and the latest CI run sets the weather.
 
 [![Code City: a repository as a living 3D city](assets/screenshots/landing.webp)](https://abolfazlrwm.github.io/code-city/)
@@ -28,6 +27,8 @@ and draws it with Three.js. It is built to be read, not only admired: every figu
 from the repository's own tree, commits, sources and CI, and every rule behind a judgement is shown.
 
 ![Code City in 18 seconds: the start screen, Vite's city, Insights flying to its most connected file with the import roads lit, the Architecture Explorer and time travel from 2020 to today](assets/demo.webp)
+
+**Screening room:** On the [start screen](https://abolfazlrwm.github.io/code-city/), choose **Watch the films** for a silent [night orbit](https://abolfazlrwm.github.io/code-city/media/atlas/orbit.mp4), a [one-minute walkthrough](https://abolfazlrwm.github.io/code-city/media/atlas/walk.mp4) from public repo to Passport, or an interactive still/animation of sampled history. No recording is requested until you open it and press play. The foreground skyline profiles are derived from the selected snapshots, not stock illustrations. [Media and capture notes](docs/visual-assets.md).
 
 **Present it:** [ten-stop demo guide](docs/presentation.md) · [download the 25-second walkthrough](https://github.com/Abolfazlrwm/code-city/releases/download/v4.0.0/code-city-4-walkthrough.webm). For a first visit, **Try a sample tour** opens a dated city without a token or GitHub quota.
 

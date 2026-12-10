@@ -6,6 +6,10 @@ each release has full notes, screenshots and known limitations on
 
 ## [Unreleased]
 
+- A repository atlas with skyline profiles derived from gallery data, a dated plate and import count, portrait camera composition and a scrollable compact cover.
+- A bilingual, still-first screening room with two real recordings and a sampled-history animation. No autoplay or new media dependency. See the [asset register](docs/visual-assets.md).
+- Cooler dusk fill, quieter showcase motion and a distance-filtered crown detail on the existing tower material. New desktop, mobile and social captures.
+
 ## [4.0.0] — 2026-12-10
 
 - The repository form paints before Three.js downloads. The toolbar waits for its controllers; a failed renderer download offers a localized retry at the original address. The landing city uses measured heights on its first pass.
