@@ -1338,6 +1338,8 @@ export class App {
     this.session.refresh();
     this.updateEmbedBadge();
     this.updateTitle();
+    // The panels changed sides with the reading direction (no resize to observe).
+    this.updateViewInsets();
   }
 
   /** "Gallery snapshot of <date>" for a frozen city ('' for live ones). */
