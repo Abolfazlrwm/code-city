@@ -323,7 +323,10 @@ try {
     { mobile: true, viewport: { width: 390, height: 844 } },
     async (page, load) => {
       await load('#/gallery/expressjs/express');
-      await page.locator('.summary-card').waitFor({ state: 'attached', timeout: 180_000 });
+      // The card is hidden until the city stands (and sits in the closed sheet on phones).
+      await page
+        .locator('.summary-card:not([hidden])')
+        .waitFor({ state: 'attached', timeout: 180_000 });
       const widths = {};
       for (const [key, selector] of [
         ['a', '.explorer-panel'],
