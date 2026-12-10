@@ -850,18 +850,22 @@ export class App {
         break;
       case 'architecture':
         if (!city) return;
+        this.leaveTimeTravel();
         this.explorer.toggle();
         break;
       case 'quests':
         if (!city) return;
+        this.leaveTimeTravel();
         this.quests.toggle();
         break;
       case 'timeline':
         if (!city) return;
+        this.leaveTimeTravel();
         this.timeline.toggle();
         break;
       case 'photo':
         if (!city) return;
+        this.leaveTimeTravel();
         this.photo.toggle();
         break;
       case 'together':
@@ -1597,6 +1601,7 @@ export class App {
           label: t('arch.button'),
           title: t('arch.buttonTitle'),
           onClick: () => {
+            this.leaveTimeTravel();
             this.explorer.toggle();
           },
         },
@@ -1605,6 +1610,7 @@ export class App {
           label: t('quest.button'),
           title: t('quest.buttonTitle'),
           onClick: () => {
+            this.leaveTimeTravel();
             this.quests.toggle();
           },
         },
@@ -1613,6 +1619,7 @@ export class App {
           label: t('timeline.button'),
           title: t('timeline.buttonTitle'),
           onClick: () => {
+            this.leaveTimeTravel();
             this.timeline.toggle();
           },
         },
@@ -1621,6 +1628,7 @@ export class App {
           label: t('photo.button'),
           title: t('photo.buttonTitle'),
           onClick: () => {
+            this.leaveTimeTravel();
             void this.photo.show();
           },
         },
@@ -1963,6 +1971,14 @@ export class App {
   private insightsCity(): LoadedCity | null {
     const city = this.cities.length === 1 ? this.cities[0] : undefined;
     return city?.instance && !this.timeTravel ? city : null;
+  }
+
+  /**
+   * Views of today's city (architecture, quests, commits, photos) bring the
+   * visitor back from time travel, as Insights does.
+   */
+  private leaveTimeTravel(): void {
+    if (this.timeTravel) this.exitTimeTravel();
   }
 
   private toggleInsights(): void {
