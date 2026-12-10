@@ -3,9 +3,9 @@
  *   npm run build && npx vite preview --port 4173 &
  *   node scripts/measure-load.mjs http://localhost:4173/code-city/ [runs]
  *
- * Reports the median over runs (cold cache each run): JavaScript transferred before the
- * landing city appears, first contentful paint, time until the hero is visible and time
- * until the background city has rendered. Software WebGL (SwiftShader): absolute times
+ * Reports the median over runs (cold cache each run): JavaScript loaded before the
+ * landing city appears (uncompressed, from Resource Timing), first contentful paint, time
+ * until the hero is visible and time until the background city has rendered. Software WebGL (SwiftShader): absolute times
  * are slower than on a real GPU; compare builds on the same machine only.
  */
 import { chromium } from 'playwright-core';
@@ -27,15 +27,6 @@ try {
   for (let i = 0; i < runs; i++) {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await context.newPage();
-    let jsBytes = 0;
-    page.on('response', async (response) => {
-      if (response.request().resourceType() !== 'script') return;
-      try {
-        jsBytes += (await response.body()).length;
-      } catch {
-        // Redirects and aborted requests have no body.
-      }
-    });
     const started = Date.now();
     await page.goto(url, { waitUntil: 'domcontentloaded' });
     await page.locator('.landing-title').waitFor({ timeout: 60_000 });
@@ -54,9 +45,14 @@ try {
       () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
     );
     const city = Date.now() - started;
-    const fcp = await page.evaluate(
-      () => performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? null,
-    );
+    const { fcp, jsBytes } = await page.evaluate(() => ({
+      fcp: performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? null,
+      // Uncompressed size of every script loaded so far (Resource Timing).
+      jsBytes: performance
+        .getEntriesByType('resource')
+        .filter((entry) => entry.name.endsWith('.js'))
+        .reduce((sum, entry) => sum + entry.decodedBodySize, 0),
+    }));
     samples.push({ jsKB: Math.round(jsBytes / 1024), fcp: Math.round(fcp ?? -1), hero, city });
     await context.close();
   }
