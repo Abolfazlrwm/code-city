@@ -1107,6 +1107,11 @@ export const en = {
   'actions.share': 'Share',
   'actions.more': 'More',
   'embed.newTab': 'opens in a new tab',
+  'error.download.title': 'Part of Code City could not be loaded',
+  'error.download.body':
+    'The code for this feature did not download. Check your connection and try again.',
+  'error.download.hint':
+    'If the site was updated a moment ago, reload the page to get the new version.',
 } as const;
 
 export type StringKey = keyof typeof en;

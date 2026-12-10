@@ -23,6 +23,8 @@ export interface PhotoControlOptions {
   /** The shareable hash of what is on screen (no tour, no view). */
   readonly shareHash: () => string;
   readonly showImage: (blob: Blob, fileName: string, alt: string) => void;
+  /** Its code could not be downloaded (the next attempt tries again). */
+  readonly onLoadError: (error: unknown) => void;
 }
 
 /**
@@ -55,7 +57,16 @@ export class PhotoControl {
     this.isOpen = true;
     const generation = ++this.generation;
     this.options.onToggle(true);
-    const bar = await this.load();
+    let bar: PhotoBar;
+    try {
+      bar = await this.load();
+    } catch (error) {
+      // A failed download is not remembered: the next attempt fetches again.
+      this.loading = null;
+      if (generation === this.generation) this.close();
+      this.options.onLoadError(error);
+      return;
+    }
     if (generation !== this.generation) return;
     this.options.root.dataset.photo = 'on';
     bar.show();

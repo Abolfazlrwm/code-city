@@ -236,6 +236,8 @@ export class App {
   private readonly sideObserver = new ResizeObserver(() => {
     this.updateViewInsets();
   });
+  /** What the status card shows for a failed download, while it shows that. */
+  private loadErrorPresenter: (() => void) | null = null;
   /** Embed mode (`?embed`): only the city, with a badge naming it and its data date. */
   private embed = false;
   /** The visitor took the camera in an embedded city: it stops turning by itself. */
@@ -574,6 +576,7 @@ export class App {
       onToggle: (open, restoreFocus) => {
         this.summary.setActionExpanded('architecture', open, this.explorer.elementId);
         if (open) {
+          this.clearLoadError();
           if (this.tour) this.endTour(false);
           this.closeInsights();
           if (compactLayout()) {
@@ -585,6 +588,9 @@ export class App {
         }
       },
       compact: compactLayout,
+      onLoadError: (error) => {
+        this.showLoadError(error);
+      },
     });
     this.quests = new QuestControl({
       mount: (element) => {
@@ -596,6 +602,7 @@ export class App {
       onToggle: (open, restoreFocus) => {
         this.summary.setActionExpanded('quests', open, this.quests.elementId);
         if (open) {
+          this.clearLoadError();
           if (this.tour) this.endTour(false);
           this.timeline.close();
           if (compactLayout()) {
@@ -606,6 +613,9 @@ export class App {
         } else if (restoreFocus) {
           this.summary.focusAction('quests');
         }
+      },
+      onLoadError: (error) => {
+        this.showLoadError(error);
       },
     });
     this.timeline = new TimelineControl({
@@ -618,6 +628,7 @@ export class App {
       onToggle: (open, restoreFocus) => {
         this.summary.setActionExpanded('timeline', open, this.timeline.elementId);
         if (open) {
+          this.clearLoadError();
           if (this.tour) this.endTour(false);
           // Both live along the bottom edge.
           this.quests.close();
@@ -629,6 +640,9 @@ export class App {
         } else if (restoreFocus) {
           this.summary.focusAction('timeline');
         }
+      },
+      onLoadError: (error) => {
+        this.showLoadError(error);
       },
     });
     this.photo = new PhotoControl({
@@ -646,6 +660,7 @@ export class App {
           this.summary.focusAction('photo');
           return;
         }
+        this.clearLoadError();
         if (this.tour) this.endTour(false);
         this.closeInsights();
         this.explorer.close();
@@ -658,6 +673,9 @@ export class App {
       shareHash: () => this.shareHash(),
       showImage: (blob, fileName, repo) => {
         this.cardDialog.openImage(blob, fileName, t('photo.alt', { repo }), t('photo.title'));
+      },
+      onLoadError: (error) => {
+        this.showLoadError(error);
       },
     });
     this.session = new SessionControl({
@@ -675,10 +693,14 @@ export class App {
         this.showFile(path);
       },
       onChange: (active) => {
+        if (active) this.clearLoadError();
         this.summary.setActionExpanded('together', active, 'session-card');
       },
       reveal: () => {
         this.setPanelOpen(true);
+      },
+      onLoadError: (error) => {
+        this.showLoadError(error);
       },
     });
     this.scene.stage.controls.addEventListener('start', () => {
@@ -1266,6 +1288,40 @@ export class App {
     this.statusPresenter = render;
     render();
     this.revealStatus();
+  }
+
+  /** A feature's code did not download (a dropped connection, a new deployment). */
+  private showLoadError(error: unknown): void {
+    console.warn('Code City: a part of the app could not be loaded.', error);
+    const render = (): void => {
+      this.status.showError({
+        kind: 'download',
+        title: t('error.download.title'),
+        body: t('error.download.body'),
+        hints: [t('error.download.hint')],
+      });
+    };
+    this.loadErrorPresenter = render;
+    this.showStatusError(render);
+  }
+
+  /** Trying again clears a failed-download message (a new one appears if it fails again). */
+  private clearLoadError(): void {
+    if (this.loadErrorPresenter && this.statusPresenter === this.loadErrorPresenter) {
+      this.hideStatus();
+    }
+    this.loadErrorPresenter = null;
+  }
+
+  /** Code loaded on first use, or null (with a message) when it could not be downloaded. */
+  private async loadFeature<T>(load: () => Promise<T>): Promise<T | null> {
+    this.clearLoadError();
+    try {
+      return await load();
+    } catch (error) {
+      this.showLoadError(error);
+      return null;
+    }
   }
 
   /** The status card leads the side panel: scroll back to it, however far down it was. */
@@ -2553,12 +2609,15 @@ export class App {
     if (this.cities.length === 0 || this.recording) {
       return;
     }
-    const [{ browserVideoFormat, recordOrbit }, { exportFileName }, { drawCaption }] =
-      await Promise.all([
+    const modules = await this.loadFeature(() =>
+      Promise.all([
         import('../export/recorder.ts'),
         import('../export/cityCard.ts'),
         import('../export/caption.ts'),
-      ]);
+      ]),
+    );
+    if (!modules) return;
+    const [{ browserVideoFormat, recordOrbit }, { exportFileName }, { drawCaption }] = modules;
     const format = browserVideoFormat();
     if (!format) {
       this.showStatusError(() => {
@@ -2619,15 +2678,16 @@ export class App {
   private async openShare(): Promise<void> {
     if (this.cities.length === 0 || this.recording) return;
     const cities = this.cities;
-    const [{ ShareDialog }, { drawPassport, passportData }, card, { badgeSvg }] = await Promise.all(
-      [
+    const modules = await this.loadFeature(() =>
+      Promise.all([
         import('../ui/shareDialog.ts'),
         import('../export/passport.ts'),
         import('../export/cityCard.ts'),
         import('../export/badge.ts'),
-      ],
+      ]),
     );
-    if (cities !== this.cities) return;
+    if (!modules || cities !== this.cities) return;
+    const [{ ShareDialog }, { drawPassport, passportData }, card, { badgeSvg }] = modules;
     const titles = cities.map((city) => city.data.info.fullName);
     const repoTitle = titles.join(' vs ');
     // A sharper picture than the screen for the card's photo.
@@ -2740,10 +2800,11 @@ export class App {
   /** The current view at 4K (2.5K on phones), offered as a PNG. */
   private async saveScreenshot(): Promise<void> {
     if (this.cities.length === 0) return;
-    const [{ canvasToPng, exportFileName }, { drawCaption }] = await Promise.all([
-      import('../export/cityCard.ts'),
-      import('../export/caption.ts'),
-    ]);
+    const modules = await this.loadFeature(() =>
+      Promise.all([import('../export/cityCard.ts'), import('../export/caption.ts')]),
+    );
+    if (!modules) return;
+    const [{ canvasToPng, exportFileName }, { drawCaption }] = modules;
     const cities = this.cities;
     if (cities.length === 0) return;
     const titles = cities.map((city) => city.data.info.fullName);

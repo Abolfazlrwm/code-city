@@ -12,6 +12,8 @@ export interface QuestControlOptions {
   readonly scene: CityScene;
   readonly target: () => QuestTarget | null;
   readonly onToggle: (open: boolean, restoreFocus: boolean) => void;
+  /** Its code could not be downloaded (the next attempt tries again). */
+  readonly onLoadError: (error: unknown) => void;
 }
 
 /** Loads City Quests on first use and connects them to the city on stage. */
@@ -42,7 +44,16 @@ export class QuestControl {
     this.isOpen = true;
     const generation = ++this.generation;
     this.options.onToggle(true, false);
-    const panel = await this.load();
+    let panel: QuestPanel;
+    try {
+      panel = await this.load();
+    } catch (error) {
+      // A failed download is not remembered: the next attempt fetches again.
+      this.loading = null;
+      if (generation === this.generation) this.close();
+      this.options.onLoadError(error);
+      return;
+    }
     if (generation !== this.generation) return;
     const current = this.options.target();
     if (!current) {

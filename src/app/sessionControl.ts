@@ -35,6 +35,8 @@ export interface SessionControlOptions {
   readonly onChange: (active: boolean) => void;
   /** Make the card visible (on phones it lives in a sheet that may be folded away). */
   readonly reveal: () => void;
+  /** Its code could not be downloaded (the next attempt tries again). */
+  readonly onLoadError: (error: unknown) => void;
 }
 
 /** What the lazily loaded session code provides. */
@@ -233,7 +235,13 @@ export class SessionControl {
 
   async start(): Promise<void> {
     if (this.link) return;
-    const runtime = await this.load();
+    let runtime: Runtime;
+    try {
+      runtime = await this.load();
+    } catch (error) {
+      this.options.onLoadError(error);
+      return;
+    }
     const link: SessionLink = { id: runtime.randomId(), relay: null };
     window.history.replaceState(null, '', withSession(window.location.hash, link));
     await this.join(link);
@@ -259,8 +267,9 @@ export class SessionControl {
     let runtime: Runtime;
     try {
       runtime = await this.load();
-    } catch {
+    } catch (error) {
       if (generation === this.generation) this.link = null;
+      this.options.onLoadError(error);
       return;
     }
     if (generation !== this.generation) return;

@@ -1109,4 +1109,9 @@ export const fa: StringTable = {
   'actions.share': 'اشتراک',
   'actions.more': 'بیشتر',
   'embed.newTab': 'در زبانهٔ تازه باز می‌شود',
+  'error.download.title': 'بخشی از شهر کد بارگیری نشد',
+  'error.download.body':
+    'کد این امکان دانلود نشد. اتصال اینترنت را بررسی کنید و دوباره امتحان کنید.',
+  'error.download.hint':
+    'اگر سایت همین حالا به‌روز شده، صفحه را دوباره بارگذاری کنید تا نسخهٔ تازه بیاید.',
 };

@@ -17,6 +17,8 @@ export interface ExplorerControlOptions {
   readonly onToggle: (open: boolean, restoreFocus: boolean) => void;
   /** Phones: panels are sheets over the city, so get out of the way after a jump. */
   readonly compact: () => boolean;
+  /** Its code could not be downloaded (the next attempt tries again). */
+  readonly onLoadError: (error: unknown) => void;
 }
 
 /**
@@ -60,7 +62,16 @@ export class ExplorerControl {
     this.isOpen = true;
     const generation = ++this.generation;
     this.options.onToggle(true, false);
-    const explorer = await this.load();
+    let explorer: ArchitectureExplorer;
+    try {
+      explorer = await this.load();
+    } catch (error) {
+      // A failed download is not remembered: the next attempt fetches again.
+      this.loading = null;
+      if (generation === this.generation) this.close();
+      this.options.onLoadError(error);
+      return;
+    }
     // Closed (or reopened) while the chunk was loading.
     if (generation !== this.generation) return;
     const current = this.options.target();
