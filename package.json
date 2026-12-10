@@ -37,6 +37,7 @@
     "social:preview": "node scripts/render-social.mjs",
     "share:pages": "node scripts/share-pages.mjs",
     "smoke": "node scripts/smoke.mjs",
+    "audit:ui": "node scripts/audit-ui.mjs",
     "relay": "node --experimental-strip-types scripts/relay.ts"
   },
   "dependencies": {
@@ -46,6 +47,7 @@
     "@eslint/js": "^10.0.1",
     "@types/node": "^24.19.4",
     "@types/three": "^0.187.0",
+    "axe-core": "^4.14.1",
     "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.2.0",
     "globals": "^17.15.0",
