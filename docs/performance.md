@@ -104,3 +104,17 @@ warm-up call removed.
 - Real GPUs, phones and slow networks (no field data is collected; the site has no analytics).
 - Frame rates during interaction on large cities beyond the dynamic-resolution behaviour
   described in ADR 0003.
+
+## v4.0: cost of showing the first usable screen
+
+The previous production HTML immediately referenced **958,158 bytes** of uncompressed JS (entry plus script preloads, including Three.js). The release candidate references **259,029 bytes**. The renderer and scene controllers are imported after the interface has painted. They still download to draw the city; this is not a reduction in the full scene payload.
+
+`node scripts/measure-load.mjs http://127.0.0.1:4178/ 3`, production preview, cold browser contexts, Windows, Chrome 158, 1440 × 900, software WebGL. CPU: i5-1235U. Medians in milliseconds:
+
+| Observation                                           | v3.1.0 | v4 candidate |
+| ----------------------------------------------------- | -----: | -----------: |
+| First contentful paint                                |  1,032 |          308 |
+| Hero headline painted (Element Timing)                |  2,996 |        1,176 |
+| Background snapshot downloaded + two animation frames |  4,979 |        5,878 |
+
+Other processes shared the machine; these are observations, not a latency guarantee. In this run the form appeared earlier but the city milestone was **later**. That milestone is a browser-side proxy, not proof of a completed GPU frame. To reproduce the deterministic byte count, sum the decoded sizes of the entry script and the module preloads named in the built HTML (exclude CSS and maps).

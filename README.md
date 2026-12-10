@@ -29,7 +29,11 @@ from the repository's own tree, commits, sources and CI, and every rule behind a
 
 ![Code City in 18 seconds: the start screen, Vite's city, Insights flying to its most connected file with the import roads lit, the Architecture Explorer and time travel from 2020 to today](assets/demo.webp)
 
+**Present it:** [ten-stop demo guide](docs/presentation.md) · [download the 25-second walkthrough](https://github.com/Abolfazlrwm/code-city/releases/download/v4.0.0/code-city-4-walkthrough.webm). For a first visit, **Try a sample tour** opens a dated city without a token or GitHub quota.
+
 ## Features
+
+**Version 4.0** separates the usable landing form from the 3D download. If the renderer download is interrupted, retry opens the original city URL. Source analysis now follows both the blob and its language, so a rename cannot carry TypeScript imports into a Rust file. The [three-engine launch check](scripts/launch-check.mjs) covers the tour, Insights, a Persian reload and an actual PNG download.
 
 ### New in v3.0: understand it, watch it change, explore it together
 
@@ -347,17 +351,18 @@ full comparison with v2.0.0 are in [docs/performance.md](docs/performance.md).
 
 ## Roadmap
 
-| Shipped | Milestone                                                                               |
-| ------- | --------------------------------------------------------------------------------------- |
-| v0.1.0  | Scaffold and public GitHub client                                                       |
-| v0.2.0  | Treemap, picking, dependency roads and activity windows                                 |
-| v0.3.0  | Sampled time travel                                                                     |
-| v0.4.0  | City life, twin cities, City card and video export                                      |
-| v1.0.0  | Static gallery, English/Persian, keyboard and mobile controls, performance pass         |
-| v1.1.0  | Repository atlas, real captured plates and evidence-backed guided tours                 |
-| v2.0.0  | Cinematic city and landing, Insights, Tour 2.0, presets, passports and badges, Discover |
-| v3.0.0  | Architecture Explorer, City Quests, living city, sessions, photo mode, embeds, previews |
-| v3.1.0  | Framing around the interface, WCAG 2.2 AA audit, parallel shader compile, README demo   |
+| Shipped | Milestone                                                                                 |
+| ------- | ----------------------------------------------------------------------------------------- |
+| v0.1.0  | Scaffold and public GitHub client                                                         |
+| v0.2.0  | Treemap, picking, dependency roads and activity windows                                   |
+| v0.3.0  | Sampled time travel                                                                       |
+| v0.4.0  | City life, twin cities, City card and video export                                        |
+| v1.0.0  | Static gallery, English/Persian, keyboard and mobile controls, performance pass           |
+| v1.1.0  | Repository atlas, real captured plates and evidence-backed guided tours                   |
+| v2.0.0  | Cinematic city and landing, Insights, Tour 2.0, presets, passports and badges, Discover   |
+| v3.0.0  | Architecture Explorer, City Quests, living city, sessions, photo mode, embeds, previews   |
+| v3.1.0  | Framing around the interface, WCAG 2.2 AA audit, parallel shader compile, README demo     |
+| v4.0.0  | Shell-first startup, language-aware source cache, cross-engine launch checks and demo kit |
 
 Possible next steps: import resolvers for more languages (Rust, Java, Ruby, C#), an optional AI
 provider behind the architecture provider interface (with explicit consent and key handling), a
