@@ -237,7 +237,7 @@ export const en = {
   'shortcuts.title': 'Keyboard shortcuts',
   'shortcuts.search': 'Type a repository',
   'shortcuts.gallery': 'Open the gallery',
-  'shortcuts.escape': 'Close the gallery or a dialog, clear the selection',
+  'shortcuts.escape': 'Close the gallery or a dialog, clear the selection, then close panels',
   'shortcuts.orbit': 'Orbit around the city and tilt the camera',
   'shortcuts.zoom': 'Zoom in and out',
   'shortcuts.reset': 'Fly back to the overview',

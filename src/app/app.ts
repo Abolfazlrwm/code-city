@@ -842,7 +842,9 @@ export class App {
         else if (this.tour) this.endTour(true);
         else if (this.galleryPage.visible) this.closeGallery();
         else if (target === this.input) this.scene.stage.renderer.domElement.focus();
-        else this.scene.select(null, null);
+        // The first Escape clears the selection, the next ones close open panels.
+        else if (!this.selection.element.hidden) this.scene.select(null, null);
+        else if (!this.closePanelOnTop()) this.scene.select(null, null);
         break;
       case 'gallery':
         if (this.galleryPage.visible) this.closeGallery();
@@ -2062,6 +2064,19 @@ export class App {
     this.summary.setActionExpanded('insights', true, this.insights.element.id);
     if (compactLayout()) this.setPanelOpen(false);
     this.insights.element.focus({ preventScroll: true });
+  }
+
+  /**
+   * Escape on the map with nothing selected closes the open panel, one per
+   * press. Returns false when no panel was open.
+   */
+  private closePanelOnTop(): boolean {
+    if (this.explorer.open) this.explorer.close();
+    else if (this.insightsOpen) this.closeInsights();
+    else if (this.quests.open) this.quests.close();
+    else if (this.timeline.open) this.timeline.close();
+    else return false;
+    return true;
   }
 
   private closeInsights(restoreFocus = false): void {

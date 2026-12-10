@@ -245,7 +245,7 @@ export const fa: StringTable = {
   'shortcuts.title': 'میان‌برهای صفحه‌کلید',
   'shortcuts.search': 'نوشتن نام یک مخزن',
   'shortcuts.gallery': 'باز کردن گالری',
-  'shortcuts.escape': 'بستن گالری یا پنجره، برداشتن انتخاب',
+  'shortcuts.escape': 'بستن گالری یا پنجره، برداشتن انتخاب و سپس بستن پنل‌ها',
   'shortcuts.orbit': 'چرخیدن گرد شهر و کج کردن دوربین',
   'shortcuts.zoom': 'نزدیک و دور شدن',
   'shortcuts.reset': 'بازگشت به نمای کلی',
