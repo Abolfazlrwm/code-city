@@ -215,6 +215,16 @@ const FRAGMENT_BODY = /* glsl */ `
     }
   }
 
+  // A recessed spandrel below a setback separates the crown from its shaft.
+  // Antialias in world space; distant crowns do not acquire a one-pixel dark halo.
+  if (!isRoof && vLedge > 0.0) {
+    float band = clamp(vHeight * 0.025, 0.22, 1.4);
+    float below = vLedge - vFacadePos.y;
+    float aa = max(fwidth(below), 0.02);
+    float seam = smoothstep(-aa, aa, below) * (1.0 - smoothstep(band-aa, band+aa, below));
+    diffuseColor.rgb *= 1.0 - 0.27 * seam * (1.0 - smoothstep(band, 2.0 * band, aa));
+  }
+
   if (vGlow >= 0.0 && !isRoof) {
     vec2 cell = vec2(along / 1.05, (vFacadePos.y - 0.4) / 1.4);
     vec2 id = floor(cell);
@@ -281,7 +291,7 @@ export function createBuildingMaterial(): {
       .replace('#include <common>', `#include <common>\n${FRAGMENT_DECLARATIONS}`)
       .replace('#include <emissivemap_fragment>', FRAGMENT_BODY);
   };
-  material.customProgramCacheKey = () => 'codecity-building-v4';
+  material.customProgramCacheKey = () => 'codecity-building-v5';
 
   // Shadows must use the same silhouettes as the visible towers.
   const depthMaterial = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });
