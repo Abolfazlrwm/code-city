@@ -44,6 +44,50 @@ for (const name of selected) {
     assert.equal(await page.locator('#landing-error').innerText(), '');
 
     await page.locator('.landing-city').first().waitFor();
+    // Reduced-motion visitors see stills unless they explicitly start a recording.
+    assert.equal(
+      await page.evaluate(() =>
+        performance
+          .getEntriesByType('resource')
+          .some((entry) => entry.name.includes('/media/atlas/')),
+      ),
+      false,
+    );
+    await page.locator('.film-open').click();
+    const room = page.locator('.film-room[open]');
+    await room.waitFor();
+    assert.equal(await room.locator('video').count(), 0);
+    if (name === 'chromium') {
+      const orbit = '**/media/atlas/orbit.mp4';
+      await page.route(orbit, (route) => route.abort());
+      await room.locator('.film-play').click();
+      await page.waitForFunction(() =>
+        Boolean(document.querySelector('.film-status')?.textContent),
+      );
+      assert.equal(await room.locator('.film-play').isVisible(), true);
+      await page.unroute(orbit);
+    }
+    for (const index of [0, 1]) {
+      await room.locator('.film-chapter').nth(index).click();
+      await room.locator('.film-play').click();
+      await page.waitForFunction(() => {
+        const video = document.querySelector('.film-frame video');
+        return video && video.videoWidth > 0 && video.currentTime > 0.2;
+      });
+    }
+    await room.locator('.film-chapter').nth(2).click();
+    await room.locator('.film-play').click();
+    await page.waitForFunction(
+      () => document.querySelector('.film-frame img[src$="history.webp"]')?.naturalWidth > 0,
+    );
+    await room.locator('.film-play').click();
+    await page.keyboard.press('Escape');
+    await room.waitFor({ state: 'hidden' });
+    assert.equal(await page.locator('.film-frame video,.film-frame img').count(), 0);
+    assert.equal(
+      await page.locator('.film-open').evaluate((el) => el === document.activeElement),
+      true,
+    );
     const tour = page.locator('.landing-links a').filter({ hasText: 'Try a sample tour' });
     await tour.focus();
     await page.keyboard.press('Enter');

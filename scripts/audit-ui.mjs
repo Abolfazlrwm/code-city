@@ -203,6 +203,17 @@ function scenarios(page) {
       },
     ],
     [
+      'screening-room',
+      async () => {
+        await load('#/');
+        await page.locator('.film-open').click();
+        await page.locator('.film-room[open]').waitFor();
+        await page.waitForFunction(
+          () => document.querySelector('.film-frame img')?.naturalWidth > 0,
+        );
+      },
+    ],
+    [
       'discover',
       async () => {
         await load('#/gallery');
