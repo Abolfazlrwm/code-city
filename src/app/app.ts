@@ -529,10 +529,13 @@ export class App {
     );
 
     // Measure wrapped chrome instead of guessing its height (language, zoom, safe areas).
+    // The observer reports the size, so writing one height does not force a layout to read the next.
     const chrome = new ResizeObserver((entries) => {
       for (const entry of entries) {
         const key = entry.target === this.timeBar.element ? '--time-height' : '--topbar-height';
-        root.style.setProperty(key, `${entry.target.getBoundingClientRect().height}px`);
+        const height =
+          entry.borderBoxSize[0]?.blockSize ?? entry.target.getBoundingClientRect().height;
+        root.style.setProperty(key, `${String(height)}px`);
       }
     });
     const header = root.querySelector('header');
@@ -1794,8 +1797,9 @@ export class App {
       const rect = element.getBoundingClientRect();
       if (rect.height > 0) height = Math.max(height, window.innerHeight - rect.top);
     }
-    this.root.style.setProperty('--dock-height', `${String(Math.round(height))}px`);
+    // Measure everything before writing, so the write does not force another layout.
     this.updateViewInsets();
+    this.root.style.setProperty('--dock-height', `${String(Math.round(height))}px`);
   }
 
   private setEmbed(on: boolean): void {
