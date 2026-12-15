@@ -108,6 +108,48 @@ describe('computeActivity', () => {
     expect(activity.byPath.has('old.txt')).toBe(false);
   });
 
+  it('does not show a restored file as a ruin, even for unordered input', () => {
+    const restore = detail('c3', '2026-12-03T10:00:00Z', 'restore old', [
+      { path: 'old.txt', status: 'added', changes: 2 },
+    ]);
+    const result = computeActivity(commits, [...details.slice(1), restore], null);
+    expect(result.removed).toEqual([]);
+    expect(result.byPath.get('old.txt')?.lastMessage).toBe('restore old');
+    expect(result.commits?.[1]?.files).toContainEqual({
+      path: 'old.txt',
+      status: 'removed',
+      changes: 10,
+    });
+  });
+
+  it('does not bring back an older edit after a more recent deletion', () => {
+    const edit = detail('c1', '2026-11-01T10:00:00Z', 'edit old', [
+      { path: 'old.txt', status: 'modified', changes: 1 },
+    ]);
+    const result = computeActivity(commits, [edit, ...details], null);
+    expect(result.byPath.has('old.txt')).toBe(false);
+    expect(result.removed).toMatchObject([{ path: 'old.txt', exact: true }]);
+  });
+
+  it('uses the window end state when the newest change was not sampled', () => {
+    const partial = detail('c2', '2026-12-02T10:00:00Z', 'edit old and delete b', [
+      { path: 'old.txt', status: 'modified', changes: 2 },
+      { path: 'src/b.ts', status: 'removed', changes: 8 },
+    ]);
+    const result = computeActivity(commits, [partial], comparison);
+    expect(result.byPath.has('old.txt')).toBe(false);
+    expect(result.byPath.get('src/b.ts')?.churn).toBe(4);
+    expect(result.removed).toMatchObject([{ path: 'old.txt', exact: false }]);
+  });
+
+  it('does not count unchanged entries as file activity', () => {
+    const files: CommitDetail['files'] = [{ path: 'kept.ts', status: 'unchanged', changes: 0 }];
+    const sample = detail('c3', '2026-12-03T10:00:00Z', 'unchanged', files);
+    const result = computeActivity(commits, [sample], { ...comparison, files });
+    expect(result.byPath.size).toBe(0);
+    expect(result.commits?.[0]?.files).toEqual(files);
+  });
+
   it('counts sampled fix commits', () => {
     expect(activity.sampledCommits).toBe(2);
     expect(activity.fixCommitsSampled).toBe(1);

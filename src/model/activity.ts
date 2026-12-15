@@ -105,6 +105,9 @@ export function computeActivity(
     return activity;
   };
   const removed = new Map<string, RemovedFile>();
+  // A comparison describes the window end. For paths it omits, the newest
+  // sampled change wins. Keep the full event history in `commits` below.
+  const presentAtHead = new Set<string>();
 
   const baseCommit = comparison ? commits.find((c) => c.sha === comparison.base) : undefined;
   const oldestDetail = details.reduce<number | null>((oldest, detail) => {
@@ -124,6 +127,8 @@ export function computeActivity(
         });
         continue;
       }
+      presentAtHead.add(change.path);
+      if (change.status === 'unchanged') continue;
       const activity = get(change.path);
       activity.changedSince = windowStart;
       activity.churn = change.changes;
@@ -143,6 +148,7 @@ export function computeActivity(
     }
     for (const change of detail.files) {
       if (change.status === 'removed') {
+        if (presentAtHead.has(change.path)) continue;
         const known = removed.get(change.path);
         if (time !== null && known?.exact !== true) {
           removed.set(change.path, {
@@ -154,6 +160,9 @@ export function computeActivity(
         }
         continue;
       }
+      if (removed.has(change.path)) continue;
+      presentAtHead.add(change.path);
+      if (change.status === 'unchanged') continue;
       const activity = get(change.path);
       activity.commits++;
       if (fix) {
