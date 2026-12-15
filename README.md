@@ -20,6 +20,11 @@
 کنید. رابط کاربری کاملاً فارسی و راست‌به‌چپ است؛ با دکمهٔ **فارسی** زبان را عوض کنید.
 [راهنمای کامل فارسی](README.fa.md)
 
+**In one minute:** [open the saved Vite tour](https://abolfazlrwm.github.io/code-city/#/gallery/vitejs/vite/tour),
+find the largest building, then inspect the dependency hub and its source paths.
+A saved city describes a dated snapshot, not necessarily today's default branch.
+No WebGL 2? [Watch the recorded walkthrough](https://github.com/Abolfazlrwm/code-city/releases/download/v4.0.0/code-city-4-walkthrough.webm) instead.
+
 ## What it is
 
 Code City is a browser-only product (no backend) that reads public data from the GitHub REST API
