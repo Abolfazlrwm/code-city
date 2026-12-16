@@ -87,6 +87,22 @@ try {
         .slice(0, 4)
         .every((i) => i.complete && i.naturalWidth > 0),
     );
+    const search = page.locator('.atlas-filter');
+    const language = page
+      .locator('.chip-row')
+      .last()
+      .getByRole('button', { name: /Python/ });
+    await language.focus();
+    await page.keyboard.press('Space');
+    assert.equal(await language.evaluate((button) => button === document.activeElement), true);
+    assert.equal(await language.getAttribute('aria-pressed'), 'true');
+    await search.fill('Python  flask');
+    assert.equal(await page.locator('.gallery-card').count(), 1);
+    assert.equal(await page.textContent('.gallery-card-title'), 'pallets/flask');
+    await page.click('.discover-clear');
+    assert.equal(await search.evaluate((input) => input === document.activeElement), true);
+    assert.equal(await search.inputValue(), '');
+    assert.equal(await page.locator('.gallery-card').count(), cards);
     await page.selectOption('#discover-sort', 'complexity');
     const first = await page.textContent('.gallery-grid .gallery-card-title');
     return { cards, firstByComplexity: first };
@@ -138,6 +154,19 @@ try {
   await session('persian RTL', { locale: 'fa-IR' }, async (page, load) => {
     await page.addInitScript(() =>
       localStorage.setItem('codecity:prefs', JSON.stringify({ locale: 'fa' })),
+    );
+    await page.setViewportSize({ width: 320, height: 760 });
+    await load('#/gallery');
+    await page.locator('.gallery-card').first().waitFor();
+    await page.fill('.atlas-filter', 'وب Python');
+    assert.equal(await page.locator('.gallery-card').count(), 2);
+    const fits = await page
+      .locator('.gallery-page')
+      .evaluate((el) => el.scrollWidth <= el.clientWidth);
+    assert.equal(
+      fits,
+      true,
+      'The RTL gallery should fit a narrow phone without sideways scrolling',
     );
     await load('#/gallery/redis/redis');
     await city(page);

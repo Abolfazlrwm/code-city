@@ -6,6 +6,11 @@ each release has full notes, screenshots and known limitations on
 
 ## [Unreleased]
 
+## [4.1.0] — 2026-12-16
+
+- Search across repository names, descriptions, languages and localized category labels in any word order. Arabic and Persian keyboard variants and mixed digits match the same entry. No query goes to GitHub.
+- Activating a shelf or a language now keeps keyboard focus on the button. Clear filters is available while results are still visible, restores the default sort and returns focus to search.
+- The sort control fits narrow screens in both languages, including right-to-left layouts. Full complexity definitions are available on the card metrics.
 - A repository atlas with skyline profiles derived from gallery data, a dated plate and import count, portrait camera composition and a scrollable compact cover.
 - A bilingual, still-first screening room with two real recordings and a sampled-history animation. No autoplay or new media dependency. See the [asset register](docs/visual-assets.md).
 - Cooler dusk fill, quieter showcase motion and a distance-filtered crown detail on the existing tower material. New desktop, mobile and social captures.
@@ -115,7 +120,8 @@ commits.
 Project scaffold, CI and Pages deployment, and the GitHub client with caching and rate-limit
 handling.
 
-[Unreleased]: https://github.com/Abolfazlrwm/code-city/compare/v4.0.0...HEAD
+[Unreleased]: https://github.com/Abolfazlrwm/code-city/compare/v4.1.0...HEAD
+[4.1.0]: https://github.com/Abolfazlrwm/code-city/releases/tag/v4.1.0
 [4.0.0]: https://github.com/Abolfazlrwm/code-city/releases/tag/v4.0.0
 [3.1.0]: https://github.com/Abolfazlrwm/code-city/releases/tag/v3.1.0
 [3.0.0]: https://github.com/Abolfazlrwm/code-city/releases/tag/v3.0.0
