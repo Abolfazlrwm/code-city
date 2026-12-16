@@ -97,23 +97,39 @@ function compare(sort: DiscoverSort): (a: GalleryEntry, b: GalleryEntry) => numb
   }
 }
 
-/** Filter and order the gallery for a query. */
-export function discover(entries: readonly GalleryEntry[], query: DiscoverQuery): GalleryEntry[] {
-  const text = query.text.trim().toLowerCase();
+/** Fold keyboard variants for matching only; never alter the displayed repository data. */
+function searchKey(value: string): string {
+  return value
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[\u061c\u0640\u200c-\u200f]|[\u064b-\u0652]|\u0670/gu, '')
+    .replace(/[يى]/gu, 'ی')
+    .replace(/ك/gu, 'ک')
+    .replace(/[٠-٩۰-۹]/gu, (digit) => String('٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹'.indexOf(digit) % 10));
+}
+
+/** All terms must match the same city, but may come from different fields. */
+export function discover(
+  entries: readonly GalleryEntry[],
+  query: DiscoverQuery,
+  categoryLabel?: (category: GalleryCategory) => string,
+): GalleryEntry[] {
+  const terms = searchKey(query.text).split(/\s+/u).filter(Boolean);
   const trending = query.shelf === 'trending' ? trendingSlugs(entries) : null;
   const order = compare(query.sort);
   return entries
     .filter((entry) => {
-      if (text) {
-        const haystack = [
-          entry.fullName,
-          entry.description ?? '',
-          entry.category ?? '',
-          ...entry.languages.map((language) => language.name),
-        ]
-          .join(' ')
-          .toLowerCase();
-        if (!haystack.includes(text)) return false;
+      if (terms.length > 0) {
+        const haystack = searchKey(
+          [
+            entry.fullName,
+            entry.description ?? '',
+            entry.category ?? '',
+            entry.category ? (categoryLabel?.(entry.category) ?? '') : '',
+            ...entry.languages.map((language) => language.name),
+          ].join(' '),
+        );
+        if (!terms.every((term) => haystack.includes(term))) return false;
       }
       if (query.language !== null && primaryLanguage(entry) !== query.language) return false;
       switch (query.shelf) {

@@ -3123,11 +3123,17 @@ a.button {
   display: flex;
   align-items: center;
   gap: 8px;
+  max-width: 100%;
+  min-width: 0;
   color: var(--muted);
   font-size: 0.8rem;
 }
+.discover-sort-wrap label {
+  flex-shrink: 0;
+}
 .discover-sort {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
   width: auto;
   padding-block: 6px;
   font-size: 0.84rem;

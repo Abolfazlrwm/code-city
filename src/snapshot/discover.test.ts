@@ -93,6 +93,43 @@ describe('discover', () => {
     ]);
   });
 
+  it('matches every word across fields without a fixed order or spacing', () => {
+    expect(query({ text: ' Python  FLASK\tWeb  ' })).toEqual(['pallets/flask']);
+    expect(query({ text: 'framework pallets' })).toEqual(['pallets/flask']);
+    expect(query({ text: 'web flask', language: 'Go' })).toEqual([]);
+    expect(query({ text: 'Python gin' })).toEqual([]);
+    expect(query({ text: '  \t ' })).toEqual(query({}));
+  });
+
+  it('folds Persian keyboard variants and ignores pasted direction marks', () => {
+    const fixture = [entry('ui/sample', { description: 'کتابخانه‌های رابط کاربری ۱۲۹' })];
+    const find = (text: string) => discover(fixture, { ...DEFAULT_QUERY, text });
+    expect(find('\u200fكِتابخانه هاى ١٢٩')).toEqual(fixture);
+    expect(find('کاربري ۱۲9')).toEqual(fixture);
+    expect(find('کتابخانههای 129')).toEqual(fixture);
+    expect(find('１２８')).toEqual([]);
+    expect(find('１２９')).toEqual(fixture);
+    expect(find('۱۲۹')).toEqual(fixture);
+  });
+
+  it('searches translated category labels as well as the original keys', () => {
+    const translated = (category: string) => (category === 'web' ? 'چارچوب‌های وب' : 'سایر');
+    const find = (text: string) =>
+      discover(entries, { ...DEFAULT_QUERY, text }, translated).map((e) => e.fullName);
+    expect(find('وب python')).toEqual(['pallets/flask']);
+    expect(find('چارچوب gin')).toEqual(['gin-gonic/gin']);
+    expect(find('web gin')).toEqual(['gin-gonic/gin']);
+    expect(find('سایر quiet')).toEqual([]);
+  });
+
+  it('keeps primary-language filters distinct from text matches on secondary languages', () => {
+    const fixture = [entry('example/mixed', { languages: [go, ts] })];
+    const request = { ...DEFAULT_QUERY, text: 'TypeScript mixed' };
+    expect(discover(fixture, request)).toEqual(fixture);
+    expect(discover(fixture, { ...request, language: 'TypeScript' })).toEqual([]);
+    expect(discover(fixture, { ...request, language: 'Go' })).toEqual(fixture);
+  });
+
   it('filters by text, shelf and primary language together', () => {
     expect(query({ text: 'micro framework' })).toEqual(['pallets/flask']);
     expect(query({ text: 'TYPESCRIPT' })).toEqual(['vitejs/vite']);

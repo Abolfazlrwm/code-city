@@ -138,7 +138,10 @@ from the repository's own tree, commits, sources and CI, and every rule behind a
 
 - **Twelve frozen cities** (React, Go, Django, Svelte, Gin, Vite, Redis, Flask, Express, Rails,
   curl, Tokio) that open with **zero** GitHub API requests, time travel included.
-- Search, shelves (UI libraries, web frameworks, build tooling, databases, systems, languages),
+- Try `python flask` or `flask python`. Every word must match the same city, but the order
+  and spacing do not matter. You can combine names, descriptions, languages and the category
+  shown in your interface: `وب python` in Persian finds Django and Flask. Search stays local.
+- Shelves (UI libraries, web frameworks, build tooling, databases, systems, languages),
   primary-language filters, featured picks, trending (highest recent commit pace) and sorting by
   stars, file count, complexity (import links per file) or activity (commits per week).
 - Every card shows a plate rendered from the real WebGL view of that exact snapshot.
@@ -369,6 +372,7 @@ full comparison with v2.0.0 are in [docs/performance.md](docs/performance.md).
 | v3.0.0  | Architecture Explorer, City Quests, living city, sessions, photo mode, embeds, previews   |
 | v3.1.0  | Framing around the interface, WCAG 2.2 AA audit, parallel shader compile, README demo     |
 | v4.0.0  | Shell-first startup, language-aware source cache, cross-engine launch checks and demo kit |
+| v4.1.0  | Bilingual gallery search, keyboard filters, responsive sorting and screening room         |
 
 Possible next steps: import resolvers for more languages (Rust, Java, Ruby, C#), an optional AI
 provider behind the architecture provider interface (with explicit consent and key handling), a

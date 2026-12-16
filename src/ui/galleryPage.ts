@@ -339,15 +339,17 @@ export class GalleryPage {
 
   private update(patch: Partial<DiscoverQuery>): void {
     this.query = { ...this.query, ...patch };
-    this.render();
+    // The facets depend on the index and locale, not the active filters.
+    // Leave the focused button in the document while updating its state.
+    this.render(false);
   }
 
-  private chip(label: string, pressed: boolean, onPress: () => void, swatch?: string): HTMLElement {
+  private chip(label: string, value: string, onPress: () => void, swatch?: string): HTMLElement {
     return h(
       'button',
       {
         class: 'chip',
-        attrs: { type: 'button', 'aria-pressed': String(pressed) },
+        attrs: { type: 'button', value },
         on: { click: onPress },
       },
       swatch
@@ -370,24 +372,23 @@ export class GalleryPage {
         }),
       ),
     );
-    this.sort.value = this.query.sort;
     replaceChildren(
       this.shelves,
       ...shelfFacets(entries).map((shelf: DiscoverShelf) =>
-        this.chip(t(`discover.shelf.${shelf}` as StringKey), this.query.shelf === shelf, () => {
+        this.chip(t(`discover.shelf.${shelf}` as StringKey), shelf, () => {
           this.update({ shelf });
         }),
       ),
     );
     replaceChildren(
       this.languages,
-      this.chip(t('discover.anyLanguage'), this.query.language === null, () => {
+      this.chip(t('discover.anyLanguage'), '', () => {
         this.update({ language: null });
       }),
       ...languageFacets(entries).map((facet) =>
         this.chip(
           `${facet.name} ${formatNumber(facet.count)}`,
-          this.query.language === facet.name,
+          facet.name,
           () => {
             this.update({ language: this.query.language === facet.name ? null : facet.name });
           },
@@ -397,7 +398,17 @@ export class GalleryPage {
     );
   }
 
-  private render(): void {
+  private syncControls(): void {
+    this.sort.value = this.query.sort;
+    for (const button of this.shelves.querySelectorAll('button')) {
+      button.setAttribute('aria-pressed', String(button.value === this.query.shelf));
+    }
+    for (const button of this.languages.querySelectorAll('button')) {
+      button.setAttribute('aria-pressed', String(button.value === (this.query.language ?? '')));
+    }
+  }
+
+  private render(rebuildControls = true): void {
     if (this.retry) {
       const retry = this.retry;
       replaceChildren(this.featured);
@@ -428,9 +439,12 @@ export class GalleryPage {
       return;
     }
     const entries = this.index.repos;
-    this.renderControls(entries);
+    if (rebuildControls) this.renderControls(entries);
+    this.syncControls();
     const trending = trendingSlugs(entries);
-    const results = discover(entries, this.query);
+    const results = discover(entries, this.query, (category) =>
+      t(`discover.shelf.${category}` as StringKey),
+    );
     const untouched =
       this.query.text.trim() === '' &&
       this.query.shelf === 'all' &&
@@ -459,7 +473,7 @@ export class GalleryPage {
         : entries.length === 0
           ? t('gallery.empty')
           : t('atlas.noMatch'),
-      results.length === 0 && entries.length > 0
+      !untouched && entries.length > 0
         ? h('button', {
             class: 'button ghost discover-clear',
             text: t('discover.clear'),
@@ -468,6 +482,7 @@ export class GalleryPage {
               click: () => {
                 this.filter.value = '';
                 this.update(DEFAULT_QUERY);
+                this.filter.focus();
               },
             },
           })
